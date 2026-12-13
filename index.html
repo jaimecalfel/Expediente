@@ -800,7 +800,7 @@ header.top .brand .pinza{margin-left:auto!important;margin-right:auto!important;
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.06', APP_FECHA = '13.12.26';
+const APP_VERSION = '1.07', APP_FECHA = '13.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth (proyecto Expediente JCF)
 
@@ -912,7 +912,7 @@ function ask({ title, text, html, input, ok = 'Aceptar', cancel = 'Cancelar', da
     const d = $('#dlgAsk'), k = icon || (danger ? 'danger' : input ? 'input' : 'info'), [col, bg, path] = ASK_IC[k] || ASK_IC.info;
     $('#askRoot').innerHTML = `<div class="ask"><span class="ask-ic" style="color:${col};background:${bg}"><svg class="ic" viewBox="0 0 24 24">${path}</svg></span>
       <h3>${esc(title || '')}</h3>${text ? `<p class="ask-t">${esc(text)}</p>` : ''}${html ? `<div class="ask-h">${html}</div>` : ''}
-      ${input ? `<div class="f s6 ask-in"><label>${esc(input)}</label>${area ? `<textarea id="askIn" rows="4">${esc(value)}</textarea>` : `<input id="askIn" value="${esc(value)}" autocomplete="off">`}</div>` : ''}
+      ${input ? `<div class="f s6 ask-in"><label>${esc(input)}</label>${area ? `<textarea id="askIn" rows="${area === true ? 4 : area}">${esc(value)}</textarea>` : `<input id="askIn" value="${esc(value)}" autocomplete="off">`}</div>` : ''}
       <div class="ask-b">${cancel ? `<button class="btn" data-a="0">${esc(cancel)}</button>` : ''}<button class="btn ${danger ? 'dng' : 'pri'}" data-a="1">${esc(ok)}</button></div></div>`;
     const done = v => { d.close(); res(v); };
     $('#askRoot').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; if (b.dataset.a === '1') { if (input && !($('#askIn').value || '').trim()) { $('#askIn').classList.add('falta'); $('#askIn').focus(); return; } done(input ? ($('#askIn').value || '').trim() : true); } else done(input ? null : false); };
@@ -3181,6 +3181,7 @@ function dlgSubir(files, esFoto, esLink) {
     <div class="arq-cats">${ARQ_CAT.map(c => `<button type="button" data-c="${c[0]}" class="${c[0] === guess ? 'on' : ''}" style="--c:${c[2]}">${esc(c[1])}</button>`).join('')}</div>
     <div class="grid" style="margin-top:12px"><div class="f s2"><label>Fecha del estudio <span class="mini" data-hoy2>Hoy</span></label><input id="suF" value="${dmy(hoyISO())}" placeholder="DD.MM.AA"></div>
     <div class="f s4"><label>Descripción (opcional)</label><input id="suD" class="up" placeholder="Ej. BH Y QS CHOPO, TAC ABDOMEN…"></div></div>
+    ${!esLink && files.some(f => /image|pdf/i.test(f.type || f.name)) ? `<label class="arq-ia"><input type="checkbox" id="suIA"${iaLista() ? ' checked' : ''}>${gmIco()}Transcribir con IA <small>· labs, estudios y patología con el formato de tus notas</small></label>` : ''}
     <div id="suProg" class="muted" style="font-size:13px;margin-top:10px"></div></div>
   <div class="dlg-f"><button class="btn" data-a="0">Cancelar</button><button class="btn pri" data-a="1">${ic('save')}Guardar en el expediente</button></div>`;
   let cat = guess;
@@ -3201,9 +3202,13 @@ function dlgSubir(files, esFoto, esLink) {
         for (let i = 0; i < files.length; i++) {
           $('#suProg').textContent = `Subiendo ${i + 1} de ${files.length}…`;
           const r = await subirUno(files[i], p => { $('#suProg').textContent = `Subiendo ${i + 1} de ${files.length}… ${p}%`; });
-          nuevos.push({ id: uid('a'), cat, fecha, desc: desc || '', nombre: r.name, fid: r.fid, mime: r.mime, size: r.size, ts: Date.now(), por: S.ses.email });
+          const nu = { id: uid('a'), cat, fecha, desc: desc || '', nombre: r.name, fid: r.fid, mime: r.mime, size: r.size, ts: Date.now(), por: S.ses.email };
+          if ($('#suF').value === dmy(hoyISO())) nu.fechaAuto = true;
+          nuevos.push(nu); if (r._b64) TR_VIS[nu.id] = { b64: r._b64, mime: r._mime };
         }
         await agregarArchivos(nuevos);
+        const tr = $('#suIA') && $('#suIA').checked, pac0 = ARQ.pac;
+        if (tr) { if (!iaAsegurar()) { } else { const l = nuevos.filter(x => TR_VIS[x.id] && TR_OK(TR_VIS[x.id].mime)); if (l.length) { toast(`Transcribiendo ${l.length === 1 ? 'el archivo' : l.length + ' archivos'} con Gemini…`, 'ok'); (async () => { for (const x of l) await arqTranscribir(pac0.id, x.id, TR_VIS[x.id].b64, TR_VIS[x.id].mime, x.cat, pac0); })(); } } }
       }
       d.close(); toast('Guardado en el expediente', 'ok');
     } catch (er) { toast(er.message, 'bad'); a.disabled = false; $('#suProg').textContent = ''; }
@@ -3231,7 +3236,7 @@ async function subirUno(f, prog) {
   const b64 = b64De(await p.blob.arrayBuffer()), PARTE = 3000000, total = Math.max(1, Math.ceil(b64.length / PARTE)), up = uid('u');
   let r;
   for (let i = 0; i < total; i++) { r = await call('dcArchivoSubir', ARQ.pac.id, p.name, p.mime, i, total, b64.substr(i * PARTE, PARTE), up); prog(Math.round((i + 1) * 100 / total)); }
-  return r;
+  return Object.assign({}, r, { _b64: b64, _mime: p.mime });
 }
 async function agregarArchivos(lista) {
   const pac = ARQ.pac; lista.forEach(x => x.mod = Date.now());
@@ -3248,6 +3253,7 @@ async function verArchivo(id) {
   $('#visRoot').innerHTML = `<div class="dlg-h"><div class="t"><b>${esc(a.desc || a.nombre || 'Archivo')}</b><small>${esc(c[1])} · ${dmy(a.fecha)}${a.nombre ? ' · ' + esc(a.nombre) : ''}</small></div>
     <button class="btn" data-v="edit">${ic('edit')}Editar</button>${a.url ? `<a class="btn pri" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">${ic('link')}Abrir enlace</a>` : `<button class="btn pri" data-v="dl">${ic('dl')}Descargar</button>`}<button class="x" data-v="x">✕</button></div>
     <div class="dlg-b vis-b" id="visB">${a.url ? `<div class="empty"><b>Enlace externo</b><a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer" style="word-break:break-all">${esc(a.url)}</a></div>` : '<p class="muted" style="text-align:center;padding:40px">Cargando…</p>'}</div>
+    ${a.url ? '' : `<div class="vis-tr" id="visTr" data-aid="${a.id}"${TR_VIS[a.id] ? ' data-ok="1"' : ''}></div>`}
     <div class="dlg-f"><button class="btn danger" data-v="del" style="margin-right:auto">Quitar del expediente</button><span class="muted" style="font-size:12px;align-self:center">Agregado ${new Date(a.ts).toLocaleString('es-MX')}</span></div>`;
   let blobUrl = '';
   $('#visRoot').onclick = async e => {
@@ -3269,7 +3275,7 @@ async function verArchivo(id) {
     }
   };
   d.onclose = () => { if (blobUrl) URL.revokeObjectURL(blobUrl); };
-  d.showModal();
+  d.showModal(); trPinta(a.id);
   if (a.url) return;
   try {
     let s = '', i = 0, tot = 1, mime = a.mime;
@@ -3278,6 +3284,7 @@ async function verArchivo(id) {
     blobUrl = URL.createObjectURL(new Blob([u8], { type: mime }));
     $('#visB').innerHTML = /image/.test(mime) ? `<img class="vis-img" src="${blobUrl}" alt="">` : /pdf/.test(mime) ? `<iframe class="vis-pdf" src="${blobUrl}" title="PDF"></iframe><p class="muted" style="text-align:center;font-size:12.5px">¿No se ve en tu celular? Usa «Descargar».</p>`
       : `<div class="empty"><b>Vista previa no disponible</b>Usa «Descargar» para abrir el archivo.</div>`;
+    TR_VIS[a.id] = { b64: s, mime }; const tb = $('#visTr'); if (tb && tb.dataset.aid === a.id) { tb.dataset.ok = '1'; trPinta(a.id); }
   } catch (er) { $('#visB').innerHTML = `<div class="empty"><b>No se pudo abrir</b>${esc(er.message)}</div>`; }
 }
 
@@ -4128,6 +4135,64 @@ document.addEventListener('click', e => {
 @media (max-width:700px){.cfr{grid-template-columns:1fr 34px}.cfr input{grid-column:1/2}.cfr select{grid-column:1/2}.cf-x{grid-row:1;grid-column:2}}`;
   document.head.appendChild(st);
 })();
+
+/* ---------- Etapa 4 · Transcribir con IA los archivos subidos (formatos de los skills) ---------- */
+const TR_LABS = 'Una viñeta por fecha (de la más reciente a la más antigua), cada una en una sola línea continua: «DD.MM.AA valores». Abreviatura + número, sin unidades, sin rangos de referencia ni etiquetas de panel. Si hay biometría hemática va primero en este orden: Hb Hto Plt Leu Neu Linf. Luego, si existen: BT BD Alb PT CT TRIG Ca Cl K Na P Mg Cr Glu BUN AU TGO TGP FA GGT DHL TP INR TTPa Fib Amilasa Lipasa AFP ACE CA 19-9 CA 15-3 CA 125 y otros con su abreviatura estándar. Neutrófilos y linfocitos en valor absoluto si viene; si solo hay porcentaje, escríbelo con %. Ejemplo: «- 12.12.26 Hb 11.2 Hto 34 Plt 245 Leu 8.4 Neu 5.9 Linf 1.6 Cr 0.8 Glu 98».';
+const TR_EST = 'Una viñeta por estudio: «- DD.MM.AA NOMBRE DEL ESTUDIO EN MAYÚSCULAS: conclusión y hallazgos relevantes» en máximo 3 renglones (medidas, localización, relación con estructuras, BI-RADS/Lung-RADS/TNM radiológico si vienen). Sin técnica ni descripción normal irrelevante.';
+const TR_PAT = 'Una viñeta por reporte: «- DD.MM.AA BIOPSIA o PIEZA QUIRÚRGICA [folio si viene]: diagnóstico histológico completo + grado + márgenes + ganglios (n/n) + invasión linfovascular/perineural + IHQ clave (p. ej. RE, RP, HER2, Ki-67, MMR)», en máximo 4 renglones.';
+const TR_GUIA = { lab: TR_LABS, img: TR_EST, endo: TR_EST, pat: TR_PAT };
+function trSistema(cat) {
+  return 'Eres un médico cirujano que transcribe documentos clínicos (fotos o PDF) al expediente personal de un cirujano. Lee TODO el documento con cuidado. Nunca inventes valores: si un número no se lee con certeza, omítelo. Fechas DD.MM.AA (la del estudio o toma de muestra, no la de impresión). No escribas el nombre del paciente, número de expediente, CURP, domicilio ni teléfonos. Sin markdown salvo las viñetas «- ».\n\nFORMATO: ' +
+    (TR_GUIA[cat] || 'Si son laboratorios: ' + TR_LABS + '\nSi es imagen, endoscopía u otro estudio: ' + TR_EST + '\nSi es patología: ' + TR_PAT + '\nSi es una nota o resumen médico: un resumen clínico de 3 a 6 renglones con diagnóstico, tratamientos y fechas clave.') +
+    '\n\nDevuelve SOLO JSON: {"desc": "título corto en MAYÚSCULAS para la lista de archivos (p. ej. «BH Y QS», «TAC ABDOMEN CONTRASTADA», «BIOPSIA DE RECTO»), máximo 40 caracteres", "fecha": "DD.MM.AA del estudio o cadena vacía", "trans": "la transcripción con el formato indicado"}';
+}
+const TR_OK = mime => /^(image\/(jpeg|png|webp|heic|heif)|application\/pdf)$/i.test(mime || '');
+const TR_ACT = new Set();
+async function arqTranscribir(pid, aid, b64, mime, cat, base) {
+  if (!iaLista() || !TR_OK(mime) || b64.length > 19000000) return null;
+  TR_ACT.add(aid); trPinta(aid);
+  try {
+    const r = await iaGemini({ sistema: trSistema(cat), temp: 0.1, json: true, parts: [{ inline_data: { mime_type: mime, data: b64 } }, { text: 'Transcribe este documento.' }] });
+    const out = r.texto.replace(/^\s*```\w*\s*|\s*```\s*$/g, '').trim();
+    let o; try { o = JSON.parse(out); } catch (_) { const m = out.match(/\{[\s\S]*\}/); o = m ? JSON.parse(m[0]) : { trans: out }; }
+    const trans = String(o.trans || '').replace(/\*\*/g, '').trim(); if (!trans) throw new Error('No se pudo leer el documento.');
+    const desc = String(o.desc || '').toUpperCase().trim().slice(0, 60), f = parseDMY(String(o.fecha || ''));
+    const ts = Date.now();
+    const nv = mutarPac(pid, x => { const y = (x.archivos || []).find(z => z.id === aid); if (!y) return; y.trans = trans; y.transTs = ts; if (!y.desc && desc) y.desc = desc; if (f && y.fechaAuto) { y.fecha = f; delete y.fechaAuto; } y.mod = ts; }, { accion: 'transcribir archivo' }, base);
+    if (ARQ.pac && ARQ.pac.id === pid) { ARQ.pac.archivos = nv.archivos; if (ARQ.onSave) ARQ.onSave(ARQ.pac); if (ARQ.cont && ARQ.cont.isConnected) pintaArchivos(ARQ.cont, ARQ.pac, ARQ.onSave); }
+    return trans;
+  } catch (er) { toast('Transcripción: ' + er.message, 'bad'); return null; }
+  finally { TR_ACT.delete(aid); trPinta(aid); }
+}
+/* Panel de transcripción en el visor */
+function trPinta(aid) {
+  const box = $('#visTr'); if (!box || box.dataset.aid !== aid) return;
+  const a = ((ARQ.pac || {}).archivos || []).find(x => x.id === aid) || {}, busy = TR_ACT.has(aid);
+  const puede = !a.url && TR_OK(a.mime);
+  box.innerHTML = `<div class="tr-h"><b>Transcripción</b>${a.transTs ? `<small>${new Date(a.transTs).toLocaleString('es-MX')}</small>` : ''}<span class="grow"></span>${a.trans ? `<button type="button" class="btn sm" data-tr="copy">${ic('copy')}Copiar</button><button type="button" class="btn sm" data-tr="edit">${ic('edit')}Editar</button>` : ''}${puede ? `<button type="button" class="gm-gen${busy ? ' busy' : ''}" data-tr="gen"${busy || !box.dataset.ok ? ' disabled' : ''}>${gmIco()}<span>${busy ? 'Transcribiendo…' : a.trans ? 'Volver a transcribir' : 'Transcribir con IA'}</span></button>` : ''}</div>
+    ${a.trans ? `<pre class="tr-t">${esc(a.trans)}</pre>` : `<p class="muted tr-v">${busy ? 'Gemini está leyendo el documento…' : puede ? 'Sin transcripción. Usa «Transcribir con IA» (fotos y PDF).' : 'Este tipo de archivo no se puede transcribir.'}</p>`}`;
+}
+(function () {
+  const st = document.createElement('style');
+  st.textContent = `.vis-tr{border-top:1px solid var(--line);padding:10px 18px 12px;background:#FBFCFE;max-height:34vh;overflow:auto}
+.tr-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.tr-h b{font-size:14px}.tr-h small{color:var(--mute);font-size:12px}.tr-h .grow{flex:1}.tr-h .gm-gen{margin-left:0}
+.tr-t{white-space:pre-wrap;font:13.5px/1.5 var(--sans);margin:8px 0 0;color:var(--ink)}.tr-v{font-size:13px;margin:6px 0 0}
+.arq-ia{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13.5px;font-weight:600;cursor:pointer}.arq-ia input{width:18px;height:18px}.arq-ia svg{width:16px;height:16px}.arq-ia small{font-weight:400;color:var(--mute)}`;
+  document.head.appendChild(st);
+})();
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('#visTr [data-tr]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const box = $('#visTr'), aid = box.dataset.aid, a = (ARQ.pac.archivos || []).find(x => x.id === aid); if (!a) return;
+  if (b.dataset.tr === 'copy') { try { await navigator.clipboard.writeText(a.trans || ''); toast('Copiado', 'ok'); } catch (_) { } return; }
+  if (b.dataset.tr === 'edit') {
+    const nt = await ask({ title: 'Transcripción', input: 'Transcripción', value: a.trans || '', area: 12 }); if (nt === null) return;
+    const ts = Date.now(), nv = mutarPac(ARQ.pac.id, x => { const y = (x.archivos || []).find(z => z.id === aid); if (y) { y.trans = nt; y.mod = ts; } }, { accion: 'editar transcripción' }, ARQ.pac);
+    ARQ.pac.archivos = nv.archivos; if (ARQ.onSave) ARQ.onSave(ARQ.pac); trPinta(aid); return;
+  }
+  if (b.dataset.tr === 'gen') { if (!iaAsegurar()) return; const v = TR_VIS[aid]; if (!v) return; await arqTranscribir(ARQ.pac.id, aid, v.b64, v.mime, a.cat, ARQ.pac); trPinta(aid); }
+}, true);
+const TR_VIS = {};
 
 /* ---------- Arranque ---------- */
 paintLogos();
