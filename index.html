@@ -800,7 +800,7 @@ header.top .brand .pinza{margin-left:auto!important;margin-right:auto!important;
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.07', APP_FECHA = '13.12.26';
+const APP_VERSION = '1.08', APP_FECHA = '13.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth (proyecto Expediente JCF)
 
@@ -2084,7 +2084,7 @@ function docNuevo(tipo, opt, pac) {
   if (tipo === 'postqx') { const cx = pac.cx || {}; let t = POSTQX_T; const put = (k, v) => { if (v) t = t.replace(k + ':\n', k + ': ' + v + '\n'); };
     put('DIAGNÓSTICO PREOPERATORIO', dx); put('CIRUGÍA PROGRAMADA', pre.cx || cx.planeada || ''); put('CIRUJANO', perfil().nombre || ''); put('TIPO DE ANESTESIA', pre.anest || ''); put('AYUDANTES', pre.ayud || ''); d.c.txt = t; }
   if (tipo === 'alta') Object.assign(d.c, { fIng: h.fIngreso || '', fEgr: hoyISO(), trat: [], motEgr: 'MEJORÍA', dxIng: h.motivo || dx, dxEgr: dx, resumen: ALTA_RES, indic: ALTA_IND, cita: '' });
-  if (tipo === 'receta') Object.assign(d.c, { modo: 'solo', r1: '• ', r2: '• ' });
+  if (tipo === 'receta') Object.assign(d.c, { modo: 'copia', r1: '• ', r2: '• ' });
   if (tipo === 'lab' || tipo === 'gab') Object.assign(d.c, { txt: '', dx, obs: tipo === 'lab' ? 'AYUNO DE 8 HORAS' : '' });
   if (tipo === 'consent') { const cx = pac.cx || {}; Object.assign(d.c, { proc: cx.planeada || pre.cx || '', dx, clase: 'MAYOR', anest: '', desc: '', benef: CONS_BEN, riesgos: CONS_RIESGOS, riesgosP: '', alt: '', noHacer: '', transf: 'SI', pato: 'SI', foto: 'NO', rep: '', parent: '', t1: '', t2: '', firm: [{ r: 'Testigo', n: '', s: '' }, { r: 'Testigo', n: '', s: '' }] }); }
   return d;
@@ -2521,8 +2521,8 @@ html,body{margin:0;padding:0;background:#fff;color:#1b2536;font-family:Manrope,A
 .x-rx{position:relative;display:inline-block;font-family:Lora,Georgia,serif;font-weight:700;color:${RED};font-size:27pt;line-height:1;margin:.12in 0 0}
 .x-rx i{position:absolute;font-style:normal;font-size:15pt;left:.17in;top:.17in}
 .x-half .x-rx{font-size:22pt;margin-top:.06in}.x-half .x-rx i{font-size:12pt;left:.14in;top:.14in}
-.x-rxb{flex:1;min-height:0;overflow:hidden;white-space:pre-wrap;font-size:11pt;line-height:1.45;padding:.04in .1in 0 .34in;color:#1b2536}
-.x-half .x-rxb{font-size:10.5pt}
+.x-rxb{flex:1;min-height:0;overflow:hidden;white-space:pre-wrap;font-family:'Times New Roman',Times,'Liberation Serif',serif;font-size:11.5pt;line-height:1.42;padding:.04in .1in 0 .34in;color:#1b2536}
+.x-half .x-rxb{font-size:11pt}
 .x-body{flex:1;min-height:0;overflow:hidden;position:relative;padding-top:.06in;font-size:9.8pt;line-height:1.42}
 .x-ft{margin-top:auto;padding-top:.1in;border-top:1.4px solid ${RULE};display:flex;align-items:flex-end;gap:.3in;position:relative}
 .x-half .x-ft{padding-top:.07in}
@@ -3450,10 +3450,12 @@ function pnCfg() {
   if (PN.cfg === 'sedes') {
     C.innerHTML = `<div class="panel-sec"><div style="display:flex;align-items:center;margin-bottom:10px"><h5 style="margin:0;flex:1">Hospitales, clínicas y consultorios</h5><button class="btn sm pri" id="sdAdd">${ic('plus')}Agregar lugar</button></div>
       <p class="muted" style="font-size:12.5px;margin:0 0 12px">Cada lugar define su membrete (nombre, dirección y teléfono), sus consultorios y sus quirófanos. Se usan en Consulta Externa, Quirófano, Hospitalizados y en los documentos.</p>
-      ${sedes().length ? sedes().map((x, i) => `<div class="sede-card"><i class="dot" style="background:${esc(x.color || '#999')};width:14px;height:14px"></i><div><b>${esc(x.nombre)}</b> <span class="chip">${esc({ hospital: 'Hospital', clinica: 'Clínica', consultorio: 'Consultorio' }[x.tipo] || x.tipo)}</span>${x.activa === false ? ' <span class="chip warn">Inactivo</span>' : ''}
+      <div class="sd-def"><label>Lugar de trabajo predeterminado <small>· sale marcado en «Lugar de atención» de todo documento y cita nuevos</small></label><select id="sdDef2" class="cfg-sel">${sedeOpts(prefsJ().sedeDef || '', null, '— Sin lugar predeterminado —')}</select></div>
+      ${sedes().length ? sedes().map((x, i) => `<div class="sede-card"><i class="dot" style="background:${esc(x.color || '#999')};width:14px;height:14px"></i><div><b>${esc(x.nombre)}</b> <span class="chip">${esc({ hospital: 'Hospital', clinica: 'Clínica', consultorio: 'Consultorio' }[x.tipo] || x.tipo)}</span>${x.activa === false ? ' <span class="chip warn">Inactivo</span>' : ''}${prefsJ().sedeDef === x.id ? ' <span class="chip blue">Predeterminado</span>' : ''}
         <div class="muted" style="font-size:12.5px;margin-top:3px">${esc(x.direccion || '')}${x.telefono ? ' · Tel. ' + esc(x.telefono) : ''}</div><div class="muted" style="font-size:12px;margin-top:2px">${(x.consultorios || []).length ? 'Consultorios: ' + esc(x.consultorios.join(', ')) : ''}${(x.quirofanos || []).length ? ' · Quirófanos: ' + esc(x.quirofanos.join(', ')) : ''}</div></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" data-sed="${i}">${ic('edit')}Editar</button><button class="btn sm danger" data-sdel="${i}">Borrar</button></div></div>`).join('') : '<div class="empty"><b>Sin lugares registrados</b>Agrega los hospitales y consultorios donde trabajas.</div>'}</div><div id="sdForm"></div>`;
     $('#sdAdd').onclick = () => sedeForm(null);
+    $('#sdDef2').onchange = e => cfgGuardar({ prefs: Object.assign({}, prefsJ(), { sedeDef: e.target.value }) });
     $$('[data-sed]', C).forEach(b => b.onclick = () => sedeForm(+b.dataset.sed));
     $$('[data-sdel]', C).forEach(b => b.onclick = () => borrarSede(+b.dataset.sdel));
   }
@@ -4193,6 +4195,48 @@ document.addEventListener('click', async e => {
   if (b.dataset.tr === 'gen') { if (!iaAsegurar()) return; const v = TR_VIS[aid]; if (!v) return; await arqTranscribir(ARQ.pac.id, aid, v.b64, v.mime, a.cat, ARQ.pac); trPinta(aid); }
 }, true);
 const TR_VIS = {};
+
+/* ---------- Receta: «Completar receta» con Gemini en el mismo campo ---------- */
+const IA_RX = 'Eres médico cirujano en México. Completa y ordena el texto de una RECETA médica escrito de prisa por el médico. Para CADA medicamento mencionado:\n- Viñeta principal: «• **Nombre genérico** forma farmacéutica concentración» (ej. «• **Cefalexina** cápsulas 500 mg»). Si el médico escribió marca comercial, conserva la marca entre paréntesis después del genérico.\n- Subviñeta (cuatro espacios y «◦ »): la indicación completa en lenguaje claro para el paciente: cantidad, vía, frecuencia y duración (ej. «    ◦ Tomar 1 cápsula vía oral cada 8 horas por 7 días.»). Si cabe, una segunda subviñeta con una indicación breve relevante (con alimentos, suspender si…).\n- Respeta TODO lo que el médico indicó (dosis, frecuencia, días); si falta la concentración o la duración, usa la dosis estándar del adulto para el uso más habitual y una duración razonable.\n- Las indicaciones que no son medicamentos (dieta, cuidados de herida, cita, signos de alarma) van al final, cada una como viñeta «• » con negritas solo en la palabra clave.\n- Sin títulos, sin numeración, sin comentarios ni advertencias para el médico, sin bloques de código. Solo el texto de la receta.';
+const RX_IA = { undo: null };
+function rxIaBtns() {
+  const d = D.doc; if (!d || D.ro || d.tipo !== 'receta') return;
+  $$('#dcForm .rx-half').forEach(h => {
+    const bar = h.querySelector('.fmt-bar'), ta = h.querySelector('textarea[data-c]'); if (!bar || !ta || bar.querySelector('.gm-gen')) return;
+    const k = ta.dataset.c, und = RX_IA.undo && RX_IA.undo.id === d.id && RX_IA.undo.k === k;
+    bar.insertAdjacentHTML('beforeend', GM_BTN('Completar receta', `data-rxia="gen" data-k="${k}"`) + (und ? GM_UNDO(`data-rxia="undo" data-k="${k}"`) : ''));
+  });
+}
+{ const _pe = pintaEditor; pintaEditor = function () { _pe.apply(this, arguments); try { rxIaBtns(); } catch (e) { console.error(e); } }; }
+{ const _rf = refrescaForm; refrescaForm = function () { _rf.apply(this, arguments); try { rxIaBtns(); } catch (_) { } }; }
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('#dcForm [data-rxia]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const d = D.doc, k = b.dataset.k; if (!d || D.ro) return;
+  if (b.dataset.rxia === 'undo') { const u = RX_IA.undo; if (u && u.id === d.id) { leerForm(); d.c[u.k] = u.v; RX_IA.undo = null; refrescaForm(); leerForm(); marcar(); toast('Se recuperó el texto anterior', 'ok'); } return; }
+  if (b.classList.contains('busy') || !iaAsegurar()) return;
+  leerForm();
+  const txt = String(d.c[k] || '').replace(/^[\s•◦-]*$/gm, '').trim();
+  if (!txt) { toast('Escribe primero los medicamentos (aunque sea breve, p. ej. «cefalexina cada 8»)', 'warn'); const t = $(`#dcForm [data-c="${k}"]`); if (t) t.focus(); return; }
+  const pac = D.pac, dd = pac.datos || {}, rx = iaQuitar(pac);
+  const ctx = 'PACIENTE (sin identificadores): ' + JSON.stringify(iaLimpia({ sexo: SEXO[dd.sexo] || '', edad: dd.fnac ? edad(dd.fnac) : '', peso: (d.sv || {}).peso || dd.peso || '', alergias: dd.alergias || '', diagnostico: d.c.dx || dd.dx || '' }, rx));
+  const lbl = b.innerHTML; b.disabled = true; b.classList.add('busy'); b.innerHTML = gmIco() + '<span>Completando…</span>';
+  try {
+    const r = await iaGemini({ sistema: IA_RX, temp: 0.2, parts: [{ text: ctx + '\n\nRECETA ESCRITA POR EL MÉDICO:\n' + iaLimpia(txt, rx) }] });
+    const out = r.texto.replace(/^\s*```\w*\s*|\s*```\s*$/g, '').replace(/^[-*]\s+/gm, '• ').replace(/^\s{2,}[-*•◦]\s+/gm, '    ◦ ').trim();
+    if (!out) throw new Error('No llegó la receta. Vuelve a intentar.');
+    RX_IA.undo = { id: d.id, k, v: d.c[k] };
+    d.c[k] = out; refrescaForm(); leerForm(); marcar();
+    toast('Receta completada con Gemini · revísala antes de guardar', 'ok');
+  } catch (er) { toast(er.message, 'bad'); b.disabled = false; b.classList.remove('busy'); b.innerHTML = lbl; }
+}, true);
+(function () {
+  const st = document.createElement('style');
+  st.textContent = `.sd-def{background:#F4F7FB;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 14px}.sd-def label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}.sd-def small{font-weight:400;color:var(--mute)}.sd-def select{width:100%}
+#dcForm .rx-half{margin-top:18px}
+#dcForm .rx-half textarea{font-family:'Times New Roman',Times,'Liberation Serif',serif!important;font-size:16.5px!important}`;
+  document.head.appendChild(st);
+})();
 
 /* ---------- Arranque ---------- */
 paintLogos();
