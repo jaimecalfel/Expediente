@@ -804,7 +804,7 @@ header.top .brand .pinza{margin-left:auto!important;margin-right:auto!important;
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.10', APP_FECHA = '13.12.26';
+const APP_VERSION = '1.11', APP_FECHA = '13.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth (proyecto Expediente JCF)
 
@@ -4252,6 +4252,73 @@ document.addEventListener('click', async e => {
   st.textContent = `.sd-def{background:#F4F7FB;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 14px}.sd-def label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}.sd-def small{font-weight:400;color:var(--mute)}.sd-def select{width:100%}
 #dcForm .rx-half{margin-top:18px}
 #dcForm .rx-half textarea{font-family:'Times New Roman',Times,'Liberation Serif',serif!important;font-size:16.5px!important}`;
+  document.head.appendChild(st);
+})();
+
+/* ---------- Diagnóstico, CIE-11 y etapificación (editables; «Actualizar» con Gemini) ---------- */
+const IA_DX = 'Eres cirujano oncólogo en México y codificas diagnósticos para el expediente personal de un cirujano. Hoy es {HOY}. Recibes el DIAGNÓSTICO ESCRITO POR EL MÉDICO (tómalo como base y respétalo) y el EXPEDIENTE sin identificadores (notas, historia clínica, cirugías, archivos transcritos). Actualiza y completa el diagnóstico con lo que el expediente documente (histología, grado, localización, lateralidad, inmunohistoquímica clave, «Postoperado de [procedimiento] DD.MM.AA» si aplica). Nunca inventes datos que no estén escritos.\nDevuelve SOLO JSON con estas claves:\n- "dx": el diagnóstico principal en MAYÚSCULAS, una sola línea, SIN la etapa (va en su propio campo). Si hay más de un diagnóstico relevante, únelos con « + ».\n- "cie11_codigo": código CIE-11 (MMS) más específico del diagnóstico principal (p. ej. «2B92.0»).\n- "cie11_titulo": título del código CIE-11 en español.\n- "oncologico": true si el diagnóstico principal es una neoplasia maligna (o in situ); false si no.\n- "etapa": si es oncológico y el expediente tiene datos suficientes, la etapa con el sistema vigente (AJCC 8.ª edición, FIGO para ginecológicos, u otro propio del tumor) en el formato «EC IIIB · cT3 N1 M0 (AJCC 8.ª)» con prefijo c, p o yp según corresponda; si es oncológico pero faltan datos, exactamente «No etapificable»; si no es oncológico, exactamente «No oncológico».\n- "explicacion": 2 a 5 renglones en español claro: por qué esa T, N y M y ese estadio, citando el estudio o reporte y su fecha (DD.MM.AA); si es «No etapificable», qué dato falta para etapificar; si es «No oncológico», una línea que lo justifique.';
+const XDX = { busy: false, por: false };
+function xDxPinta() {
+  const R = $('#expRoot'), p = X.pac; if (!R || !p) return;
+  const host = R.querySelector('.xhead > div'); if (!host || host.querySelector('#xDx')) return;
+  const xr = host.querySelector('.x-res'); if (xr) [...xr.children].forEach(c => { const s = c.querySelector('small'); if (s && s.textContent === 'Diagnóstico') c.remove(); });
+  const d = p.datos || {}, ro = !esMedico();
+  host.insertAdjacentHTML('beforeend', `<div class="xdx" id="xDx"><div class="xdx-h"><b>Diagnóstico</b>${d.dxAct ? `<small>Actualizado ${esc(d.dxAct)}</small>` : ''}<span class="grow"></span>${ro ? '' : GM_BTN(XDX.busy ? 'Actualizando…' : 'Actualizar', 'data-xdx="act"' + (XDX.busy ? ' disabled' : ''))}</div>
+    <div class="xdx-g"><label class="xdx-f xdx-dx"><span>Diagnóstico</span><textarea data-xd="dx" rows="2" class="up"${ro ? ' disabled' : ''} placeholder="Escribe el diagnóstico; «Actualizar» lo completa con el expediente">${esc(d.dx || '')}</textarea></label>
+    <label class="xdx-f"><span>CIE-11</span><input data-xd="cie11" class="up"${ro ? ' disabled' : ''} value="${esc(d.cie11 || '')}" placeholder="Código · título"></label>
+    <label class="xdx-f"><span>Etapificación ${d.etapaPor ? `<button type="button" class="xdx-q" data-xdx="por" title="¿Por qué esta etapa?" aria-label="¿Por qué esta etapa?">?</button>` : ''}</span><input data-xd="etapa"${ro ? ' disabled' : ''} value="${esc(d.etapa || '')}" placeholder="EC · TNM, No etapificable o No oncológico"></label></div>
+    <div class="xdx-por"${XDX.por && d.etapaPor ? '' : ' hidden'}>${esc(d.etapaPor || '')}</div></div>`);
+  if (XDX.busy) { const b = $('#xDx .gm-gen'); if (b) b.classList.add('busy'); }
+}
+function xDxGuardar(cambios) {
+  const p = X.pac; if (!p) return;
+  Object.assign(p.datos, cambios);
+  const nv = mutarPac(p.id, x => { Object.assign(x.datos, cambios); }, { accion: 'editar diagnóstico' }, p);
+  X.pac.datos = nv.datos;
+}
+document.addEventListener('change', e => {
+  const el = e.target.closest && e.target.closest('#xDx [data-xd]'); if (!el) return;
+  const k = el.dataset.xd, v0 = el.value.replace(/\s+/g, ' ').trim(), v = k === 'etapa' ? v0 : v0.toUpperCase(); el.value = v;
+  const c = { [k]: v }; if (k === 'etapa') c.etapaPor = ''; xDxGuardar(c);
+  if (k === 'etapa') { const q = $('#xDx [data-xdx="por"]'); if (q) q.remove(); const por = $('#xDx .xdx-por'); if (por) por.hidden = true; }
+}, true);
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('#xDx [data-xdx]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  if (b.dataset.xdx === 'por') { XDX.por = !XDX.por; const por = $('#xDx .xdx-por'); if (por) por.hidden = !XDX.por; return; }
+  if (XDX.busy || !iaAsegurar()) return;
+  const p = X.pac, pid = p.id, escrito = ($('#xDx [data-xd="dx"]') || {}).value || p.datos.dx || '';
+  const rx = iaQuitar(p);
+  XDX.busy = true; b.disabled = true; b.classList.add('busy'); b.innerHTML = gmIco() + '<span>Actualizando…</span>';
+  try {
+    const r = await iaGemini({ sistema: IA_DX.replace('{HOY}', dmy(hoyISO())), temp: 0, json: true, parts: [{ text: 'DIAGNÓSTICO ESCRITO POR EL MÉDICO:\n' + (iaLimpia(escrito, rx) || '(vacío)') + '\n\nEXPEDIENTE:\n' + iaContexto(p, { maxDocs: 30 }) }] });
+    const t = r.texto.replace(/^\s*```\w*\s*|\s*```\s*$/g, '').trim();
+    let o; try { o = JSON.parse(t); } catch (_) { const m = t.match(/\{[\s\S]*\}/); o = m ? JSON.parse(m[0]) : null; }
+    if (Array.isArray(o)) o = o[0];
+    if (!o || typeof o !== 'object') throw new Error('No llegó un diagnóstico legible. Vuelve a intentar.');
+    const s = v => String(v == null ? '' : v).replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
+    const onco = o.oncologico === true || String(o.oncologico).toLowerCase() === 'true';
+    let etapa = s(o.etapa);
+    if (!onco) etapa = 'No oncológico'; else if (!etapa || /no\s*etapificable|desconocid|sin datos/i.test(etapa)) etapa = 'No etapificable';
+    const cod = s(o.cie11_codigo).toUpperCase(), tit = s(o.cie11_titulo);
+    const c = { dx: (s(o.dx) || escrito).toUpperCase(), cie11: cod ? (cod + (tit ? ' · ' + tit : '')).toUpperCase() : (p.datos.cie11 || ''), etapa, etapaPor: s(o.explicacion), dxAct: dmy(hoyISO()) + ' ' + ahoraHM() };
+    if (X.pac && X.pac.id === pid) { xDxGuardar(c); XDX.por = false; }
+    else mutarPac(pid, x => Object.assign(x.datos, c), { accion: 'editar diagnóstico' }, p);
+    toast('Diagnóstico actualizado con Gemini · revísalo, puedes editarlo', 'ok');
+  } catch (er) { toast(er.message, 'bad'); }
+  finally { XDX.busy = false; const box = $('#xDx'); if (box) { box.remove(); xDxPinta(); } }
+}, true);
+{ const _xh = xHeroPinta; xHeroPinta = function () { _xh.apply(this, arguments); try { xDxPinta(); } catch (e) { console.error(e); } }; }
+(function () {
+  const st = document.createElement('style');
+  st.textContent = `.xdx{margin-top:12px;border:1px solid var(--line);border-radius:14px;background:#fff;padding:10px 12px}
+.xdx-h{display:flex;align-items:center;gap:8px;margin-bottom:8px}.xdx-h b{font-size:14px;color:var(--navy)}.xdx-h small{color:var(--mute);font-size:12px}.xdx-h .grow{flex:1}.xdx-h .gm-gen{margin-left:0}
+.xdx-g{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr) minmax(0,1.2fr);gap:10px}
+.xdx-f{display:flex;flex-direction:column;gap:4px;min-width:0}.xdx-f>span{font-size:12px;font-weight:600;color:var(--mute);display:flex;align-items:center;gap:6px}
+.xdx-f textarea,.xdx-f input{border:1px solid var(--line2);border-radius:10px;padding:8px 10px;font:600 13.5px/1.35 var(--sans);color:var(--ink);background:#fff;width:100%;resize:vertical}
+.xdx-q{width:20px;height:20px;border-radius:50%;border:1px solid #9AAAC0;background:#EEF2F7;color:var(--navy);font:700 12px/1 var(--sans);cursor:pointer;padding:0}
+.xdx-por{margin-top:8px;padding:8px 10px;border-radius:10px;background:#F4F7FB;border:1px solid var(--line);font-size:13px;line-height:1.45;white-space:pre-wrap}
+@media (max-width:700px){.xdx-g{grid-template-columns:1fr}}`;
   document.head.appendChild(st);
 })();
 
