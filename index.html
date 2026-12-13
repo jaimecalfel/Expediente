@@ -800,7 +800,7 @@ header.top .brand .pinza{margin-left:auto!important;margin-right:auto!important;
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.03', APP_FECHA = '13.12.26';
+const APP_VERSION = '1.04', APP_FECHA = '13.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth (proyecto Expediente JCF)
 
@@ -2417,7 +2417,7 @@ async function pintaExp(primera) {
       <div class="seg"><button data-vista="fecha" class="${X.vista === 'fecha' ? 'on' : ''}">Por fecha</button><button data-vista="tipo" class="${X.vista === 'tipo' ? 'on' : ''}">Por tipo</button></div></div>
     <div class="filters">${X_FILT.filter(([k]) => k === 'todo' || cnt(k)).map(([k, l]) => `<button data-xf="${k}" class="${X.f === k ? 'on' : ''}">${l} <i>${cnt(k)}</i></button>`).join('')}</div>
     <div id="xList"></div></div>`;
-  $('#xOrd').value = X.orden;
+  $('#xOrd').value = X.orden; xHeroPinta();
   $('#xQ').oninput = e => { X.q = e.target.value; pintaXList(); };
   $('#xOrd').onchange = e => { X.orden = e.target.value; pintaXList(); };
   pintaXList();
@@ -2448,6 +2448,7 @@ function pintaXList() {
   const arch = (p.archivos || []).filter(a => !a.borrado);
   const archAviso = X.f === 'todo' && arch.length && !w.length ? `<button class="xdoc xarch" data-xf="arch"><span class="ti">${ic('clip')}</span><div class="xd-t"><b>Archivos subidos</b><small>${arch.length} estudio(s) o archivo(s) externos · toca para verlos</small></div></button>` : '';
   if (!l.length) html = `<div class="empty"><b>Sin documentos ${X.q ? 'que coincidan' : 'todavía'}</b>Los documentos se crean desde la Hoja de datos del paciente.</div>`;
+  else if (X.vista === 'col' && X.f === 'todo') html = xColumnas(l, item);
   else if (X.vista === 'tipo') html = X_FILT.slice(1, -1).map(([k, lab]) => { const g = l.filter(d => d.tipo === k); return g.length ? `<div class="sub" style="margin-top:14px">${lab} · ${g.length}</div>` + g.map(item).join('') : ''; }).join('');
   else html = l.map(item).join('');
   const nInd = (p.docs || []).filter(d => d.tipo === 'indic' && d.est === 'firmado').length;
@@ -3681,6 +3682,237 @@ function iaAsegurar() {
   toast('Primero pega tu llave de Gemini', 'warn');
   PN.tab = 'cfg'; PN.cfg = 'ia'; pintaPanel(); openDlg($('#dlgPanel'));
   return false;
+}
+
+/* =====================================================================
+   v1.04 · ACCESO RÁPIDO (como en HJM) y ARCHIVO CLÍNICO EN COLUMNAS
+   · El botón «Formatos» de cada paciente abre un panel junto al botón: nombre (abre la hoja de datos),
+     Nota médica · Indicaciones · Postoperatoria · Alta, Archivo clínico y Archivos, y los grupos de formatos.
+   · El Archivo clínico suma la vista «Columnas»: Notas | Indicaciones, y abajo Otras solicitudes.
+   ===================================================================== */
+(function () {
+  const st = document.createElement('style');
+  st.textContent = `
+#qaPop{position:fixed;inset:auto;margin:0;z-index:2147483000;width:min(380px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;background:#fff;border:1px solid var(--line2);border-radius:18px;box-shadow:0 18px 50px rgba(14,31,56,.25);padding:12px;color:var(--ink);font-family:var(--sans)}
+#qaPop::before{content:"";position:absolute;left:0;right:0;top:0;height:5px;background:linear-gradient(90deg,#2A4066,#3B6FB6);border-radius:18px 18px 0 0}
+#qaPop .qa-h{display:flex;align-items:center;gap:8px;margin:4px 0 10px}
+#qaPop .qa-pt{flex:1;min-width:0;text-align:left;border:0;background:none;padding:4px 6px;border-radius:10px;cursor:pointer}
+#qaPop .qa-pt:hover{background:#F1F4F8}
+#qaPop .qa-pt b{display:flex;align-items:center;gap:6px;font-size:14.5px;color:#14223C;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#qaPop .qa-pt small{display:block;color:var(--mute);font-size:12px;margin-top:1px}
+#qaPop .qa-x,#qaPop .qa-back{border:1px solid var(--line2);background:#fff;border-radius:10px;height:32px;min-width:32px;padding:0 10px;font-weight:600;color:var(--ink);cursor:pointer}
+#qaPop .qa-t{flex:1;font-weight:700;font-size:14.5px}
+#qaPop .qa-g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#qaPop .qa-g button{display:flex;align-items:center;gap:9px;text-align:left;border:1px solid #DCE3EC;background:#fff;border-radius:12px;padding:11px 10px;font-weight:600;font-size:13px;color:#14223C;cursor:pointer;min-height:46px}
+#qaPop .qa-g button:hover{border-color:#3B6FB6;background:#F5F8FC}
+#qaPop .qa-g button .ic{color:#3B6FB6;width:20px;height:20px}
+#qaPop .qa-g button .qa-ar{margin-left:auto;color:#8A96A8;font-size:18px;line-height:1}
+#qaPop .qa-g.one{grid-template-columns:1fr}
+#qaPop .qa-row{display:flex;gap:8px;margin:8px 0}
+#qaPop .qa-row button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:12px;padding:10px;font-weight:600;font-size:13px;cursor:pointer;border:1px solid #DCE3EC;background:#fff;color:#14223C}
+#qaPop .qa-row .qa-arch .ic{color:#D9A400}
+#qaPop .qa-row .qa-ia{border-color:#D8CCF0;background:linear-gradient(135deg,#F4F7FF,#FBF4FB)}
+#qaPop .qa-sub{font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin:12px 2px 6px}
+@media (max-width:560px){#qaPop{left:8px!important;right:8px!important;top:auto!important;bottom:8px!important;width:auto}}
+.ar-hero2{display:flex;align-items:center;gap:12px}
+.ar-hero2 .ar-hi{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#FFF6DA;color:#C99700;flex:none}
+.ar-hero2 .ar-hi .ic{width:22px;height:22px}
+.ar-stats{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.ar-stats span{font-size:11.5px;color:var(--mute);background:#F1F4F8;border-radius:999px;padding:2px 9px}
+.ar-stats b{color:var(--ink)}
+.dlg-h .t .ar-stats span b{display:inline;font-size:inherit}
+.xcol .xdoc{flex-wrap:wrap}.xcol .xdoc .rec-a{width:100%;justify-content:flex-start;padding-left:44px}
+.xcol .xdoc .xd-t b{font-size:13.5px}
+.xcols{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.xcol{min-width:0}
+.xcol-h{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px;color:#14223C;margin:4px 2px 8px}
+.xcol-h i{font-style:normal;font-size:11.5px;color:var(--mute);background:#EEF2F7;border-radius:999px;padding:1px 8px}
+.xcol .xdoc .rec-a{flex-wrap:wrap}
+.xcol .empty{padding:18px 10px}
+.xotras{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+.xotras-h small{display:block;color:var(--mute);font-weight:500;font-size:12px}
+@media (max-width:900px){.xcols{grid-template-columns:1fr}}`;
+  document.head.appendChild(st);
+})();
+
+const QA = { pop: null, pid: '', grupo: -1, trig: null };
+const QA_PRIM = [['nota', '', 'Nota médica', 'nota'], ['indic', '', 'Indicaciones', 'indic'], ['postqx', '', 'Nota postoperatoria', 'postqx'], ['alta', '', 'Nota de alta', 'alta']];
+function qaCerrar() { if (!QA.pop) return; try { QA.pop.hidePopover && QA.pop.matches(':popover-open') && QA.pop.hidePopover(); } catch (_) { } QA.pop.remove(); QA.pop = null; QA.grupo = -1; QA.trig = null; }
+function qaPinta() {
+  const P0 = QA.pop, pid = QA.pid, it = S.lista.find(x => x.id === pid), m = (it && it.m) || {};
+  const btn = (f, i) => `<button type="button" data-qa-f="${i}">${ic(f[3])}<span>${esc(f[2])}</span></button>`;
+  if (QA.grupo >= 0) {
+    const [g, l] = FMT_RAPIDO[QA.grupo];
+    P0.innerHTML = `<div class="qa-h"><button type="button" class="qa-back" data-qa-back>‹ Volver</button><span class="qa-t">${esc(g)}</span><button type="button" class="qa-x" data-qa-x aria-label="Cerrar">✕</button></div>
+      <div class="qa-g one">${l.map(f => `<button type="button" data-qa-k="${QA.grupo}.${l.indexOf(f)}">${ic(f[3])}<span>${esc(f[2])}</span><span class="qa-ar">›</span></button>`).join('')}</div>`;
+  } else {
+    const sub = [m.fn ? edad(m.fn) : '', m.h ? 'Cama ' + (m.c || '—') + (sedeNom(m.s) ? ' · ' + sedeNom(m.s) : '') : 'Consulta externa'].filter(Boolean).join(' · ');
+    P0.innerHTML = `<div class="qa-h"><button type="button" class="qa-pt" data-qa-hoja title="Abrir hoja de datos"><b>${esc(m.n || 'PACIENTE')}${ic('edit')}</b><small>${esc(sub)}</small></button><button type="button" class="qa-x" data-qa-x aria-label="Cerrar">✕</button></div>
+      <div class="qa-g">${QA_PRIM.map(btn).join('')}</div>
+      <div class="qa-row"><button type="button" class="qa-arch" data-qa-arch>${ic('arch')}Archivo clínico</button><button type="button" class="qa-ia" data-qa-res>${IA_ICO}Resumen</button><button type="button" data-qa-files title="Agregar archivos y estudios" aria-label="Agregar archivos y estudios" style="flex:0 0 46px">${ic('plus')}</button></div>
+      ${typeof iaNotaRapida === 'function' ? `<div class="qa-row"><button type="button" class="qa-ia" data-qa-ia>${IA_ICO}Generar nota con IA</button></div>` : ''}
+      <div class="qa-sub">Todos los formatos</div>
+      <div class="qa-g">${FMT_RAPIDO.map(([g], i) => `<button type="button" data-qa-g="${i}">${ic(FMT_RAPIDO[i][1][0][3])}<span>${esc(g)}</span><span class="qa-ar">›</span></button>`).join('')}</div>`;
+  }
+  qaPos();
+}
+function qaPos() {
+  const P0 = QA.pop, t = QA.trig; if (!P0) return;
+  if (innerWidth <= 560 || !t || !t.isConnected) return;
+  const r = t.getBoundingClientRect(), w = P0.offsetWidth, h = P0.offsetHeight;
+  let left = r.right - w, top = r.bottom + 6;
+  if (left < 8) left = Math.min(r.left, innerWidth - w - 8);
+  if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 6);
+  if (top + h > innerHeight - 8) top = Math.max(8, innerHeight - h - 8);
+  P0.style.left = Math.max(8, left) + 'px'; P0.style.top = top + 'px';
+}
+function accesoRapido(pid, trig) {
+  if (!esMedico()) return;
+  if (QA.pop && QA.pid === pid && QA.trig === trig) { qaCerrar(); return; }
+  qaCerrar();
+  const P0 = document.createElement('div'); P0.id = 'qaPop'; P0.setAttribute('role', 'dialog'); P0.setAttribute('aria-label', 'Acceso rápido');
+  const dlg = trig && trig.closest('dialog[open]');
+  if ('popover' in P0) P0.popover = 'manual';
+  (dlg || document.body).appendChild(P0);
+  QA.pop = P0; QA.pid = pid; QA.trig = trig; QA.grupo = -1;
+  try { P0.showPopover && P0.showPopover(); } catch (_) { }
+  qaPinta();
+  leerPac(pid, true).catch(() => { });
+  P0.onclick = e => {
+    const t = e.target, id = QA.pid;
+    if (t.closest('[data-qa-x]')) { qaCerrar(); return; }
+    if (t.closest('[data-qa-back]')) { QA.grupo = -1; qaPinta(); return; }
+    const g = t.closest('[data-qa-g]'); if (g) { QA.grupo = +g.dataset.qaG; qaPinta(); return; }
+    const f = t.closest('[data-qa-f]'); if (f) { const x = QA_PRIM[+f.dataset.qaF]; qaCerrar(); abrirDoc(id, x[0], x[1] ? { sub: x[1] } : {}); return; }
+    const k = t.closest('[data-qa-k]'); if (k) { const [gi, ii] = k.dataset.qaK.split('.').map(Number), x = FMT_RAPIDO[gi][1][ii]; qaCerrar(); abrirDoc(id, x[0], x[1] ? { sub: x[1] } : {}); return; }
+    if (t.closest('[data-qa-hoja]')) { qaCerrar(); abrirHoja(id); return; }
+    if (t.closest('[data-qa-arch]')) { qaCerrar(); abrirExpediente(id); return; }
+    if (t.closest('[data-qa-files]')) { qaCerrar(); expArchivos(id); return; }
+    if (t.closest('[data-qa-res]')) { qaCerrar(); resumenIA(id); return; }
+    if (t.closest('[data-qa-ia]')) { qaCerrar(); iaNotaRapida(id); return; }
+  };
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-fmtp]');
+  if (b && b.dataset.fmtp) { e.stopImmediatePropagation(); e.preventDefault(); accesoRapido(b.dataset.fmtp, b); }
+}, true);
+document.addEventListener('pointerdown', e => { if (QA.pop && !e.target.closest('#qaPop,[data-fmtp]')) qaCerrar(); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && QA.pop) { e.preventDefault(); e.stopPropagation(); if (QA.grupo >= 0) { QA.grupo = -1; qaPinta(); } else qaCerrar(); } }, true);
+addEventListener('resize', () => qaCerrar());
+addEventListener('scroll', e => { if (QA.pop && !QA.pop.contains(e.target)) qaCerrar(); }, true);
+
+/* ---------- Archivo clínico: vista en columnas (Notas | Indicaciones) y Otras solicitudes ---------- */
+if (matchMedia('(min-width:900px)').matches) X.vista = 'col';
+const X_NOTAS = ['nota', 'hc', 'postqx', 'alta'], X_IND = ['indic'], X_OTRAS = ['receta', 'lab', 'gab', 'consent'];
+function xColumnas(l, item) {
+  const col = (t, ico, arr, vacio) => `<div class="xcol"><div class="xcol-h">${ic(ico)}${t}<i>${arr.length}</i></div>${arr.length ? arr.map(item).join('') : `<div class="empty"><b>${vacio}</b></div>`}</div>`;
+  const notas = l.filter(d => X_NOTAS.includes(d.tipo)), ind = l.filter(d => X_IND.includes(d.tipo)), otras = l.filter(d => X_OTRAS.includes(d.tipo));
+  return `<div class="xcols">${col('Notas médicas', 'nota', notas, 'Sin notas')}${col('Indicaciones', 'indic', ind, 'Sin indicaciones')}</div>` +
+    (otras.length ? `<div class="xotras"><div class="xcol-h xotras-h"><span>Otras solicitudes previas<small>Recetas, laboratorio, gabinete y consentimientos</small></span><i>${otras.length}</i></div>${otras.map(item).join('')}</div>` : '');
+}
+function xHeroPinta() {
+  const R = $('#expRoot'), p = X.pac; if (!R || !p) return;
+  const h = R.querySelector('.dlg-h .t'); if (!h || h.dataset.hero) return; h.dataset.hero = 1;
+  const docs = (p.docs || []).filter(x => x.est !== 'nuevo' && x.est !== 'anulado'), arch = (p.archivos || []).filter(a => !a.borrado);
+  const n = k => docs.filter(d => k.includes(d.tipo)).length;
+  h.outerHTML = `<div class="t ar-hero2" data-hero="1"><span class="ar-hi">${ic('arch')}</span><div><span class="fcat">Expediente del paciente · Archivo clínico</span><b>${esc(nombreDe(p.datos))}</b>
+    <div class="ar-stats"><span><b>${n(X_NOTAS)}</b> notas</span><span><b>${n(X_IND)}</b> indicaciones</span><span><b>${n(X_OTRAS)}</b> solicitudes</span><span><b>${arch.length}</b> archivos</span></div></div></div>`;
+  const seg = R.querySelector('.tools .seg');
+  if (seg && !seg.querySelector('[data-vista="col"]')) { seg.insertAdjacentHTML('afterbegin', `<button data-vista="col" class="${X.vista === 'col' ? 'on' : ''}">Columnas</button>`); }
+}
+
+/* ---------- Contexto clínico para Gemini, sin datos de identificación ---------- */
+function iaQuitar(pac) {
+  const d = pac.datos || {}, rx = [];
+  [d.apPaterno, d.apMaterno, d.nombres, d.responsable].join(' ').split(/\s+/).map(w => w.normalize('NFD').replace(/[\u0300-\u036f]/g, '')).filter(w => w.length >= 3)
+    .forEach(w => rx.push(new RegExp('(^|[^A-Za-zÁÉÍÓÚÑÜáéíóúñü])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[AEIOUaeiou]/g, c => '[' + c + 'ÁÉÍÓÚáéíóú]'.replace(/./g, x => x)) + '(?![A-Za-zÁÉÍÓÚÑÜáéíóúñü])', 'gi')));
+  [d.tel1, d.tel2, d.telResp].filter(Boolean).forEach(t => { const n = String(t).replace(/\D/g, ''); if (n.length >= 7) rx.push(new RegExp(n.split('').join('[\\s.-]?'), 'g')); });
+  if (d.curp) rx.push(new RegExp(String(d.curp).replace(/[^A-Z0-9]/gi, ''), 'gi'));
+  if (d.fnac) { const [a, m, dd] = d.fnac.split('-'); if (a && m && dd) rx.push(new RegExp('\\b0?' + (+dd) + '[./-]0?' + (+m) + '[./-](' + a + '|' + a.slice(2) + ')\\b', 'g')); }
+  return rx;
+}
+function iaLimpia(v, rx, prof = 0) {
+  if (v == null || prof > 10) return v;
+  if (typeof v === 'string') { let t = v; rx.forEach(r => { t = t.replace(r, (m, g) => (typeof g === 'string' ? g : '') + '[dato retirado]'); }); return t; }
+  if (Array.isArray(v)) return v.map(x => iaLimpia(x, rx, prof + 1));
+  if (typeof v === 'object') { const o = {}; Object.keys(v).forEach(k => { const x = iaLimpia(v[k], rx, prof + 1); if (x !== '' && x != null && !(typeof x === 'object' && !Object.keys(x).length)) o[k] = x; }); return o; }
+  return v;
+}
+/* Arma el expediente para Gemini: edad y sexo (nunca nombre, teléfono, F. nac., CURP, domicilio), hoja clínica, cirugía, documentos y archivos transcritos */
+function iaContexto(pac, opt = {}) {
+  const d = pac.datos || {}, rx = iaQuitar(pac), h = pac.hosp || {};
+  const hc = Object.assign({}, pac.hc || {}); delete hc.informante;
+  const docs = (pac.docs || []).filter(x => x.est !== 'nuevo' && x.est !== 'anulado' && x.id !== opt.sin)
+    .sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)).slice(-(opt.maxDocs || 40))
+    .map(x => ({ tipo: tituloDoc(x), fecha: dmy(x.fecha), hora: x.hora || '', ambito: x.amb === 'hosp' ? 'hospitalización' : 'consulta externa', signos: x.sv && Object.keys(x.sv).length ? svTxt(x.sv) : '', contenido: Object.fromEntries(camposDoc(x)) }));
+  const arch = (pac.archivos || []).filter(a => !a.borrado).map(a => ({ tipo: catDe(a.cat)[1], fecha: dmy(a.fecha), descripcion: a.desc || '', transcripcion: a.trans || '' }));
+  const o = { paciente: { sexo: SEXO[d.sexo] || '', edad: d.fnac ? edad(d.fnac) : '', diagnostico: d.dx || '', alergias: d.alergias || '', grupoRh: d.sangre || '', peso: d.peso || '', talla: d.talla || '' },
+    hospitalizacion: h.activo ? { fechaIngreso: dmy(h.fIngreso), motivo: h.motivo || '', pendientes: h.pend || '' } : undefined,
+    historiaClinica: hc, cirugia: pac.cx || {}, documentos: docs, archivosSubidos: arch };
+  let js = JSON.stringify(iaLimpia(o, rx));
+  if (js.length > 160000) js = js.slice(0, 160000);
+  return js;
+}
+
+/* ---------- Resumen IA del paciente (formato del resumen de HJM) ---------- */
+const RES_REGLAS = 'Eres un asistente médico de cirugía (cirugía general, laparoscopia avanzada y oncología quirúrgica) que trabaja dentro del expediente clínico personal de un cirujano. Genera un RESUMEN CLÍNICO del paciente para pase de visita o entrega de guardia: conciso, clínico, directo, sin redacción ni contexto innecesario. No hay chat y no puedes preguntar nada; si un dato falta y no es deducible con certeza, omítelo sin marcador de relleno. Nunca inventes datos. Fechas DD.MM.AA. Hoy es {HOY}.\n\nGESTIÓN DE VACÍOS: (1) dato deducible del texto: dedúcelo y redáctalo de forma natural; (2) dato faltante sin sustento: omítelo, nunca escribas placeholders, guiones ni «pendiente»; (3) dato no aplicable (QT, RT o cirugía que nunca ocurrió): no lo menciones.\n\nCONTENIDO DE CADA SECCIÓN:\n1. ANTECEDENTES: «Sin antecedentes de importancia.» o solo los relevantes: [Patología] [tiempo] en tx con [tratamiento]. Nunca vacío.\n2. PADECIMIENTO ACTUAL: máximo 2-3 líneas: síntoma de debut → estudio que lo detectó → biopsia que confirmó el dx → envío o referencia. Nada más.\n3. MOMENTO ACTUAL: máximo 4-5 líneas: si está hospitalizado, por qué ingresó, qué ocurrió en este internamiento, cómo está y qué está pendiente; si es de consulta externa, en qué punto del tratamiento va y qué sigue.\n4. PROTOCOLO DIAGNÓSTICO Y TRATAMIENTO: una viñeta por evento, mezclando patología, procedimientos, tratamientos, estudios y valoraciones: «- **DD.MM.AA BIOPSIA [folio]:** resultado + IHQ clave», «- **DD.MM.AA TAC [REGIÓN]:** hallazgo», «- **DD.MM.AA [CIRUGÍA]:** procedimiento. H: hallazgos. S: sangrado», «- **DD.MM.AA QUIMIOTERAPIA TÉRMINO:** fármacos completos, n ciclos», «- **DD.MM.AA RADIOTERAPIA TÉRMINO:** dosis, sesiones, sitio», «- **DD.MM.AA [MARCADOR]:** valor», «- **DD.MM.AA VALORACIÓN POR [SERVICIO]:** conclusión en una línea». Solo imagen, endoscopia, PET, patología, marcadores y valoraciones; sin laboratorios generales. Solo conclusión y hallazgos relevantes. Fecha de cada viñeta = fecha del evento, nunca la de impresión. Una cirugía solo se escribe como realizada si hay nota postoperatoria o reporte que la respalde; lo programado, diferido o cancelado no se escribe.\n5. LABORATORIOS: una viñeta por fecha, una sola línea continua: «- DD.MM.AA valores», fecha sin negritas; **negritas** solo en abreviatura + valor fuera de rango. Si hay biometría va primero en este orden: Hb Hto Plt Leu Neu Linf. Luego: BT, BD, Alb, PT, CT, TRIG, Ca, Cl, K, Na, P, Mg, Cr, Glu, BUN, AU, TGO, TGP, FA, GGT, DHL, TP, INR, TTPa, Fib, Amilasa, Lipasa, AFP, ACE, CA 19-9, CA 15-3, CA 125 y otros con su abreviatura estándar. Abreviatura + número, sin unidades, sin rangos ni etiquetas de panel.\n\nTítulos y nombres de estudios, esquemas y procedimientos en MAYÚSCULAS. Nunca abrevies esquemas de QT. Sin redundancia entre secciones.\n\n';
+const RES_FORMATO = 'FORMATO DE SALIDA (obligatorio, texto plano con **negritas** solo donde se indica):\n**ANTECEDENTES**\n[texto]\n\n**PADECIMIENTO ACTUAL**\n[texto]\n\n**MOMENTO ACTUAL**\n[texto]\n\n**PROTOCOLO DIAGNÓSTICO Y TRATAMIENTO**\n- **DD.MM.AA NOMBRE DEL ESTUDIO O EVENTO:** resto del texto sin negritas\n\n**LABORATORIOS**\n- DD.MM.AA Hb **9.1** Hto 35 Plt 180 ...\n\nORDEN: PROTOCOLO de la más antigua a la más reciente; LABORATORIOS de la más reciente a la más antigua. Una viñeta por línea, iniciando con «- ». Sin bloques de código, sin comentarios, sin encabezado con nombre ni edad.\n\nSUBRAYADO DE COLOR (marcado ==cc:texto==, cc: am amarillo, az azul, mo morado, na naranja, ve verde, gr gris, ro rojo, ca café): en PADECIMIENTO ACTUAL y MOMENTO ACTUAL subraya en amarillo (==am:...==) solo datos oncológicos o quirúrgicos clave en frases cortas (2 a 8 palabras). En PROTOCOLO subraya SOLO el título de cada viñeta: «- ==cc:**DD.MM.AA NOMBRE:**== texto». Color: cirugía az, quimioterapia mo, radioterapia na, biopsia o patología ve, endoscopia ro, imagen ca, marcador am, valoración gr. Nunca subrayes ANTECEDENTES ni LABORATORIOS. Conserva el subrayado que ya traiga el RESUMEN ACTUAL.\n\n';
+function iaMd(t) {
+  const inl = s => esc(s).replace(/==(am|az|mo|na|ve|gr|ro|ca):([\s\S]+?)==/g, '<mark class="hl-$1">$2</mark>').replace(/\*\*([^*]+?)\*\*/g, '<b>$1</b>');
+  const out = []; let ul = null;
+  String(t || '').replace(/\r/g, '').replace(/^\s*```\w*\s*|\s*```\s*$/g, '').split('\n').forEach(l => {
+    const m = /^\s*[-•*]\s+(.*)$/.exec(l);
+    if (m) { (ul = ul || []).push('<li>' + inl(m[1]) + '</li>'); return; }
+    if (ul) { out.push('<ul>' + ul.join('') + '</ul>'); ul = null; }
+    if (!l.trim()) return;
+    const h = /^\s*\*\*([A-ZÁÉÍÓÚÑ /]+)\*\*\s*$/.exec(l);
+    out.push(h ? '<h4>' + esc(h[1]) + '</h4>' : '<p>' + inl(l) + '</p>');
+  });
+  if (ul) out.push('<ul>' + ul.join('') + '</ul>');
+  return out.join('');
+}
+(function () {
+  const st = document.createElement('style');
+  st.textContent = `#dlgRes .dlg-b{background:#fff}.res-doc{font-size:14px;line-height:1.5}.res-doc h4{font-size:12.5px;letter-spacing:.04em;color:#2A4066;margin:16px 0 6px;border-bottom:1px solid var(--line);padding-bottom:4px}.res-doc h4:first-child{margin-top:0}.res-doc ul{margin:0;padding-left:18px}.res-doc li{margin:3px 0}.res-doc p{margin:0 0 6px}
+.res-doc mark{border-radius:3px;padding:0 2px;color:inherit}.hl-am{background:#FFF1A8}.hl-az{background:#D6E6FF}.hl-mo{background:#EBDDFB}.hl-na{background:#FFE0C2}.hl-ve{background:#D5F2DD}.hl-gr{background:#E7EAEE}.hl-ro{background:#FBD9D9}.hl-ca{background:#EEDFCF}
+.res-meta{font-size:12px;color:var(--mute);margin-top:12px}.res-ta{width:100%;min-height:52vh;border:1px solid var(--line2);border-radius:12px;padding:12px;font:13.5px/1.5 var(--sans)}
+.btn.ia{border-color:#D8CCF0;background:linear-gradient(135deg,#F4F7FF,#FBF4FB)}.ia-ico{width:18px;height:18px}`;
+  document.head.appendChild(st);
+})();
+async function resumenIA(pid) {
+  if (!esMedico()) return;
+  let pac; try { cargando(true, 'Abriendo…'); pac = clone(await leerPac(pid)); } catch (e) { toast(e.message, 'bad'); return; } finally { cargando(false); }
+  let d = $('#dlgRes'); if (!d) { d = document.createElement('dialog'); d.id = 'dlgRes'; d.innerHTML = '<div class="dlg" id="resRoot"></div>'; document.body.appendChild(d); }
+  const R = $('#resRoot'); let edit = false;
+  const pinta = () => {
+    const r = pac.resIA || {};
+    R.innerHTML = `<div class="dlg-h"><div class="t ar-hero2"><span class="ar-hi" style="background:#F1ECFB">${IA_ICO}</span><div><span class="fcat">Resumen con IA</span><b>${esc(nombreDe(pac.datos))}</b></div></div><button class="x" data-r="x" aria-label="Cerrar">✕</button></div>
+      <div class="dlg-b">${edit ? `<textarea class="res-ta" id="resTa">${esc(r.txt || '')}</textarea>` : r.txt ? `<div class="res-doc">${iaMd(r.txt)}</div><div class="res-meta">Actualizado ${new Date(r.ts).toLocaleString('es-MX')}${r.modelo ? ' · ' + esc(r.modelo) : ''}. Revísalo: la IA puede equivocarse.</div>`
+        : `<div class="empty"><b>Aún no hay resumen</b>Toca «Generar con IA»: Gemini lo arma con la hoja de datos, las notas y los archivos transcritos del paciente (sin su nombre ni datos de contacto).</div>`}</div>
+      <div class="dlg-f">${edit ? `<button class="btn" data-r="cancel">Cancelar</button><button class="btn pri" data-r="save">${ic('save')}Guardar</button>`
+        : `<button class="btn" data-r="files" style="margin-right:auto">${ic('clip')}Archivos y estudios</button>${r.txt ? `<button class="btn" data-r="copy">${ic('copy')}Copiar</button><button class="btn" data-r="edit">${ic('edit')}Editar</button>` : ''}<button class="btn ia" data-r="gen">${IA_ICO}${r.txt ? 'Actualizar con IA' : 'Generar con IA'}</button>`}</div>`;
+  };
+  const guardar = (txt, modelo) => { pac.resIA = { txt, ts: Date.now(), modelo: modelo || '' }; const v = clone(pac.resIA); const nv = mutarPac(pac.id, x => { x.resIA = v; }, { accion: 'resumen IA' }, pac); if (nv) pac = clone(nv); };
+  R.onclick = async e => {
+    const b = e.target.closest('[data-r]'); if (!b) return; const a = b.dataset.r;
+    if (a === 'x') { d.close(); return; }
+    if (a === 'edit') { edit = true; pinta(); return; }
+    if (a === 'cancel') { edit = false; pinta(); return; }
+    if (a === 'save') { guardar($('#resTa').value.trim()); edit = false; pinta(); toast('Resumen guardado', 'ok'); return; }
+    if (a === 'copy') { try { await navigator.clipboard.writeText(String(pac.resIA.txt).replace(/==(?:am|az|mo|na|ve|gr|ro|ca):([\s\S]+?)==/g, '$1').replace(/\*\*/g, '')); toast('Resumen copiado', 'ok'); } catch (_) { toast('No se pudo copiar', 'bad'); } return; }
+    if (a === 'files') { d.close(); expArchivos(pac.id); return; }
+    if (a === 'gen') {
+      if (!iaAsegurar()) { d.close(); return; }
+      b.disabled = true; b.innerHTML = IA_ICO + 'Generando…';
+      try {
+        const actual = pac.resIA && pac.resIA.txt ? iaLimpia(pac.resIA.txt, iaQuitar(pac)) : '';
+        const sistema = RES_REGLAS.replace('{HOY}', dmy(hoyISO())) + RES_FORMATO + 'TAREA: ' + (actual ? 'regenera el resumen completo integrando (1) RESUMEN ACTUAL, que manda sobre todo lo demás: conserva todas sus viñetas de PROTOCOLO y LABORATORIOS (corrige su formato, nunca las borres), une duplicados y reordénalas; y (2) EXPEDIENTE: agrega en su lugar cronológico lo nuevo, sin duplicar eventos de la misma fecha.' : 'genera el resumen a partir del EXPEDIENTE (JSON del paciente: hoja de datos, historia clínica, notas, indicaciones, nota postoperatoria, altas y transcripciones de archivos subidos).') + ' Responde solo con el resumen.';
+        const r = await iaGemini({ sistema, temp: 0.2, parts: [{ text: (actual ? 'RESUMEN ACTUAL:\n' + actual + '\n\n' : '') + 'EXPEDIENTE:\n' + iaContexto(pac) }] });
+        guardar(r.texto.replace(/^```\w*\s*|\s*```$/g, '').trim(), r.modelo); pinta(); toast('Resumen actualizado', 'ok');
+      } catch (er) { toast(er.message, 'bad'); pinta(); }
+    }
+  };
+  pinta(); openDlg(d);
 }
 
 /* ---------- Arranque ---------- */
