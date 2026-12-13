@@ -1,31 +1,39 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
 <defs>
-<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#24467A"/><stop offset="1" stop-color="#0B1A31"/></linearGradient>
-<linearGradient id="cr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF6B57"/><stop offset="1" stop-color="#FF9A3C"/></linearGradient>
+<linearGradient id="cr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E8423B"/><stop offset="1" stop-color="#F7891F"/></linearGradient>
+<linearGradient id="stb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E4E9EF"/><stop offset="1" stop-color="#AEB8C4"/></linearGradient>
 </defs>
-<rect width="512" height="512" rx="116" fill="url(#bg)"/>
-<g fill="none" stroke-linecap="round" stroke-linejoin="round">
-<!-- bisturí: hoja arriba-izq, mango abajo-der -->
-<path d="M246 278 L416 448" stroke="#DCE4EF" stroke-width="16"/>
-<path d="M248 270 L178 200 C158 180 146 160 146 142 C168 150 196 176 262 256 Z" fill="#DCE4EF" stroke="none"/>
-<!-- pinza laparoscópica: punta arriba-der, aros abajo-izq -->
-<g stroke="#DCE4EF">
-<path d="M146 382 L396 132" stroke-width="10"/>
-<path d="M396 132 L404 100 M396 132 L428 124" stroke-width="10"/>
-<path d="M146 382 L128 400" stroke-width="18"/>
-<circle cx="104" cy="404" r="14" stroke-width="8"/>
-<circle cx="124" cy="428" r="14" stroke-width="8"/>
+<rect width="512" height="512" rx="116" fill="#FFFFFF"/>
+<!-- bisturí (mango n.º 4 + hoja n.º 10), hoja arriba-izquierda -->
+<g transform="translate(256 306) rotate(45) scale(1.2)">
+<path d="M-82 -7 L-166 -7 Q-188 -5 -190 1 Q-176 18 -132 18 Q-96 18 -82 8 Z" fill="url(#stb)" stroke="#4E5B6B" stroke-width="4" stroke-linejoin="round"/>
+<path d="M-82 -7 L-60 -5 L-60 5 L-82 8" fill="#7D8896" stroke="#4E5B6B" stroke-width="4" stroke-linejoin="round"/>
+<rect x="-62" y="-11" width="176" height="22" rx="9" fill="#8C97A5" stroke="#4E5B6B" stroke-width="4"/>
+<path d="M-30 -11 V11 M-20 -11 V11 M-10 -11 V11 M0 -11 V11 M10 -11 V11" stroke="#4E5B6B" stroke-width="3"/>
 </g>
+<!-- pinza laparoscópica: mordazas arriba-derecha, mango de pistola abajo-izquierda -->
+<g transform="translate(256 306) rotate(135) scale(1.1)">
+<path d="M-178 -3 C-192 -5 -204 -11 -212 -19 C-204 -19 -192 -14 -178 -9 Z" fill="#4E5B6B" stroke="#4E5B6B" stroke-width="6" stroke-linejoin="round"/>
+<path d="M-178 3 C-192 5 -204 11 -212 19 C-204 19 -192 14 -178 9 Z" fill="#4E5B6B" stroke="#4E5B6B" stroke-width="6" stroke-linejoin="round"/>
+<circle cx="-176" cy="0" r="8" fill="#4E5B6B"/>
+<path d="M-176 0 L38 0" stroke="#4E5B6B" stroke-width="11" stroke-linecap="round"/>
+<rect x="36" y="-19" width="16" height="38" rx="6" fill="#8C97A5" stroke="#4E5B6B" stroke-width="4"/>
+<path d="M40 -19 V19 M46 -19 V19" stroke="#4E5B6B" stroke-width="2.5"/>
+<path d="M52 -11 L96 -11 L100 11 L52 11 Z" fill="#8C97A5" stroke="#4E5B6B" stroke-width="4" stroke-linejoin="round"/>
+<path d="M92 -9 L104 -70" stroke="#4E5B6B" stroke-width="14" stroke-linecap="round"/>
+<circle cx="108" cy="-88" r="15" fill="#FFFFFF" stroke="#4E5B6B" stroke-width="8"/>
+<path d="M64 -9 L52 -62" stroke="#4E5B6B" stroke-width="14" stroke-linecap="round"/>
+<circle cx="48" cy="-80" r="15" fill="#FFFFFF" stroke="#4E5B6B" stroke-width="8"/>
 </g>
 <!-- cangrejo -->
-<g fill="none" stroke="url(#cr)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
-<path d="M190 300 C190 262 322 262 322 300 C322 338 292 352 256 352 C220 352 190 338 190 300 Z" fill="#132A4C"/>
-<path d="M234 270 V252 M278 270 V252"/>
-<path d="M200 284 L170 232 M312 284 L342 232"/>
-<path d="M170 232 C142 222 140 184 162 170 M170 232 C190 214 190 190 176 178"/>
-<path d="M342 232 C370 222 372 184 350 170 M342 232 C322 214 322 190 336 178"/>
-<path d="M192 306 L150 300 L130 274 M196 326 L152 332 L130 316 M206 344 L178 368"/>
-<path d="M320 306 L362 300 L382 274 M316 326 L360 332 L382 316 M306 344 L334 368"/>
+<g transform="translate(0 -46)" fill="none" stroke="url(#cr)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
+<path d="M190 304 C190 266 322 266 322 304 C322 342 292 356 256 356 C220 356 190 342 190 304 Z" fill="#FFFFFF"/>
+<path d="M234 274 V256 M278 274 V256"/>
+<path d="M200 288 L170 236 M312 288 L342 236"/>
+<path d="M170 236 C142 226 140 188 162 174 M170 236 C190 218 190 194 176 182"/>
+<path d="M342 236 C370 226 372 188 350 174 M342 236 C322 218 322 194 336 182"/>
+<path d="M192 310 L150 304 L130 278 M196 330 L152 336 L130 320 M206 348 L178 372"/>
+<path d="M320 310 L362 304 L382 278 M316 330 L360 336 L382 320 M306 348 L334 372"/>
 </g>
-<circle cx="234" cy="246" r="8" fill="#FF6B57"/><circle cx="278" cy="246" r="8" fill="#FF6B57"/>
+<circle cx="234" cy="204" r="8" fill="#E8423B"/><circle cx="278" cy="204" r="8" fill="#E8423B"/>
 </svg>
