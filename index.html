@@ -553,6 +553,9 @@ textarea.grow{overflow:hidden;resize:none}
 .rb-drive{background:#EEF6F1;border-color:#bfdccb;color:#1f6b3d}.rb-drive:hover{background:#E0F0E6}
 .rb-dl{background:#FFF3E6;border-color:#F5C48C;color:#A85A0A}.rb-dl:hover{background:#FFE8CF}
 .btn.dl{border-color:#EE8A22;color:#fff;background:#EE8A22}.btn.dl:hover{background:#D9771A;border-color:#D9771A}
+.btn.sh{border-color:#1F9D57;color:#fff;background:#1F9D57}.btn.sh:hover{background:#18834A;border-color:#18834A}
+.rb-sh{background:#E8F6EE;border-color:#9ED6B5;color:#16703F}.rb-sh:hover{background:#D6EFE0}
+.shr-dlg{position:fixed;inset:0;margin:auto!important;height:max-content!important;max-height:90vh!important;width:min(360px,92vw)!important;border:0;border-radius:16px!important;padding:18px 18px 14px;max-width:min(360px,92vw);box-shadow:0 20px 50px -12px rgba(0,0,0,.45);font-family:inherit}.shr-dlg::backdrop{background:rgba(15,25,40,.35)}.shr-dlg b{display:block;font-size:16px;margin-bottom:4px}.shr-dlg span{display:block;font-size:12.5px;color:#5b6b80;word-break:break-word;margin-bottom:14px}.shr-dlg div{display:flex;gap:8px;justify-content:flex-end}
 .rb-drive{background:#fff!important;border-color:#D5DDE8!important;color:#1b2536!important}.rb-drive:hover{background:#F4F6F9!important}
 .dbl-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;border:1px dashed #C9D3E0;background:#F7F9FC;border-radius:12px;padding:9px 12px;margin:0 0 10px}
 .dbl-bar label{display:flex;align-items:center;gap:7px;font-weight:700;color:var(--navy)}
@@ -804,7 +807,7 @@ header.top .brand .pinza{margin-left:auto!important;margin-right:auto!important;
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.11', APP_FECHA = '13.12.26';
+const APP_VERSION = '1.12', APP_FECHA = '13.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth (proyecto Expediente JCF)
 
@@ -864,6 +867,7 @@ const P = {
   gab: '<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M12 8v7M8.5 11.5h7"/>',
   hc: '<path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6M8 11h6M8 15h4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
   chev: '<path d="m9 6 6 6-6 6"/>',
   print: '<path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/>',
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
@@ -2123,9 +2127,10 @@ function estadoDoc(d) {
 }
 function pintaEditor() {
   const d = D.doc, pac = D.pac, T = TIPOS[d.tipo], ro = D.ro, [st, stc] = estadoDoc(d);
+  const SH = puedeCompartir(d) ? `<button class="btn sh" data-a="share" title="Envía el PDF por WhatsApp, correo, etc.">${ic('share')}Compartir</button>` : '';
   const btns = d.est === 'anulado' ? `<button class="btn" data-a="restaurar">${ic('refresh')}Restaurar</button><button class="btn dl" data-a="pdf">${ic('dl')}Descargar</button><button class="btn dark" data-a="print">${ic('print')}Imprimir</button>`
-    : ro ? `<button class="btn" data-a="editar">${ic('edit')}Editar</button><button class="btn" data-a="drive">${ic('drive')}Drive</button><button class="btn dl" data-a="pdf">${ic('dl')}Descargar</button><button class="btn dark" data-a="print">${ic('print')}Imprimir</button>`
-    : `${d.est === 'nuevo' ? `<button class="btn ghost" data-a="reset" title="Vuelve a la plantilla inicial">${ic('refresh')}Restablecer</button>` : ''}<button class="btn save" data-a="save">${ic('save')}Guardar</button><button class="btn dark" data-a="print" title="Guarda e imprime">${ic('print')}Imprimir</button><button class="btn dl" data-a="pdf" title="Guarda y descarga el PDF tal como se imprime">${ic('dl')}Descargar</button>`;
+    : ro ? `<button class="btn" data-a="editar">${ic('edit')}Editar</button><button class="btn" data-a="drive">${ic('drive')}Drive</button><button class="btn dl" data-a="pdf">${ic('dl')}Descargar</button>${SH}<button class="btn dark" data-a="print">${ic('print')}Imprimir</button>`
+    : `${d.est === 'nuevo' ? `<button class="btn ghost" data-a="reset" title="Vuelve a la plantilla inicial">${ic('refresh')}Restablecer</button>` : ''}<button class="btn save" data-a="save">${ic('save')}Guardar</button><button class="btn dark" data-a="print" title="Guarda e imprime">${ic('print')}Imprimir</button><button class="btn dl" data-a="pdf" title="Guarda y descarga el PDF tal como se imprime">${ic('dl')}Descargar</button>${SH}`;
   $('#docRoot').innerHTML = `<div class="dlg-h"><div class="t"><span class="fcat">${esc(nombreDe(pac.datos))}</span><b>${esc(T.l)} <span class="rstate ${stc}" id="dcSt">${st}</span></b></div>
     <div class="acts">${btns}</div><button class="x" data-a="close" title="Cerrar" aria-label="Cerrar">✕</button></div>
   <div class="dtabs-w"><div class="dtabs">${ED_TABS.map(t => `<button data-tt="${t}" class="${t === d.tipo ? 'on' : ''}">${ic(TIPOS[t].ic)}${TIPOS[t].tab}</button>`).join('')}</div></div>
@@ -2154,10 +2159,10 @@ function banner(d) {
   return '';
 }
 /* Lista de registros previos con Ver · Editar · Imprimir · Cancelar */
-const RB = (k, l, a) => `<button type="button" class="rb rb-${k}" ${a}>${ic(k === 'view' ? 'eye' : k === 'edit' ? 'edit' : k === 'print' ? 'print' : k === 'drive' ? 'drive' : k === 'dl' ? 'dl' : k === 'del' || k === 'bor' ? 'x' : 'refresh')}<span>${l}</span></button>`;
+const RB = (k, l, a) => `<button type="button" class="rb rb-${k}" ${a}>${ic(k === 'sh' ? 'share' : k === 'view' ? 'eye' : k === 'edit' ? 'edit' : k === 'print' ? 'print' : k === 'drive' ? 'drive' : k === 'dl' ? 'dl' : k === 'del' || k === 'bor' ? 'x' : 'refresh')}<span>${l}</span></button>`;
 function accionesDoc(d) {
   return d.est === 'anulado' ? RB('view', 'Ver', `data-rv="${d.id}"`) + RB('dl', 'Descargar', `data-rd="${d.id}"`) + RB('res', 'Restaurar', `data-rr="${d.id}"`) + (puedeBorrar() ? RB('bor', 'Borrar', `data-rbo="${d.id}"`) : '')
-    : RB('view', 'Ver', `data-rv="${d.id}"`) + RB('edit', 'Editar', `data-re="${d.id}"`) + RB('print', 'Imprimir', `data-rp="${d.id}"`) + RB('drive', 'Drive', `data-rg="${d.id}"`) + RB('dl', 'Descargar', `data-rd="${d.id}"`) + RB('del', 'Cancelar', `data-rc="${d.id}"`) + (puedeBorrar() ? RB('bor', 'Borrar', `data-rbo="${d.id}"`) : '');
+    : RB('view', 'Ver', `data-rv="${d.id}"`) + RB('edit', 'Editar', `data-re="${d.id}"`) + RB('print', 'Imprimir', `data-rp="${d.id}"`) + RB('drive', 'Drive', `data-rg="${d.id}"`) + RB('dl', 'Descargar', `data-rd="${d.id}"`) + (puedeCompartir(d) ? RB('sh', 'Compartir', `data-rs="${d.id}"`) : '') + RB('del', 'Cancelar', `data-rc="${d.id}"`) + (puedeBorrar() ? RB('bor', 'Borrar', `data-rbo="${d.id}"`) : '');
 }
 function ultimosHTML(tipo) {
   const l = (D.pac.docs || []).filter(x => x.tipo === tipo && x.est !== 'nuevo').sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora)).slice(0, 15);
@@ -2302,6 +2307,7 @@ async function accionCabecera(act) {
   if (act === 'save') { leerForm(); guardarDoc(); return; }
   if (act === 'print') { if (!D.ro) { leerForm(); if (!guardarDoc('imprimir')) return; } imprimirDoc(D.pac, D.doc); return; }
   if (act === 'pdf' || act === 'drive') { if (!D.ro) { leerForm(); if (!guardarDoc(act === 'pdf' ? 'descargar' : 'guardar en Drive')) return; } emitir(D.pac, [D.doc], act); return; }
+  if (act === 'share') { if (!D.ro) { leerForm(); if (!guardarDoc('compartir')) return; } emitir(D.pac, [D.doc], 'compartir'); return; }
   if (/^dbl/.test(act)) {
     const otra = (D.pac.docs || []).find(x => x.id === ($('#dblOtra') || {}).value);
     if (!otra) { toast('Elige otra indicación guardada para imprimir en doble.', 'warn'); return; }
@@ -2320,6 +2326,7 @@ async function accionRegistro(t, pac, enEditor) {
   if ((d = g('rp'))) { imprimirDoc(pac, d); return true; }
   if ((d = g('rg'))) { emitir(pac, [d], 'drive'); return true; }
   if ((d = g('rd'))) { emitir(pac, [d], 'pdf'); return true; }
+  if ((d = g('rs'))) { emitir(pac, [d], 'compartir'); return true; }
   if ((d = g('re'))) { if (enEditor && !await salirSinGuardar()) return true; editarRegistro(pac, d); return true; }
   if ((d = g('rc'))) { await cancelarDoc(pac.id, d); return true; }
   if ((d = g('rr'))) { restaurarDoc(pac.id, d.id); return true; }
@@ -2784,12 +2791,13 @@ async function emitir(pac, docs, accion) {
   docs = [].concat(docs);
   const d = docs[0], titulo = nombreArchivo(pac, docs);
   try {
-    const m = await conCarga(accion === 'pdf' ? 'Generando PDF…' : accion === 'drive' ? 'Guardando en Drive…' : 'Preparando…', () => maquetar(pac, docs));
+    const m = await conCarga(accion === 'pdf' || accion === 'compartir' ? 'Generando PDF…' : accion === 'drive' ? 'Guardando en Drive…' : 'Preparando…', () => maquetar(pac, docs));
     if (!m) return;
     if (accion === 'ver') { verPaginas(pac, docs, m); return; }
     if (accion === 'imprimir') { imprimirHTML(m.html.join(''), { titulo, page: m.page }); if (d.est === 'firmado') call('dcBitacoraEvento', 'imprimir', pac.id, d.tipo).catch(() => { }); return; }
-    const blob = await conCarga(accion === 'pdf' ? 'Generando PDF…' : 'Guardando en Drive…', () => pdfDe(m));
+    const blob = await conCarga(accion === 'pdf' || accion === 'compartir' ? 'Generando PDF…' : 'Guardando en Drive…', () => pdfDe(m));
     if (!blob) return;
+    if (accion === 'compartir') { compartirPDF(titulo.replace(/[\\/:*?"<>|]/g, '-') + '.pdf', blob, tituloDoc(d)); call('dcBitacoraEvento', 'compartir PDF', pac.id, d.tipo).catch(() => { }); return; }
     if (accion === 'pdf') { bajar(titulo.replace(/[\\/:*?"<>|]/g, '-') + '.pdf', blob); call('dcBitacoraEvento', 'descargar PDF', pac.id, d.tipo).catch(() => { }); toast('PDF descargado', 'ok'); return; }
     if (accion === 'drive') {
       const r = await conCarga('Guardando en Drive…', async () => call('dcPdfDrive', pac.id, titulo, b64De(await blob.arrayBuffer())));
@@ -2798,13 +2806,29 @@ async function emitir(pac, docs, accion) {
   } catch (e) { toast(e.message || String(e), 'bad'); }
 }
 function imprimirDoc(pac, d) { return emitir(pac, [d], 'imprimir'); }
+/* Compartir (receta, laboratorio, gabinete): el mismo PDF de «Descargar», al menú de compartir del celular */
+function puedeCompartir(d) { return !!d && d.est !== 'anulado' && (d.tipo === 'receta' || d.tipo === 'lab' || d.tipo === 'gab'); }
+async function compartirPDF(nombre, blob, titulo) {
+  let f = null; try { f = new File([blob], nombre, { type: 'application/pdf' }); } catch (_) { }
+  const ok = f && navigator.share && navigator.canShare && navigator.canShare({ files: [f] });
+  if (!ok) { bajar(nombre, blob); toast('Este navegador no permite compartir archivos: se descargó el PDF', 'warn'); return; }
+  const enviar = async () => { try { await navigator.share({ files: [f], title: titulo }); return true; } catch (e) { if (e && e.name === 'AbortError') return true; if (e && e.name === 'NotAllowedError') return false; toast('No se pudo compartir: ' + (e.message || e), 'bad'); return true; } };
+  if (await enviar()) return;
+  /* El PDF tardó y el celular pide otro toque: ventanita «PDF listo · Compartir» (encima de todo) */
+  const g = document.createElement('dialog'); g.className = 'shr-dlg';
+  g.innerHTML = `<b>PDF listo</b><span>${esc(nombre)}</span><div><button type="button" class="btn" data-x>Cerrar</button><button type="button" class="btn sh" data-s>${ic('share')}Compartir</button></div>`;
+  g.addEventListener('close', () => g.remove());
+  g.querySelector('[data-x]').onclick = () => g.close();
+  g.querySelector('[data-s]').onclick = async () => { g.close(); await enviar(); };
+  document.body.appendChild(g); g.showModal();
+}
 function verDoc(pac, d) { return emitir(pac, [d], 'ver'); }
 /* Vista previa: las mismas hojas, escaladas a la pantalla */
 function verPaginas(pac, docs, m) {
   const d = docs[0], dobles = docs.length === 2;
   const r = $('#verRoot');
   r.innerHTML = `<div class="dlg-h"><div class="t"><span class="fcat">${esc(nombreDe(pac.datos))}</span><b>${esc(dobles ? 'Indicaciones dobles' : tituloDoc(d))} <span class="rstate ${d.est === 'anulado' ? 'bad' : 'ok'}">${dmy(d.fecha)}${d.hora ? ' · ' + esc(d.hora) : ''}</span></b></div>
-    <div class="acts">${!dobles && d.est !== 'anulado' ? `<button class="btn" data-ve>${ic('edit')}Editar</button>` : ''}<button class="btn" data-vg>${ic('drive')}Drive</button><button class="btn" data-vd>${ic('dl')}Descargar</button><button class="btn dark" data-vp>${ic('print')}Imprimir</button></div><button class="x" data-vx aria-label="Cerrar">✕</button></div>
+    <div class="acts">${!dobles && d.est !== 'anulado' ? `<button class="btn" data-ve>${ic('edit')}Editar</button>` : ''}<button class="btn" data-vg>${ic('drive')}Drive</button><button class="btn" data-vd>${ic('dl')}Descargar</button>${!dobles && puedeCompartir(d) ? `<button class="btn sh" data-vs>${ic('share')}Compartir</button>` : ''}<button class="btn dark" data-vp>${ic('print')}Imprimir</button></div><button class="x" data-vx aria-label="Cerrar">✕</button></div>
     <div class="dlg-b ver-b" id="verB"><div class="ver-w" id="verW"><div class="ver-p" id="verP"></div></div></div>`;
   const W = 816, host = $('#verP'), sr = host.shadowRoot || host.attachShadow({ mode: 'open' });
   sr.innerHTML = `<style>${PRINT_CSS.replace(/@import[^;]*;/, '')}
@@ -2818,6 +2842,7 @@ function verPaginas(pac, docs, m) {
     if (e.target.closest('[data-vx]')) $('#dlgVer').close();
     if (e.target.closest('[data-vp]')) emitir(pac, docs, 'imprimir');
     if (e.target.closest('[data-vd]')) emitir(pac, docs, 'pdf');
+    if (e.target.closest('[data-vs]')) emitir(pac, docs, 'compartir');
     if (e.target.closest('[data-vg]')) emitir(pac, docs, 'drive');
     if (e.target.closest('[data-ve]')) { $('#dlgVer').close(); editarRegistro(pac, d); }
   };
