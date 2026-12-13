@@ -804,7 +804,7 @@ header.top .brand .pinza{margin-left:auto!important;margin-right:auto!important;
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.09', APP_FECHA = '13.12.26';
+const APP_VERSION = '1.10', APP_FECHA = '13.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth (proyecto Expediente JCF)
 
@@ -1208,8 +1208,8 @@ function buscarEn(lista, q) {
   return lista.filter(p => { const m = p.m || {}, t = norm([m.n, dmy(m.fn), m.fn, m.t, m.c, sedeNom(m.s), m.dx].join(' ')); return w.every(x => t.includes(x)); });
 }
 function tagFn(m) { return m.fn ? `<span>FN. ${dmy(m.fn)}</span><span>${edad(m.fn)}</span>` : ''; }
-function actBtns(id) {
-  return `<span class="pact"><button class="sq fq" data-fmtp="${id}" title="Formatos" aria-label="Formatos">${ic('plus')}<span>Formatos</span></button><button class="sq y" data-exp="${id}" title="Archivo clínico" aria-label="Archivo clínico">${ic('arch')}</button></span>`;
+function actBtns(id, sinFq) {
+  return `<span class="pact">${sinFq ? '' : `<button class="sq fq" data-fmtp="${id}" title="Formatos" aria-label="Formatos">${ic('plus')}<span>Formatos</span></button>`}<button class="sq y" data-exp="${id}" title="Archivo clínico" aria-label="Archivo clínico">${ic('arch')}</button></span>`;
 }
 document.addEventListener('click', e => {
   const h = e.target.closest('[data-hoja]'); if (h) { abrirHoja(h.dataset.hoja); return; }
@@ -1249,13 +1249,13 @@ function pintaArchivo() {
     <div style="display:flex;gap:12px;align-items:center;min-width:0"><span class="hj-av sm">${esc(((m.no || '')[0] || '') + ((m.ap || m.n || '')[0] || ''))}</span><div style="min-width:0"><div class="pname">${esc(m.n || 'SIN NOMBRE')}</div><div class="psub">${tagFn(m)}${m.t ? `<span>${ic('phone')} ${esc(m.t)}</span>` : ''}${m.h ? `<span class="chip blue">CAMA <b>${esc(m.c || '—')}</b> · ${esc(sedeNom(m.s))}</span>` : ''}</div></div></div>
     <div class="pdx">${esc(m.dx || '')}</div>
     <div class="pmeta">${m.nd ? `<b>${m.nd}</b> documento${m.nd === 1 ? '' : 's'}<br>` : ''}${m.ud ? 'Último: <b>' + dmy(m.ud) + '</b>' : ''}</div>
-    ${actBtns(p.id)}</div>`; }).join('') : '') +
+    ${actBtns(p.id, true)}</div>`; }).join('') : '') +
     (q ? `<div class="nf${l.length ? ' small' : ''}">${l.length ? '' : `<b>No encontré a «${esc(q.toUpperCase())}»</b><span>Revisa la escritura o regístralo ahora con sus datos básicos.</span>`}
       <button class="btn pri" data-nuevo>${ic('plus')}Agregar nuevo paciente${l.length ? '' : ': ' + esc(q.toUpperCase())}</button></div>`
       : (l.length ? '' : S.ini ? `<div class="empty"><b>Cargando pacientes…</b>Un momento.</div>` : `<div class="empty"><b>Aún no hay pacientes</b>Usa «Nuevo paciente» para registrar el primero.</div>`));
   const b = $('#arList [data-nuevo]'); if (b) b.onclick = () => nuevoPaciente(q);
 }
-document.addEventListener('click', e => { const r = e.target.closest('.prow-click'); if (r && !e.target.closest('button,textarea,a,input')) abrirHoja(r.dataset.row); });
+document.addEventListener('click', e => { const r = e.target.closest('.prow-click'); if (r && !e.target.closest('button,textarea,a,input')) accesoRapido(r.dataset.row, r); });
 
 /* ---------- Alta rápida: solo datos esenciales ---------- */
 function partirNombre(q) {
@@ -3738,6 +3738,12 @@ function iaAsegurar() {
 #qaPop .qa-row button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:12px;padding:10px;font-weight:600;font-size:13px;cursor:pointer;border:1px solid #DCE3EC;background:#fff;color:#14223C}
 #qaPop .qa-row .qa-arch .ic{color:#D9A400}
 #qaPop .qa-row .qa-ia{border-color:#D8CCF0;background:linear-gradient(135deg,#F4F7FF,#FBF4FB)}
+#qaPop .qa-row3{gap:6px;align-items:stretch}#qaPop .qa-row3 button{min-height:38px;padding:7px 10px;border-radius:10px}
+#qaPop .qa-row3 .qa-arch{flex:0 0 auto;padding:7px 12px}
+#qaPop .qa-row3 .qa-res,#qaPop .qa-row3 .qa-add{color:#13284A;border:1.5px solid transparent;background:linear-gradient(#fff,#fff) padding-box,linear-gradient(110deg,#3186FF,#33B76C,#E2C028,#F0464A,#9B72CB,#3186FF) border-box;background-size:100% 100%,260% 100%;transition:background-position .5s}
+#qaPop .qa-row3 .qa-res:hover,#qaPop .qa-row3 .qa-add:hover{background-position:0 0,100% 0}
+#qaPop .qa-row3 .qa-res{flex:1 1 auto;font-size:13.5px}#qaPop .qa-row3 .qa-res svg{width:16px;height:16px;flex:none}
+#qaPop .qa-row3 .qa-add{flex:0 0 38px;padding:0;color:#1A66D9}
 #qaPop .qa-sub{font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin:12px 2px 6px}
 @media (max-width:560px){#qaPop{left:8px!important;right:8px!important;top:auto!important;bottom:8px!important;width:auto}}
 .ar-hero2{display:flex;align-items:center;gap:12px}
@@ -3775,8 +3781,7 @@ function qaPinta() {
     const sub = [m.fn ? edad(m.fn) : '', m.h ? 'Cama ' + (m.c || '—') + (sedeNom(m.s) ? ' · ' + sedeNom(m.s) : '') : 'Consulta externa'].filter(Boolean).join(' · ');
     P0.innerHTML = `<div class="qa-h"><button type="button" class="qa-pt" data-qa-hoja title="Abrir hoja de datos"><b>${esc(m.n || 'PACIENTE')}${ic('edit')}</b><small>${esc(sub)}</small></button><button type="button" class="qa-x" data-qa-x aria-label="Cerrar">✕</button></div>
       <div class="qa-g">${QA_PRIM.map(btn).join('')}</div>
-      <div class="qa-row"><button type="button" class="qa-arch" data-qa-arch>${ic('arch')}Archivo clínico</button><button type="button" class="qa-ia" data-qa-res>${IA_ICO}Resumen</button><button type="button" data-qa-files title="Agregar archivos y estudios" aria-label="Agregar archivos y estudios" style="flex:0 0 46px">${ic('plus')}</button></div>
-      ${typeof iaNotaRapida === 'function' ? `<div class="qa-row"><button type="button" class="qa-ia" data-qa-ia>${IA_ICO}Generar nota con IA</button></div>` : ''}
+      <div class="qa-row qa-row3"><button type="button" class="qa-arch" data-qa-arch title="Archivo clínico">${ic('arch')}Archivo</button><button type="button" class="qa-res" data-qa-res title="Resumen del paciente">${gmIco()}<span>Resumen</span></button><button type="button" class="qa-add" data-qa-files title="Agregar archivos y estudios" aria-label="Agregar archivos y estudios">${ic('plus')}</button></div>
       <div class="qa-sub">Todos los formatos</div>
       <div class="qa-g">${FMT_RAPIDO.map(([g], i) => `<button type="button" data-qa-g="${i}">${ic(FMT_RAPIDO[i][1][0][3])}<span>${esc(g)}</span><span class="qa-ar">›</span></button>`).join('')}</div>`;
   }
@@ -3822,7 +3827,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-fmtp]');
   if (b && b.dataset.fmtp) { e.stopImmediatePropagation(); e.preventDefault(); accesoRapido(b.dataset.fmtp, b); }
 }, true);
-document.addEventListener('pointerdown', e => { if (QA.pop && !e.target.closest('#qaPop,[data-fmtp]')) qaCerrar(); }, true);
+document.addEventListener('pointerdown', e => { if (QA.pop && !e.target.closest('#qaPop,[data-fmtp],.prow-click')) qaCerrar(); }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && QA.pop) { e.preventDefault(); e.stopPropagation(); if (QA.grupo >= 0) { QA.grupo = -1; qaPinta(); } else qaCerrar(); } }, true);
 addEventListener('resize', () => qaCerrar());
 addEventListener('scroll', e => { if (QA.pop && !QA.pop.contains(e.target)) qaCerrar(); }, true);
