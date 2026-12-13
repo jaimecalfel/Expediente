@@ -800,7 +800,7 @@ header.top .brand .pinza{margin-left:auto!important;margin-right:auto!important;
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.02', APP_FECHA = '26.11.26';
+const APP_VERSION = '1.03', APP_FECHA = '13.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth (proyecto Expediente JCF)
 
@@ -998,17 +998,17 @@ async function showGate(msg, bad) {
     const id = await gis();
     id.initialize({ client_id: cid(), callback: r => onCred(r && r.credential), auto_select: true, cancel_on_tap_outside: false, ux_mode: 'popup', use_fedcm_for_prompt: true });
     $('#gBtn').innerHTML = ''; id.renderButton($('#gBtn'), { theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill', locale: 'es' });
-    if (!bad) try { id.prompt(); } catch (_) { }
+    if (!bad && !gsiLento()) try { id.prompt(); gsiVigila(id); } catch (_) { }
   } catch (e) { gateMsg('No se pudo cargar el inicio de sesión de Google. Revisa tu conexión.', true); }
 }
-function onCred(c) { if (!c) return; guardaCuenta(c); tokSet(c, jwtExp(c)); enter(); }
+function onCred(c) { if (!c) return; GSI_N++; try { localStorage.removeItem('jcf-gsi-lento'); } catch (_) { } guardaCuenta(c); tokSet(c, jwtExp(c)); enter(); }
 function hideGate() { $('#gate').hidden = true; document.body.classList.remove('locked'); }
 
 async function enter() {
   gateMsg('Verificando acceso…');
   try {
     const d = await call('dcInit');
-    aplicarSesion(d.sesion);
+    aplicarSesion(d.sesion); sesGuardar(d.sesion); S.ini = false;
     S.lista = sinBorrados(d.lista || []); setTimeout(reintentarBorrados, 3000);
     ['quirofano', 'consulta'].forEach(t => { if (d.ag && d.ag[t]) S.ag[t] = d.ag[t]; });
     hideGate(); buildTabs(); go(S.tab);
@@ -1032,7 +1032,7 @@ function aplicarSesion(s) {
 }
 async function salir() {
   try { await call('dcCerrarSesion'); } catch (_) { }
-  tokClear(); try { google.accounts.id.disableAutoSelect(); } catch (_) { }
+  tokClear(); sesBorrar(); try { google.accounts.id.disableAutoSelect(); } catch (_) { }
   location.reload();
 }
 
@@ -1240,7 +1240,7 @@ function pintaArchivo() {
     ${actBtns(p.id)}</div>`; }).join('') : '') +
     (q ? `<div class="nf${l.length ? ' small' : ''}">${l.length ? '' : `<b>No encontré a «${esc(q.toUpperCase())}»</b><span>Revisa la escritura o regístralo ahora con sus datos básicos.</span>`}
       <button class="btn pri" data-nuevo>${ic('plus')}Agregar nuevo paciente${l.length ? '' : ': ' + esc(q.toUpperCase())}</button></div>`
-      : (l.length ? '' : `<div class="empty"><b>Aún no hay pacientes</b>Usa «Nuevo paciente» para registrar el primero.</div>`));
+      : (l.length ? '' : S.ini ? `<div class="empty"><b>Cargando pacientes…</b>Un momento.</div>` : `<div class="empty"><b>Aún no hay pacientes</b>Usa «Nuevo paciente» para registrar el primero.</div>`));
   const b = $('#arList [data-nuevo]'); if (b) b.onclick = () => nuevoPaciente(q);
 }
 document.addEventListener('click', e => { const r = e.target.closest('.prow-click'); if (r && !e.target.closest('button,textarea,a,input')) abrirHoja(r.dataset.row); });
@@ -3421,8 +3421,8 @@ const PERFIL_F = [['nombre', 'Nombre para el membrete', 'DR. NOMBRE APELLIDOS', 
   ['leyenda', 'Texto bajo el cargo si no hay lugar de trabajo', '', 3], ['celular', 'Teléfono del membrete', '10 dígitos', 3], ['direccion', 'Dirección si no hay lugar de trabajo', '', 6]];
 function pnCfg() {
   const B = $('#pnBody'), s = S.ses;
-  if (PN.tab !== 'cfg') PN.cfg = PN.tab; else if (!['perfil', 'pref', 'bit'].includes(PN.cfg)) PN.cfg = 'perfil';
-  B.innerHTML = PN.tab === 'cfg' ? `<div class="seg" style="margin-bottom:14px">${[['perfil', 'Perfil y membrete'], ['pref', 'Preferencias'], ['bit', 'Bitácora']].map(([k, l]) => `<button data-cf="${k}" class="${PN.cfg === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="cfB"></div>` : '<div id="cfB"></div>';
+  if (PN.tab !== 'cfg') PN.cfg = PN.tab; else if (!['perfil', 'pref', 'ia', 'bit'].includes(PN.cfg)) PN.cfg = 'perfil';
+  B.innerHTML = PN.tab === 'cfg' ? `<div class="seg" style="margin-bottom:14px">${[['perfil', 'Perfil y membrete'], ['pref', 'Preferencias'], ['ia', 'Inteligencia artificial'], ['bit', 'Bitácora']].map(([k, l]) => `<button data-cf="${k}" class="${PN.cfg === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="cfB"></div>` : '<div id="cfB"></div>';
   $$('[data-cf]', B).forEach(b => b.onclick = () => { PN.cfg = b.dataset.cf; pnCfg(); });
   const C = $('#cfB');
   if (PN.cfg === 'perfil') {
@@ -3482,6 +3482,7 @@ function pnCfg() {
       $$('[data-cal]', B).forEach(s => s.onchange = async ev => { ev.stopPropagation(); const st = s.parentNode.querySelector('.cal-st') || s.insertAdjacentElement('afterend', Object.assign(document.createElement('small'), { className: 'cal-st' })); st.className = 'cal-st'; st.textContent = 'Guardando…'; s.disabled = true; try { const x = await call('dcCalendarioElegir', s.dataset.cal, s.value); st.classList.add('ok'); st.textContent = x.id === 'off' ? 'Sin sincronizar' : '✓ Guardado: «' + x.nombre + '». Toca «Sincronizar todo» para copiar las citas existentes.'; } catch (e) { st.classList.add('bad'); st.textContent = 'No se pudo guardar: ' + e.message; } s.disabled = false; });
     } catch (e) { B.innerHTML = `<p class="muted" style="margin:0">${esc(e.message)}</p>`; } })();
   }
+  if (PN.cfg === 'ia') iaCfg(C);
   if (PN.cfg === 'bit') {
     const ms = []; const d = new Date(); for (let i = 0; i < 12; i++) { ms.push(d.getFullYear() + '-' + pad(d.getMonth() + 1)); d.setMonth(d.getMonth() - 1); }
     C.innerHTML = `<div class="panel-sec"><div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><h5 style="margin:0;flex:1">Bitácora de accesos y cambios</h5><select id="btM" style="border:1px solid var(--line2);border-radius:9px;padding:7px">${ms.map(m => `<option>${m}</option>`).join('')}</select></div><div id="btL"><p class="muted">Cargando…</p></div></div>`;
@@ -3585,6 +3586,103 @@ function verAviso() {
     .then(ok => { if (ok) imprimirHTML(`<div class="hdfix" style="position:static">${membrete('')}</div><div class="body" style="padding-top:.2in">${avisoHTML()}</div>`, { titulo: 'Aviso de privacidad' }); });
 }
 
+/* =====================================================================
+   v1.03 · ENTRADA RÁPIDA E INTELIGENCIA ARTIFICIAL (Gemini con llave propia)
+   · La sesión (solo perfil, lugares y preferencias; nunca pacientes) se guarda en este equipo:
+     al abrir se entra directo y los pacientes llegan detrás, sin la pantalla «Conectando…».
+   · Si la ventana automática de Google no termina de cargar en 10 s, se cierra sola y queda el botón.
+   · La llave de Gemini se guarda SOLO en este dispositivo (localStorage). Nunca va al servidor ni al repositorio.
+     Las llamadas van directo del dispositivo a Gemini: no gastan conexiones del servidor.
+   ===================================================================== */
+const SES_K = 'jcf-ses';
+function sesGuardar(s) { try { const o = Object.assign({}, s); delete o.pase; delete o.paseExp; localStorage.setItem(SES_K, JSON.stringify({ ts: Date.now(), s: o })); } catch (_) { } }
+function sesBorrar() { try { localStorage.removeItem(SES_K); } catch (_) { } }
+function entradaRapida() {
+  try {
+    const o = JSON.parse(localStorage.getItem(SES_K) || 'null');
+    if (!o || !o.s || !o.s.rol || Date.now() - (o.ts || 0) > 45 * 86400000) return false;
+    S.ini = true; aplicarSesion(o.s); hideGate(); buildTabs(); go(S.tab);
+    return true;
+  } catch (_) { S.ini = false; return false; }
+}
+let GSI_N = 0;
+function gsiLento() { try { return Date.now() - (+localStorage.getItem('jcf-gsi-lento') || 0) < 7 * 86400000; } catch (_) { return false; } }
+function gsiVigila(id) {
+  const n0 = GSI_N;
+  setTimeout(() => {
+    if (GSI_N !== n0 || tokGet()) return;
+    try { id.cancel(); } catch (_) { }
+    try { localStorage.setItem('jcf-gsi-lento', String(Date.now())); } catch (_) { }
+    if (!$('#gate').hidden) gateMsg('La ventana automática de Google no terminó de cargar. Usa el botón «Iniciar sesión con Google».');
+  }, 10000);
+}
+
+/* ---------- Gemini ---------- */
+const IA_K = 'jcf-gemini';
+const IA_MODELOS = [['gemini-3.5-flash-lite', 'Rápido (Flash-Lite)'], ['gemini-flash-latest', 'Más fiel (Flash)']];
+const iaCfgLee = () => { try { return JSON.parse(localStorage.getItem(IA_K) || '{}') || {}; } catch (_) { return {}; } };
+const iaCfgPon = o => { try { localStorage.setItem(IA_K, JSON.stringify(Object.assign(iaCfgLee(), o))); } catch (_) { } };
+const iaLista = () => !!iaCfgLee().key;
+/* Logo de Gemini (estrella de cuatro puntas) para los botones de IA */
+const IA_ICO = '<svg class="ic ia-ico" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="iaG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4285F4"/><stop offset=".55" stop-color="#9B72CB"/><stop offset="1" stop-color="#D96570"/></linearGradient></defs><path fill="url(#iaG)" stroke="none" d="M12 2c.6 5.2 4.8 9.4 10 10-5.2.6-9.4 4.8-10 10-.6-5.2-4.8-9.4-10-10C7.2 11.4 11.4 7.2 12 2z"/></svg>';
+/* Llamada a Gemini. parts: [{ text }, { inline_data: { mime_type, data } }]. Reintenta con otro modelo si el elegido no responde. */
+async function iaGemini({ sistema, parts, temp = 0.3, json = false, señal }) {
+  const cf = iaCfgLee(); if (!cf.key) throw Object.assign(new Error('Falta tu llave de Gemini: Panel › Configuración › Inteligencia artificial.'), { code: 'iakey' });
+  const pref = cf.modelo || IA_MODELOS[0][0];
+  const modelos = [pref, pref, 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest'].filter((m, i, a) => i < 2 || a.indexOf(m) === i);
+  let ult = null;
+  for (let k = 0; k < modelos.length; k++) {
+    const m = modelos[k], gc = { temperature: temp };
+    if (json) gc.responseMimeType = 'application/json';
+    let r, j;
+    try {
+      r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cf.key }, credentials: 'omit', signal: señal,
+        body: JSON.stringify({ system_instruction: sistema ? { parts: [{ text: sistema }] } : undefined, contents: [{ role: 'user', parts }], generationConfig: gc }) });
+      j = await r.json().catch(() => ({}));
+    } catch (e) { if (e.name === 'AbortError') throw e; ult = new Error('Sin conexión con Gemini. Revisa tu internet.'); continue; }
+    if (r.ok) {
+      const c = (j.candidates || [])[0] || {}, t = ((c.content || {}).parts || []).map(x => x.text || '').join('').trim();
+      if (t) return { texto: t, modelo: m, tokens: (j.usageMetadata || {}).totalTokenCount || 0 };
+      ult = new Error(c.finishReason === 'SAFETY' ? 'Gemini no quiso responder a este contenido.' : 'Gemini respondió vacío.'); continue;
+    }
+    const msg = (j.error && j.error.message) || '';
+    if (r.status === 400 && /API key|API_KEY/i.test(msg) || r.status === 401 || r.status === 403) throw Object.assign(new Error('Gemini rechazó la llave. Revisa que esté bien copiada (Panel › Configuración › Inteligencia artificial).'), { code: 'iakey' });
+    if (r.status === 429) ult = new Error('Se agotó el límite de uso de tu llave de Gemini por ahora. Intenta en unos minutos.');
+    else ult = new Error('Gemini no respondió (' + r.status + '). ' + msg.slice(0, 140));
+    if (k === 0 && (r.status === 429 || r.status >= 500)) await sleep(1500);
+  }
+  throw ult || new Error('Gemini no respondió.');
+}
+function iaCfg(C) {
+  const cf = iaCfgLee(), tiene = !!cf.key;
+  C.innerHTML = `<div class="panel-sec"><h5 style="display:flex;align-items:center;gap:8px">${IA_ICO}Gemini con tu propia llave</h5>
+    <p class="muted" style="font-size:12.5px;margin:-4px 0 12px">Pega tu llave de la API de Gemini. Se guarda <b>solo en este dispositivo</b> (no va al servidor ni a GitHub); en cada equipo donde uses la app la pegas una vez. Consíguela gratis en <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">Google AI Studio</a>.</p>
+    <div class="grid"><div class="f s4"><label>Llave de la API</label><input id="iaKey" type="password" autocomplete="off" spellcheck="false" placeholder="${tiene ? 'Guardada · •••• ' + esc(cf.key.slice(-4)) : 'AIza…'}"></div>
+    <div class="f s2"><label>Modelo</label><select id="iaMod">${IA_MODELOS.map(([k, l]) => `<option value="${k}"${(cf.modelo || IA_MODELOS[0][0]) === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div></div>
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="iaSave">${ic('save')}Guardar y probar</button>${tiene ? `<button class="btn danger" id="iaDel">Quitar llave de este equipo</button>` : ''}<span id="iaSt" class="muted" style="font-size:12.5px;align-self:center">${tiene ? 'Llave guardada en este equipo.' : 'Sin llave: los botones de IA te pedirán una.'}</span></div></div>
+    <div class="panel-sec"><h5>Privacidad y consumo</h5><p class="muted" style="font-size:12.5px;margin:0">A Gemini solo se envía lo clínico que hace falta: <b>nunca</b> nombre, teléfono, fecha de nacimiento ni dirección (va la edad y el sexo). Solo se usa cuando aprietas un botón de IA: una llamada por nota generada o por archivo transcrito. No usa las conexiones del servidor. Con la llave gratuita Google puede usar lo enviado para mejorar sus productos; si activas la facturación en tu proyecto de Google ya no lo usa y el costo es de centavos.</p></div>`;
+  $('#iaMod').onchange = e => { iaCfgPon({ modelo: e.target.value }); toast('Modelo guardado', 'ok'); };
+  $('#iaSave').onclick = async () => {
+    const k = $('#iaKey').value.trim(), st = $('#iaSt');
+    if (k && !/^[\w-]{30,60}$/.test(k)) { toast('Esa llave no parece válida (empieza con AIza…)', 'warn'); return; }
+    if (!k && !tiene) { toast('Pega tu llave primero', 'warn'); return; }
+    const prev = iaCfgLee().key; if (k) iaCfgPon({ key: k, modelo: $('#iaMod').value });
+    $('#iaSave').disabled = true; st.textContent = 'Probando con Gemini…';
+    try { const r = await iaGemini({ parts: [{ text: 'Responde solo: OK' }], temp: 0 }); toast('Llave de Gemini lista', 'ok'); if (k) iaCfg(C); const s2 = $('#iaSt'); if (s2) s2.textContent = '✓ Funciona (' + r.modelo + ').'; }
+    catch (e) { if (k && e.code === 'iakey') { if (prev) iaCfgPon({ key: prev }); else { const o = iaCfgLee(); delete o.key; localStorage.setItem(IA_K, JSON.stringify(o)); } } st.textContent = e.message; toast(e.message, 'bad'); }
+    finally { const b = $('#iaSave'); if (b) b.disabled = false; }
+  };
+  if ($('#iaDel')) $('#iaDel').onclick = async () => { if (!await ask({ title: 'Quitar llave', text: 'Se borra la llave de Gemini de este equipo. Los demás equipos no cambian.', ok: 'Quitar', danger: true })) return; const o = iaCfgLee(); delete o.key; localStorage.setItem(IA_K, JSON.stringify(o)); toast('Llave quitada', 'ok'); iaCfg(C); };
+}
+/* Pide la llave si falta: abre la sección de Configuración. Devuelve true si ya hay llave. */
+function iaAsegurar() {
+  if (iaLista()) return true;
+  toast('Primero pega tu llave de Gemini', 'warn');
+  PN.tab = 'cfg'; PN.cfg = 'ia'; pintaPanel(); openDlg($('#dlgPanel'));
+  return false;
+}
+
 /* ---------- Arranque ---------- */
 paintLogos();
 chipsCabecera();
@@ -3606,7 +3704,7 @@ chipsCabecera();
   new MutationObserver(() => document.querySelectorAll('.dtabs').forEach(prepara)).observe(document.body, { childList: true, subtree: true });
   window.addEventListener('resize', () => document.querySelectorAll('.dtabs').forEach(estado));
 })();
-if (tokGet() && apiUrl()) { $('#gate').hidden = false; gateMsg('Conectando…'); enter(); } else showGate();
+if (tokGet() && apiUrl()) { if (!entradaRapida()) { $('#gate').hidden = false; gateMsg('Conectando…'); } enter(); } else showGate();
 
 /* ---------- Instalación como aplicación (PWA) ---------- */
 if ('serviceWorker' in navigator && location.protocol === 'https:') window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { }));
