@@ -3664,8 +3664,8 @@ function iaCfg(C) {
     <div class="panel-sec"><h5>Privacidad y consumo</h5><p class="muted" style="font-size:12.5px;margin:0">A Gemini solo se envía lo clínico que hace falta: <b>nunca</b> nombre, teléfono, fecha de nacimiento ni dirección (va la edad y el sexo). Solo se usa cuando aprietas un botón de IA: una llamada por nota generada o por archivo transcrito. No usa las conexiones del servidor. Con la llave gratuita Google puede usar lo enviado para mejorar sus productos; si activas la facturación en tu proyecto de Google ya no lo usa y el costo es de centavos.</p></div>`;
   $('#iaMod').onchange = e => { iaCfgPon({ modelo: e.target.value }); toast('Modelo guardado', 'ok'); };
   $('#iaSave').onclick = async () => {
-    const k = $('#iaKey').value.trim(), st = $('#iaSt');
-    if (k && !/^[\w-]{30,60}$/.test(k)) { toast('Esa llave no parece válida (empieza con AIza…)', 'warn'); return; }
+    const k = $('#iaKey').value.replace(/[\s\u200b\u00a0"'«»]+/g, ''), st = $('#iaSt');
+    if (k && !/^\S{20,300}$/.test(k)) { $('#iaSt').textContent = 'Esa llave no parece completa: cópiala otra vez, sin espacios.'; toast('Esa llave no parece completa', 'warn'); return; }
     if (!k && !tiene) { toast('Pega tu llave primero', 'warn'); return; }
     const prev = iaCfgLee().key; if (k) iaCfgPon({ key: k, modelo: $('#iaMod').value });
     $('#iaSave').disabled = true; st.textContent = 'Probando con Gemini…';
