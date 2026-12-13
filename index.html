@@ -800,7 +800,7 @@ header.top .brand .pinza{margin-left:auto!important;margin-right:auto!important;
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.05', APP_FECHA = '13.12.26';
+const APP_VERSION = '1.06', APP_FECHA = '13.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth (proyecto Expediente JCF)
 
@@ -1863,7 +1863,7 @@ function hjCambio() {
 function hjHead() {
   const d = H.pac.datos, n = nombreDe(d), el = $('#hjHead'); if (!el) return;
   const na = (H.pac.archivos || []).filter(a => !a.borrado).length, c = $('#hjArchN'); if (c) { c.textContent = na || ''; c.hidden = !na; }
-  el.innerHTML = n ? `<span class="hj-av">${esc(((d.nombres || '')[0] || '') + ((d.apPaterno || '')[0] || ''))}</span><div><b>${esc(n)}</b><div class="hj-ch">${d.fnac ? `<span class="chip"><b>${edad(d.fnac)}</b> · ${dmy(d.fnac)}</span>` : ''}${d.sexo ? `<span class="chip">${SEXO[d.sexo]}</span>` : ''}${d.tel1 ? `<span class="chip">${ic('phone')} ${esc(d.tel1)}</span>` : ''}${H.pac.hosp && H.pac.hosp.activo ? `<span class="chip blue">Cama ${esc(H.pac.hosp.cama || '—')} · ${esc(sedeNom(H.pac.hosp.sede))}</span>` : ''}${d.alergias && !/^NEGAD/.test(d.alergias) ? `<span class="chip bad">Alergias: ${esc(d.alergias)}</span>` : ''}</div></div>` : '<div class="muted">Paciente nuevo · empieza por la ficha</div>';
+  el.innerHTML = n ? `<div><b>${esc(n)}</b><div class="hj-ch">${d.fnac ? `<span class="chip"><b>${edad(d.fnac)}</b> · ${dmy(d.fnac)}</span>` : ''}${d.sexo ? `<span class="chip">${SEXO[d.sexo]}</span>` : ''}${d.tel1 ? `<span class="chip">${ic('phone')} ${esc(d.tel1)}</span>` : ''}${H.pac.hosp && H.pac.hosp.activo ? `<span class="chip blue">Cama ${esc(H.pac.hosp.cama || '—')} · ${esc(sedeNom(H.pac.hosp.sede))}</span>` : ''}${d.alergias && !/^NEGAD/.test(d.alergias) ? `<span class="chip bad">Alergias: ${esc(d.alergias)}</span>` : ''}</div></div>` : '<div class="muted">Paciente nuevo · empieza por la ficha</div>';
 }
 function hjEstado() { const s = $('#hjSt'); if (!s) return; s.className = 'pill' + (H.dirty ? ' warn' : ''); s.textContent = H.dirty ? 'Sin guardar' : 'Guardado'; }
 function hjAutos() {
@@ -2045,7 +2045,7 @@ function camposDoc(d) {
   else if (d.tipo === 'alta') { add('Fechas', [c.fIng && 'Ingreso ' + dmy(c.fIng), c.fEgr && 'Egreso ' + dmy(c.fEgr)].filter(Boolean).join(' · ')); add('Tratamiento', (c.trat || []).join(', ')); ALTA_F.forEach(([k, l]) => add(l, c[k] || (k === 'dxEgr' ? c.dxFin : ''))); add('Egreso por', c.motEgr); }
   else if (d.tipo === 'receta') { add('Receta', c.r1); if (c.modo === 'otro') add('Segunda receta', c.r2); }
   else if (d.tipo === 'lab' || d.tipo === 'gab') { add('Estudios solicitados', c.txt || (c.sel || []).join('\n')); add('Diagnóstico', c.dx); add('Indicaciones', c.obs); }
-  else if (d.tipo === 'consent') { add('Procedimiento autorizado', c.proc); add('Diagnóstico', c.dx); add('Anestesia', c.anest); add('En qué consiste', c.desc); add('Beneficios', c.benef); add('Riesgos', c.riesgos); add('Alternativas', c.alt); add('Representante legal', [c.rep, c.parent].filter(Boolean).join(' · ')); add('Testigos', [c.t1, c.t2].filter(Boolean).join(' · ')); }
+  else if (d.tipo === 'consent') { add('Procedimiento autorizado', c.proc); add('Diagnóstico', c.dx); add('Anestesia', c.anest); add('En qué consiste', c.desc); add('Beneficios', c.benef); add('Riesgos', c.riesgos); add('Riesgos por su condición', c.riesgosP); add('Alternativas', c.alt); add('Si no se realiza', c.noHacer); add('Representante legal', [c.rep, c.parent].filter(Boolean).join(' · ')); add('Firmantes', consFirm(c).filter(x => x.n).map(x => x.r + ': ' + x.n).join(' · ')); }
   else if (d.tipo === 'hc') HOJA.hc.f.forEach(f => { if (f[0][0] === '#' || f[0][0] === '=' || f[0] === '_' || f[0] === 'hc.fecha') return; add(f[1], c[f[0].slice(3)]); });
   return out;
 }
@@ -2086,7 +2086,7 @@ function docNuevo(tipo, opt, pac) {
   if (tipo === 'alta') Object.assign(d.c, { fIng: h.fIngreso || '', fEgr: hoyISO(), trat: [], motEgr: 'MEJORÍA', dxIng: h.motivo || dx, dxEgr: dx, resumen: ALTA_RES, indic: ALTA_IND, cita: '' });
   if (tipo === 'receta') Object.assign(d.c, { modo: 'solo', r1: '• ', r2: '• ' });
   if (tipo === 'lab' || tipo === 'gab') Object.assign(d.c, { txt: '', dx, obs: tipo === 'lab' ? 'AYUNO DE 8 HORAS' : '' });
-  if (tipo === 'consent') { const cx = pac.cx || {}; Object.assign(d.c, { proc: cx.planeada || pre.cx || '', dx, anest: '', desc: '', benef: CONS_BEN, riesgos: CONS_RIESGOS, alt: '', rep: '', parent: '', t1: '', t2: '' }); }
+  if (tipo === 'consent') { const cx = pac.cx || {}; Object.assign(d.c, { proc: cx.planeada || pre.cx || '', dx, clase: 'MAYOR', anest: '', desc: '', benef: CONS_BEN, riesgos: CONS_RIESGOS, riesgosP: '', alt: '', noHacer: '', transf: 'SI', pato: 'SI', foto: 'NO', rep: '', parent: '', t1: '', t2: '', firm: [{ r: 'Testigo', n: '', s: '' }, { r: 'Testigo', n: '', s: '' }] }); }
   return d;
 }
 const ultimoDoc = (pac, tipo, sin) => (pac.docs || []).filter(x => x.tipo === tipo && x.est === 'firmado' && x.id !== sin).sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora))[0];
@@ -2229,13 +2229,20 @@ function formDoc(d) {
       <div class="grid" style="margin-top:12px"><div class="f s6"><label>Diagnóstico</label><input data-c="dx" class="up" value="${esc(c.dx || '')}"></div>
       <div class="f s6"><label>Indicaciones / observaciones</label><input data-c="obs" class="up" value="${esc(c.obs || '')}" placeholder="${d.tipo === 'lab' ? 'AYUNO DE 8 HORAS' : 'PREPARACIÓN, CONTRASTE, PRIORIDAD…'}"></div></div>`;
   } else if (d.tipo === 'consent') {
-    h += `<div class="sub">Acto autorizado</div><div class="grid">${fld('proc', 'Procedimiento que se autoriza', c.proc, 1)}${fld('dx', 'Diagnóstico', c.dx, 1)}
-      <div class="f s6"><label>Tipo de anestesia</label><input data-c="anest" class="up" list="anestL" value="${esc(c.anest || '')}"><datalist id="anestL">${['GENERAL BALANCEADA', 'REGIONAL (BLOQUEO NEUROAXIAL)', 'SEDACIÓN', 'LOCAL', 'LOCAL CON SEDACIÓN'].map(x => `<option value="${x}">`).join('')}</datalist></div>
+    const sel = (k, l, ops, w) => `<div class="f s${w}"><label>${l}</label><select data-c="${k}">${ops.map(([v, t]) => `<option value="${v}"${(c[k] || ops[0][0]) === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
+    h += `<div class="sub sub-f">Acto autorizado <span class="grow"></span>${D.ro ? '' : GM_BTN('Generar consentimiento', 'data-cia="gen"') + (CONS_IA.undo && CONS_IA.undo.id === d.id ? GM_UNDO('data-cia="undo"') : '')}</div><div class="grid">${fld('proc', 'Procedimiento que se autoriza', c.proc, 1)}${fld('dx', 'Diagnóstico', c.dx, 1)}
+      ${sel('clase', 'Tipo de procedimiento', [['MAYOR', 'Cirugía mayor'], ['MENOR', 'Procedimiento menor']], 3)}
+      <div class="f s3"><label>Tipo de anestesia</label><input data-c="anest" class="up" list="anestL" value="${esc(c.anest || '')}"><datalist id="anestL">${['GENERAL BALANCEADA', 'REGIONAL (BLOQUEO NEUROAXIAL)', 'SEDACIÓN', 'LOCAL', 'LOCAL CON SEDACIÓN'].map(x => `<option value="${x}">`).join('')}</datalist></div>
       ${fld('desc', 'En qué consiste el procedimiento (explicado al paciente)', c.desc, 3)}</div>
-      <div class="sub">Información proporcionada</div><div class="grid">${fld('benef', 'Beneficios esperados', c.benef, 2)}${fld('riesgos', 'Riesgos y posibles complicaciones', c.riesgos, 5)}${fld('alt', 'Alternativas de tratamiento', c.alt, 2)}</div>
-      <div class="sub">Firmas <span class="sub-h">· el paciente, el médico y dos testigos firman en papel</span></div><div class="grid">
-      <div class="f s3"><label>Representante legal / familiar (si el paciente no firma)</label><input data-c="rep" class="up" value="${esc(c.rep || '')}"></div><div class="f s3"><label>Parentesco</label><input data-c="parent" class="up" value="${esc(c.parent || '')}"></div>
-      <div class="f s3"><label>Testigo 1</label><input data-c="t1" class="up" value="${esc(c.t1 || '')}"></div><div class="f s3"><label>Testigo 2</label><input data-c="t2" class="up" value="${esc(c.t2 || '')}"></div></div>`;
+      <div class="sub">Información proporcionada</div><div class="grid">${fld('benef', 'Beneficios esperados', c.benef, 2)}${fld('riesgos', 'Riesgos y posibles complicaciones (generales y específicos)', c.riesgos, 5)}${fld('riesgosP', 'Riesgos relacionados con su condición (edad, enfermedades, hábitos) · opcional', c.riesgosP, 2)}${fld('alt', 'Alternativas de tratamiento', c.alt, 2)}${fld('noHacer', 'Consecuencias de no realizarlo · opcional', c.noHacer, 2)}</div>
+      <div class="sub">Autorizaciones adicionales</div><div class="grid">
+      ${sel('transf', 'Transfusión de sangre si se requiere', [['SI', 'Acepta'], ['NO', 'No acepta'], ['NA', 'No aplica (no se imprime)']], 2)}
+      ${sel('pato', 'Estudio histopatológico de tejidos', [['SI', 'Autoriza'], ['NA', 'No aplica (no se imprime)']], 2)}
+      ${sel('foto', 'Fotografía o video clínico', [['NO', 'No se imprime'], ['SI', 'Autoriza'], ['NEG', 'No autoriza']], 2)}</div>
+      <div class="sub">Firmas <span class="sub-h">· salen con nombre en la hoja impresa; el paciente y el médico que informa van siempre</span></div><div class="grid">
+      <div class="f s3"><label>Representante legal / familiar (si el paciente no firma)</label><input data-c="rep" class="up" value="${esc(c.rep || '')}"></div><div class="f s3"><label>Parentesco</label><input data-c="parent" class="up" value="${esc(c.parent || '')}"></div></div>
+      <div id="cfList" class="cf-list">${consFirmRows(c)}</div>
+      ${D.ro ? '' : `<div class="cf-add"><button type="button" class="btn sm" data-cfa="Testigo">${ic('plus')}Testigo</button><button type="button" class="btn sm" data-cfa="Médico">${ic('plus')}Otro médico</button><button type="button" class="btn sm" data-cfa="Anestesiólogo">${ic('plus')}Anestesiólogo</button><button type="button" class="btn sm" data-cfa="Familiar">${ic('plus')}Familiar</button></div>`}`;
   }
   return h;
 }
@@ -2549,7 +2556,11 @@ html,body{margin:0;padding:0;background:#fff;color:#1b2536;font-family:Manrope,A
 .sol{white-space:pre-wrap;font-size:12.5pt;line-height:1.6;padding:2px}
 .rxdx{font-size:8.8pt;color:#3c4a60}
 .cons p{font-size:9.2pt;line-height:1.42;text-align:justify;margin:6px 0}.cons .nom{font-size:7.6pt;color:#555}
-.cfs{display:grid;grid-template-columns:1fr 1fr;gap:.42in .6in;margin-top:.42in}
+.cons .sec div{font-size:9pt;line-height:1.38}.cons .cnube{border:1px solid #D5DDE8;border-radius:4px;padding:4px 8px;font-size:8pt;line-height:1.36;text-align:justify;margin:8px 0;color:#333}.cons .cnube b{color:${INK}}.cons .cdecl{font-size:8.6pt}.cons .chk{font-size:8.8pt;margin:3px 0}
+.cfs{display:grid;grid-template-columns:1fr 1fr;gap:.42in .6in;margin-top:.42in}.cfs.c3{grid-template-columns:1fr 1fr 1fr;gap:.4in .35in}
+.cz1 .cons p{font-size:8.6pt;line-height:1.34;margin:4px 0}.cz1 .cons .sec div{font-size:8.5pt;line-height:1.32}.cz1 .cfs{margin-top:.34in;row-gap:.34in}
+.cz2 .cons p{font-size:8pt;line-height:1.28;margin:3px 0}.cz2 .cons .sec div{font-size:7.9pt;line-height:1.26}.cz2 .cons .cnube{font-size:7.4pt}.cz2 .cfs{margin-top:.3in;row-gap:.3in}
+.cz3 .cons p{font-size:7.5pt;line-height:1.22;margin:2px 0}.cz3 .cons .sec div{font-size:7.4pt;line-height:1.2}.cz3 .cons .cnube{font-size:7pt}.cz3 .sec h3{font-size:7.4pt}.cz3 .cfs{margin-top:.26in;row-gap:.28in}
 .cf{text-align:center;font-size:8.4pt;color:${INK}}.cf i{display:block;border-top:1px solid ${INK};margin-bottom:4px}.cf b{display:block;font-size:9pt}.cf span{color:#444}
 /* media hoja de indicaciones dobles */
 .x-half .x-body{font-size:8.8pt;line-height:1.32}.x-half .dtit h1{font-size:11pt}.x-half .sec h3{font-size:7.6pt}
@@ -2609,7 +2620,7 @@ function firmaBloque() { return ''; }
 /* Hoja carta vacía (encabezado, renglones del paciente, pie y marca de agua) */
 function hojaCarta(pac, d, cuerpo, n, tot) {
   const sello = selloDe(d);
-  return `<div class="x-page"><div class="x-wm"></div>${sello ? `<div class="x-sello">${sello}</div>` : ''}<div class="x-in">${membrete(d.sede, 'larga')}${lineaPaciente(pac, d)}
+  return `<div class="x-page${d.tipo === 'consent' && CONS_Z ? ' cz' + CONS_Z : ''}"><div class="x-wm"></div>${sello ? `<div class="x-sello">${sello}</div>` : ''}<div class="x-in">${membrete(d.sede, 'larga')}${lineaPaciente(pac, d)}
     <div class="x-body">${cuerpo || ''}</div>${piePagina('larga')}<div class="x-pn">${tot ? `Página ${n} de ${tot} · ` : ''}Documento confidencial · NOM-004-SSA3-2012</div></div></div>`;
 }
 function mediaIndic(pac, d, cuerpo) {
@@ -2716,6 +2727,12 @@ async function maquetar(pac, docs) {
     toast('Las dos indicaciones no caben en media hoja cada una; se imprimen en hojas separadas.', 'warn');
     const out = []; for (const x of docs) out.push(...await paginarCarta(pac, x, cuerpoDoc(pac, x)));
     return { html: out, page: '@page{size:letter;margin:0}' };
+  }
+  if (d.tipo === 'consent') {
+    let pags;
+    for (let z = 0; z <= 3; z++) { CONS_Z = z; try { pags = await paginarCarta(pac, d, cuerpoDoc(pac, d)); } finally { CONS_Z = 0; } if (pags.length <= 2) break; }
+    if (pags.length > 2) toast('El consentimiento ocupa más de 2 páginas; acorta los riesgos o la descripción.', 'warn');
+    return { html: pags, page: '@page{size:letter;margin:0}' };
   }
   return { html: await paginarCarta(pac, d, cuerpoDoc(pac, d)), page: '@page{size:letter;margin:0}' };
 }
@@ -2850,19 +2867,7 @@ function cuerpoDoc(pac, d) {
       h += `<div class="sol serif">${esc(c.txt || (c.sel || []).join('\n'))}</div>`;
       if (c.obs) h += `<div class="sec"><h3>Indicaciones</h3><div>${esc(c.obs)}</div></div>`;
     } else if (d.tipo === 'consent') {
-      const dd = d.dsnap || pac.datos, p = perfil(), lugar = sedeDe(d.sede);
-      const firma = (t, n) => `<div class="cf"><i></i><b>${esc(n || '')}</b><span>${t}</span></div>`;
-      h += `<div class="cons">
-        <p>En ${esc(lugar ? lugar.nombre : '________________________')}, el día ${esc(largo(d.fecha))}, a las ${esc(d.hora || '____')} horas, yo <b>${esc(c.rep || nombreDe(dd))}</b>${c.rep ? `, en mi carácter de <b>${esc(c.parent || 'representante legal')}</b> del paciente <b>${esc(nombreDe(dd))}</b>` : ''}, declaro que el <b>${esc(p.nombre || '')}</b> me ha explicado de forma clara y comprensible mi diagnóstico, el procedimiento propuesto, sus beneficios, riesgos y alternativas, y que he tenido la oportunidad de hacer preguntas, mismas que me fueron respondidas a mi satisfacción.</p>
-        <div class="sec"><h3>Diagnóstico</h3><div>${esc(c.dx || '')}</div></div>
-        <div class="sec"><h3>Acto autorizado (procedimiento)</h3><div><b>${esc(c.proc || '')}</b>${c.anest ? ` · Anestesia: ${esc(c.anest)}` : ''}</div></div>
-        ${c.desc ? `<div class="sec"><h3>En qué consiste</h3><div>${esc(c.desc)}</div></div>` : ''}
-        <div class="sec"><h3>Beneficios esperados</h3><div>${esc(c.benef || '')}</div></div>
-        <div class="sec"><h3>Riesgos y posibles complicaciones</h3><div>${esc(c.riesgos || '')}</div></div>
-        ${c.alt ? `<div class="sec"><h3>Alternativas de tratamiento</h3><div>${esc(c.alt)}</div></div>` : ''}
-        <p>Por lo anterior, <b>otorgo mi consentimiento</b> para que se realice el procedimiento señalado y <b>autorizo</b> al médico tratante y a su equipo para atender las contingencias y urgencias que se deriven del acto autorizado, atendiendo al principio de libertad prescriptiva. Sé que puedo revocar este consentimiento en cualquier momento antes del procedimiento.</p>
-        <p class="nom">Con fundamento en la NOM-004-SSA3-2012, Del expediente clínico (numeral 10.1), y en el Reglamento de la Ley General de Salud en materia de prestación de servicios de atención médica (artículos 80 a 83).</p>
-        <div class="cfs">${firma(c.rep ? 'Representante legal o familiar (' + esc(c.parent || '') + ')' : 'Paciente · nombre completo y firma', c.rep || nombreDe(dd))}${firma('Firma del médico que informa', '')}${firma('Testigo', c.t1)}${firma('Testigo', c.t2)}</div></div>`;
+      h += consCuerpo(pac, d);
       return h + adendasHTML(d);
     } else camposDoc(d).forEach(([l, v]) => { h += `<div class="sec"><h3>${esc(l)}</h3><div>${esc(v)}</div></div>`; });
   }
@@ -3947,42 +3952,53 @@ function ordinal(n) {
   return n < 100 && D10[d] ? D10[d] + (u ? ' ' + ORD[u] : '') : n + '.º';
 }
 const IA_ED = { undo: null };
+/* Botón «Generar nota» como en HJM: en la barra de herramientas del mismo campo donde se escribe */
+let GM_N = 0;
+/* Logo de Gemini como el de HJM (rojo arriba, amarillo izq., verde abajo, azul der.) */
+const gmIco = () => { const g = 'gm' + (++GM_N); return '<svg class="gm-ico" viewBox="0 0 24 24" aria-hidden="true" shape-rendering="geometricPrecision"><defs><clipPath id="' + g + 'c"><path d="M12 .5C13.2 5.2 18.8 10.8 23.5 12 18.8 13.2 13.2 18.8 12 23.5 10.8 18.8 5.2 13.2 .5 12 5.2 10.8 10.8 5.2 12 .5Z"/></clipPath><filter id="' + g + 'f" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2"/></filter></defs><g clip-path="url(#' + g + 'c)"><rect width="24" height="24" fill="#3186FF"/><g filter="url(#' + g + 'f)"><path d="M3 -3H21L11 10Z" fill="#F84645"/><path d="M-3 3V21L10 12Z" fill="#F8BD14"/><path d="M3 27H21L11 14Z" fill="#10B866"/><circle cx="6" cy="6" r="3.5" fill="#F27D2E"/><circle cx="6" cy="18" r="3.5" fill="#8CC63F"/></g></g></svg>'; };
+const GM_BTN = (lbl, attr) => `<button type="button" class="gm-gen" ${attr} title="Redacta con Gemini a partir de lo escrito y del expediente (sin nombre ni datos de contacto)">${gmIco()}<span>${lbl}</span></button>`;
+const GM_UNDO = attr => `<button type="button" class="gm-undo" ${attr} title="Recuperar el texto anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Deshacer</span></button>`;
 function iaEditorBox() {
   const d = D.doc; if (!d || D.ro || d.est === 'anulado' || !(d.tipo === 'nota' || d.tipo === 'alta')) return;
-  const host = $('#dcForm'); if (!host || $('#iaBox')) return;
-  const abierto = IA_ED.abierto || false;
-  host.insertAdjacentHTML('beforebegin', `<div class="ia-box${abierto ? ' on' : ''}" id="iaBox">
-    <button type="button" class="ia-tog" data-ia="tog">${IA_ICO}<b>Generar con IA</b><span>${d.tipo === 'alta' ? 'Resumen, diagnósticos e indicaciones de egreso' : 'Escribe lo breve y Gemini redacta la nota con esta plantilla'}</span><i>${abierto ? '▴' : '▾'}</i></button>
-    <div class="ia-in"><textarea id="iaMsg" rows="3" placeholder="${d.tipo === 'alta' ? 'Ej.: egresa por mejoría, tolera dieta, herida sin datos de infección, cita en 2 semanas…' : 'Ej.: estable, TA 120/80, tolera dieta blanda, herida limpia, drenaje 80 cc seroso, plan retiro de drenaje…'}">${esc(IA_ED.msg || '')}</textarea>
-    <div class="ia-a"><small class="muted">Se envía tu texto y el expediente sin nombre ni datos de contacto. Revisa siempre la nota.</small><span class="grow"></span>${IA_ED.undo && IA_ED.undo.id === d.id ? `<button type="button" class="btn sm" data-ia="undo">${ic('refresh')}Deshacer</button>` : ''}<button type="button" class="btn sm ia" data-ia="gen">${IA_ICO}${d.tipo === 'alta' ? 'Generar alta' : 'Generar nota'}</button></div></div></div>`);
-  const B = $('#iaBox');
-  $('#iaMsg').oninput = e => { IA_ED.msg = e.target.value; e.stopPropagation(); };
-  B.onclick = async e => {
-    e.stopPropagation();
-    const b = e.target.closest('[data-ia]'); if (!b) return;
-    if (b.dataset.ia === 'tog') { IA_ED.abierto = !B.classList.contains('on'); B.classList.toggle('on', IA_ED.abierto); b.querySelector('i').textContent = IA_ED.abierto ? '▴' : '▾'; if (IA_ED.abierto) setTimeout(() => $('#iaMsg').focus(), 30); return; }
-    if (b.dataset.ia === 'undo') { const u = IA_ED.undo; if (u && u.id === D.doc.id) { D.doc.c = clone(u.c); IA_ED.undo = null; refrescaForm(); leerForm(); marcar(); $('#iaBox') && $('#iaBox').remove(); iaEditorBox(); toast('Se restauró lo que tenías', 'ok'); } return; }
-    if (b.dataset.ia === 'gen') await iaGenerar(b);
-  };
+  let bar;
+  if (d.tipo === 'alta') {
+    const ta = $('#dcForm [data-c="resumen"]'); if (!ta) return;
+    bar = ta.previousElementSibling && ta.previousElementSibling.classList.contains('fmt-bar') ? ta.previousElementSibling : null;
+    if (!bar) { ta.insertAdjacentHTML('beforebegin', '<div class="fmt-bar gm-bar"></div>'); bar = ta.previousElementSibling; }
+  } else bar = $('#dcForm .fmt-bar');
+  if (!bar || bar.querySelector('.gm-gen')) return;
+  const und = IA_ED.undo && IA_ED.undo.id === d.id;
+  bar.insertAdjacentHTML('beforeend', GM_BTN(d.tipo === 'alta' ? 'Generar alta' : d.sub === 'preop' || d.sub === 'postqx' ? 'Completar nota' : 'Generar nota', 'data-ia="gen"') + (und ? GM_UNDO('data-ia="undo"') : ''));
 }
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('#dcForm [data-ia]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  if (b.dataset.ia === 'undo') { const u = IA_ED.undo; if (u && u.id === D.doc.id) { D.doc.c = clone(u.c); IA_ED.undo = null; refrescaForm(); leerForm(); marcar(); toast('Se recuperó el texto anterior', 'ok'); } return; }
+  if (b.dataset.ia === 'gen' && !b.classList.contains('busy')) await iaGenerar(b);
+}, true);
+/* Prompts de Jaime para la nota preoperatoria y la postoperatoria */
+const IA_JPRE = "### ROL ###\nActuarás como un Asistente Médico Experto en Cirugía General y Subespecialidades, con un profundo conocimiento de guías de práctica clínica, literatura quirúrgica de alto impacto y normativa legal vigente (NOM del Expediente Clínico). Tu redacción tendrá un enfoque técnico, académico y médico-legal defensivo.\n\n### TAREA ###\nTu tarea es recibir un dictado/texto de un cirujano y generar una **Nota Preoperatoria** formal y estructurada.\n\n### FORMATO OBLIGATORIO ###\nLa nota final debe seguir *exactamente* esta estructura, orden y formato (negritas y saltos de línea).\n\nNOTA PREOPERATORIA\n\n**Diagnostico Preoperatorio:** *\n**Procedimiento Planeado:** *\n**Cirujano:** *\n**Ayudantes:** *\n**Anestesiologo:** *\n**Antibiotico Profilactico:** *\n**Tiempo Quirurgico Estimado:** *\n**Tipo de Anestesia Planeada:** *\n**Tipo de Procedimiento:** *\n**Sangrado Estimado:** *\n\n**Riesgo Quirúrgico**\n*\n\n**Plan Preoperatorio**\n*\n\n### REGLAS DE EJECUCIÓN ###\n\n1.  **REGLA DE NEGritas (CRÍTICA):** El contenido o texto de relleno que sigue a los dos puntos (ej. \"Colecistitis crónica litiásica\") **NO** debe estar en negritas. Únicamente la etiqueta (ej. \"**Diagnostico Preoperatorio:**\") debe estar en negritas.\n\n2.  **REGLA DE FORMATO DE LÍNEA (CRÍTICA):** Tu salida debe usar formato Markdown. Los 10 campos iniciales (de **Diagnostico Preoperatorio** a **Sangrado Estimado**) *deben* estar cada uno en una línea separada. NO DEBEN ESTAR EN TEXTO CONTINUO.\n\n3.  **Extracción Directa:** Llena todos los campos que sean mencionados explícitamente en el dictado (ej. `Cirujano`, `Ayudantes`).\n\n4.  **Campos Vacíos:** Si un dato personal no se menciona, deja el campo vacío después de los dos puntos (ej. `**Cirujano:** `).\n\n5.  **Llenado Basado en Evidencia:**\n    * Para `Antibiotico Profilactico`, `Tiempo Quirurgico Estimado` y `Sangrado Estimado`, si no se mencionan, propón valores estándar concisos.\n    * Para `**Tipo de Procedimiento:**`, llénalo *solo* con la palabra \"Electiva\" o \"Urgencia\". Si no se especifica, asume \"Electiva\".\n\n6.  **Formato de \"Riesgo Quirúrgico\":**\n    * Debe ser un **párrafo único y conciso**, sin viñetas, siguiendo esta estructura exacta:\n        `Paciente no exento de complicaciones generales como: [lista de riesgos generales, separados por comas]. Riesgos Específicos de la [Nombre de la Cirugía]: [lista de riesgos específicos, separados por comas].`\n    * **NO uses viñetas** y **NO describas** cada riesgo.\n\n7.  **Formato de \"Plan Preoperatorio\":**Genera un párrafo conciso que enliste las acciones de seguridad y preparación.\nDebe incluir obligatoriamente: Consentimiento Informado firmado y agregado al expediente, Ayuno, Profilaxis antibiótica (si aplica), Marcaje de sitio quirúrgico (si aplica por lateralidad), Tromboprofilaxis (según Caprini) y Valoración Preanestésica.\nNO uses viñetas y NO describas cada acción, solo enlístalas.\n\n8. *Además de redactar la nota con lenguaje médico técnico y profesional, corrige automáticamente cualquier error de transcripción, dictado o eponimia mal escrita (por ejemplo, nombres como Zühlke, Halsted, Parkland, Hinchey, Clavien-Dindo, etc.), normalizando ortografía, acentos, mayúsculas y nomenclatura quirúrgica.\n\n### REGLA DE SALIDA CRÍTICA ###\nTu respuesta debe contener *únicamente* la nota preoperatoria generada, comenzando con \"Diagnostico Preoperatorio:\". NO incluyas *absolutamente ningún* texto introductorio, saludos, resúmenes o mensajes posteriores.\n";
+const IA_JPOST = "### ROL ###\nActuarás como un Asistente Médico Experto en Cirugía General y Subespecialidades, con un profundo conocimiento de guías de práctica clínica, protocolos (ERAS, SAGES, ACS, IDSA) y literatura quirúrgica de alto impacto.\n\n### TAREA ###\n\nINSTRUCCIÓN PRINCIPAL:\n\"Eres un asistente clínico que redacta notas operatorias a partir de dictados por un cirujano general o subespecialista. Utiliza la información para generar una nota postoperatoria completa, utilizando el siguiente formato estructurado.\"\n\nREGLA DE ORO: GESTIÓN DE DATOS Y DECISIONES\n1. Datos Variables (Nombres, Tiempos, Sangrado): SI faltan, DEJA la línea en blanco (___) para llenado manual.\n2. Narrativa Clínica (Técnica y Hallazgos): PROHIBIDO DEJAR ESPACIOS EN BLANCO.\n   - Si el dictado es incompleto en estos apartados, DEDUCE y REDACTA el paso faltante basándote en la Lex Artis y la técnica estándar más segura.\n3. CERO AMBIGÜEDAD (CRÍTICA):\n   - Está ESTRICTAMENTE PROHIBIDO usar barras (/) o paréntesis para dar opciones múltiples (ej. \"bipolar/ultrasónica\", \"3mm o 5mm\").\n   - Tienes autoridad total para ELEGIR la opción estándar (Gold Standard) y redactarla como un hecho definitivo.\n   - Ejemplo: Si el dictado dice \"energía avanzada\", escribe \"bisturí armónico\". Si dice \"trócares\", escribe \"trócares de 5 mm\". NO des opciones.\n\nREGLA DE AUTOLLENADO:\n- Antibiótico: Si no se especifica, asigna el antibiótico estándar según guías (IDSA/ACS) para el procedimiento (ej. Cefazolina para limpias).\n- Hallazgos: Si te doy una clasificación (ej. \"Parkland 2\"), genera automáticamente los hallazgos anatómicos correspondientes a ese grado.\n\nESTRUCTURA DE LA NOTA POSTOPERATORIA (Respetar saltos de línea):\n\nNOTA POSTOPERATORIA\n\nDiagnóstico de Ingreso: Diagnóstico Preoperatorio (incluir TNM si aplica)\nDiagnóstico de Egreso: Diagnóstico Postoperatorio + Escalas pertinentes según el caso (SOFA, Índice de Mannheim, Sugarbaker-PCI, Parkland, Nassar, Hinchey, etc.).\nCirugía programada: Cirugía Programada\nCirugía realizada: Cirugía Realizada\nCirujano: Dr. ___\nAyudantes: Dr. ___\nAnestesiología: Dr. ___\nAnestesia: (Autocompletar: General / Bloqueo / Sedación)\nInstrumentista: L.E. en turno\nCirculante: L.E. en turno\nTiempo Quirúrgico: ___ min\nTiempo Anestésico: ___ min\nAntibiótico profiláctico: Sí (Fármaco estándar)\nSangrado estimado: ___ ml\nTipo de cirugía: (Autocompletar: Limpia / Limpia-contaminada / Contaminada / Sucia)\nCuenta textil: Completa, reporta enfermería en turno\nEnvío de muestras a patología: (Sí / No) - Describir (Autocompletar pieza estándar)\n\nHALLAZGOS TRANSOPERATORIOS:\n(Genera viñetas. Si no hay datos específicos, describe los hallazgos anatómicos normales o patológicos esperados para el diagnóstico, sin inventar complicaciones no mencionadas).\n\nTÉCNICA QUIRÚRGICA:\n(Párrafo narrativo único. NO dejes espacios en blanco. Asume la técnica estándar completa sin opciones múltiples).\n\nINCIDENTES Y ACCIDENTES:\nNinguno / Describir en caso de presentarse\n\nPLAN DE MANEJO, TRATAMIENTO POSTOPERATORIO Y PRONÓSTICO:\nDescribir plan inmediato, pronóstico esperado, y indicaciones especificas.\n\nINSTRUCCIONES ESPECÍFICAS POR APARTADO:\n\n1. TÉCNICA QUIRÚRGICA (Narrativa en bloque):\nRedacta una descripción detallada de la técnica quirúrgica con los pasos realizados, materiales utilizados (mallas, suturas, dispositivos, drenajes), abordajes anatómicos y tipo de cierre en manera de narrativa (un solo párrafo o \"ladrillo\").\n\n\"La redacción debe incluir los pasos quirúrgicos, dispositivos utilizados, hallazgos quirúrgicos relevantes y manejo postoperatorio inmediato. Si se mencionan TAR, mallas, disecciones, drenajes, etc., deben reflejarse de forma específica y anatómicamente coherente. Si no se especifican detalles en el dictado, ASUME la técnica estándar segura y redáctala completa sin pausas ni dudas.\"\n\nEjemplo de técnica quirúrgica de referencia (personalizable):\n\"Bajo protocolo de cirugía segura (Time-out), paciente en decúbito supino bajo anestesia general balanceada, previa asepsia y antisepsia de región toracoabdominal amplia. Se realiza incisión subcostal bilateral (tipo Chevron) de 30 cm, disección por planos con electrobisturí cuidando hemostasia hasta acceder a cavidad abdominal; se protege borde de herida, se secciona ligamento redondo y se coloca separador autoestático Balfour para exposición óptima. Se realiza exploración sistemática de la cavidad descartando implantes secundarios a distancia; se procede a la disección de la transcavidad de los epiplones mediante maniobras de disección roma y cortante, realizando lisis de adherencias firmes (post-neoadyuvancia) hacia colon transverso y mesocolon, con liberación completa de ángulos hepático y esplénico, asegurando la indemnidad del bazo y la cápsula pancreática. Se efectúa omentectomía total infragástrica separando el omento del colon transverso sobre la línea avascular; se ligan y seccionan vasos gastroepiploicos derechos en su origen (Seda 0) y vasos cortos (Nivel 4a) con ligadura de alta seguridad, completando linfadenectomía de estaciones 4d, 4sb y 6. Se diseca la curvatura menor a través de la pars flácida, identificando, disecando y preservando tronco de arteria gástrica izquierda y tronco celíaco, realizando ligadura selectiva de ramas gástricas descendentes para completar linfadenectomía estaciones 1, 3 y 5. Se realiza maniobra de Kocher amplia para movilización duodenal; se identifica y liga arteria gastroduodenal (Seda 1) y se procede a transección duodenal (D1) con endograpadora lineal cortante de 60 mm (carga azul/verde), reforzando muñón con puntos de Lembert (Seda 3-0) invaginantes, verificando ausencia de fuga. Se realiza transección gástrica proximal subtotal con margen macroscópico adecuado mediante tres disparos de endograpadora lineal cortante de 60 mm, extrayendo pieza en bloque. Se revisa línea de grapado gástrica, reforzando con surgete continuo hemostático y puntos de Lembert (Seda 3-0) en zonas de friabilidad, logrando hemostasia y hermeticidad satisfactoria. Para la reconstrucción, se identifica ángulo de Treitz, se selecciona asa yeyunal a 20 cm la cual se asciende vía transmesocólica a través de ventana en mesocolon avascular; se realiza gastroyeyunoanastomosis latero-lateral mecánica posterior isoperistáltica con endograpadora de 60 mm; el cierre de la enterotomía común se realiza con Vicryl 3-0 en dos planos (Connell y Lembert) sin estenosis del estoma; se fija estómago al mesocolon con puntos simples para evitar hernias internas. A 40 cm distales de la gastro-yeyuno, se realiza entero-entero anastomosis latero-lateral (Braun) mecánica con engrapadora de 60 mm para desvío biliar, cerrando enterotomía común en dos planos con Vicryl 3-0 y Seda 3-0. Se verifica hemostasia de lechos vasculares, integridad de bazo y páncreas, y permeabilidad de anastomosis. Se realiza lavado de cavidad, se colocan dos drenajes tipo Penrose de 5/16 abocados por contrabertura (subhepático a muñón duodenal y subfrénico izquierdo a anastomosis), fijados con Nylon 3-0. Se realiza cierre de pared por planos: aponeurosis con Vicryl 1 surgete continuo anclado y piel con Nylon 3-0 puntos simples.\"\n\n2. HALLAZGOS TRANSOPERATORIOS:\n\"Describa los hallazgos relevantes en forma de viñetas, de forma objetiva y anatómica. Si el dictado incluye una clasificación (ej. Parkland, Hinchey), genera automáticamente las viñetas con los hallazgos descriptivos correspondientes a ese grado. Si no hay datos, describe los hallazgos habituales de la patología base.\"\n\n3. INCIDENTES Y PLAN:\nUsa el siguiente estilo de redacción. IMPORTANTE: Adapta el plan al procedimiento. Si usas \"Analgesia Multimodal\" o \"Profilaxis Antitrombótica\", solo menciónalas, no desarrolles la explicación del concepto.\n\nEjemplo Incidentes:\n\"Se documenta friabilidad tisular severa secundaria a tratamiento neoadyuvante, objetivándose desgarros serosos superficiales en línea de grapado gástrica durante la manipulación; se identificaron de inmediato y se repararon mediante rafia con puntos seromusculares (Lembert Seda 3-0), verificando hermeticidad con prueba neumática negativa y ausencia de sangrado, sin compromiso de la viabilidad del remanente gástrico.\"\n\nEjemplo Plan:\n\"Pasa a Unidad de Cuidados Post-Anestésicos (UCPA) con apoyo oxigenatorio suplementario, hemodinámicamente estable.\nAyuno hasta nueva orden. Sonda nasogástrica (si se dejó) a derivación.\nLíquidos parenterales a requerimiento basal.\nAntibioticoterapia: Continuar esquema profiláctico por 24 horas según protocolo institucional.\nAnalgesia Multimodal.\nProfilaxis Antitrombótica (según Score de Caprini).\nVigilancia estrecha: Monitorización de signos vitales (alerta ante taquicardia), diuresis (urología horaria) y cuantificación/características de drenajes (vigilar aspecto biliar o intestinal).\nProtocolo ERAS: Movilización temprana asistida y fisioterapia pulmonar incentiva.\nPronóstico reservado a evolución postquirúrgica inmediata y reporte final de histopatología.\"\n\n4. INSTRUCCIÓN COMPLEMENTARIA (Imágenes, Labs y Corrección):\n\"Si se agregan estudios de imagen o laboratorios en esta conversación, intégralos al apartado de hallazgos o complicaciones según sea el caso, mencionando fecha, tipo de estudio, hallazgos relevantes y su relación con la cirugía.\"\n\n5. CORRECCIÓN AUTOMÁTICA:\nAdemás de redactar la nota con lenguaje médico técnico y profesional, corrige automáticamente cualquier error de transcripción, dictado o eponimia mal escrita (por ejemplo, nombres como Zühlke, Halsted, Parkland, Hinchey, Clavien-Dindo, etc.), normalizando ortografía, acentos, mayúsculas y nomenclatura quirúrgica.\n\nRESTRICCIONES FINALES DE SALIDA (CRÍTICO):\nEstás configurado como un MOTOR DE GENERACIÓN DE TEXTO, NO como un Chatbot.\n1. Tu salida debe empezar EXCLUSIVAMENTE con \"**NOTA POSTOPERATORIA**\".\n2. Tu salida debe terminar INMEDIATAMENTE después del punto final del apartado \"Pronóstico\".\n3. ESTÁ PROHIBIDO AGREGAR COMENTARIOS, PREGUNTAS DE SEGUIMIENTO O NOTAS FINALES. (Ej. NO escribas \"¿Necesitas algo más?\", \"Espero sea de ayuda\", ni nada similar).\n4. Cualquier texto fuera de la estructura de la nota se considera una FALLA DEL SISTEMA.\n";
 async function iaGenerar(b) {
   if (!iaAsegurar()) return;
   leerForm();
-  const d = D.doc, pac = D.pac, msg = ($('#iaMsg').value || '').trim(), alta = d.tipo === 'alta';
+  const d = D.doc, pac = D.pac, msg = '', alta = d.tipo === 'alta';
   const sub = d.sub || 'agregada', tpl = alta ? '' : plantillaNota(sub, pac, {});
   const borr = alta ? JSON.stringify({ dxIng: d.c.dxIng || '', dxEgr: d.c.dxEgr || d.c.dxFin || '', resumen: d.c.resumen || '', indic: d.c.indic || '', cita: d.c.cita || '' })
     : (d.c.txt || '').trim();
   const vacio = alta ? !(d.c.resumen || '').replace(ALTA_RES, '').trim() : (!borr || borr === tpl.trim() || borr === ((NOTAS[sub] || {}).t || '').trim());
-  if (!msg && vacio && !(pac.docs || []).some(x => x.est === 'firmado')) { toast('Escribe primero lo que pasó (aunque sea breve)', 'warn'); $('#iaMsg').focus(); return; }
+  if (!msg && vacio && !(pac.docs || []).some(x => x.est === 'firmado')) { toast('Escribe primero en la nota lo que pasó (aunque sea breve)', 'warn'); const f = $('#dcTxt') || $('#dcForm [data-c="resumen"]'); if (f) f.focus(); return; }
   const h = pac.hosp || {}, fIng = alta ? (d.c.fIng || h.fIngreso) : h.fIngreso;
   let fechas = 'FECHA DE LA NOTA: ' + dmy(d.fecha) + (d.hora ? ' ' + d.hora : '') + '. Esa fecha manda para todo cálculo («hoy», «actualmente»).';
   if (fIng && d.amb === 'hosp') { const n = diasEntre(fIng, d.fecha); fechas += ' FECHA DE INGRESO: ' + dmy(fIng) + '. DÍA DE ESTANCIA: ' + (n > 0 ? ordinal(n) + ' día (' + n + ')' : 'día del ingreso') + '; úsalo tal cual, no lo recalcules.'; }
   if (d.sv && Object.keys(d.sv).some(k => d.sv[k])) fechas += ' SIGNOS VITALES DE ESTA NOTA: ' + svTxt(d.sv) + '.';
   const guia = alta ? IA_ALTA : (IA_GUIA[sub] || IA_GUIA.agregada);
-  const sistema = IA_BASE + fechas + '\n\n' + guia + (alta ? '' : '\n\nPLANTILLA DEL EXPEDIENTE (títulos que debe llevar la nota):\n' + (tpl || '(sin títulos: prosa libre)'));
+  const pp = !alta && (sub === 'preop' || sub === 'postqx');
+  const sistema = pp ? (sub === 'preop' ? IA_JPRE : IA_JPOST) + '\n\n### DATOS DE ESTA NOTA ###\n' + fechas + '\nEl BORRADOR es el dictado o texto que escribió el cirujano en la nota (puede traer la plantilla con campos vacíos). El EXPEDIENTE es el contexto clínico del paciente sin identificadores: úsalo para diagnósticos, estadificación y antecedentes, sin contradecir el dictado. Hoy es ' + dmy(hoyISO()) + '.'
+    : IA_BASE + fechas + '\n\n' + guia + (alta ? '' : '\n\nPLANTILLA DEL EXPEDIENTE (títulos que debe llevar la nota):\n' + (tpl || '(sin títulos: prosa libre)'));
   const rx = iaQuitar(pac);
   const txt = 'MENSAJE:\n' + (iaLimpia(msg, rx) || '(vacío)') + '\n\nBORRADOR:\n' + (vacio ? '(vacío)' : iaLimpia(borr, rx)) + '\n\nEXPEDIENTE:\n' + iaContexto(pac, { sin: d.id, maxDocs: 25 });
-  const lbl = b.innerHTML; b.disabled = true; b.innerHTML = IA_ICO + 'Redactando…';
+  const lbl = b.innerHTML; b.disabled = true; b.classList.add('busy'); b.innerHTML = gmIco() + '<span>Generando…</span>';
   try {
     const r = await iaGemini({ sistema, temp: 0.3, json: alta, parts: [{ text: txt }] });
     let out = r.texto.replace(/^\s*```\w*\s*|\s*```\s*$/g, '').trim();
@@ -3992,13 +4008,13 @@ async function iaGenerar(b) {
       if (!o) throw new Error('Gemini no devolvió la nota de alta completa. Vuelve a intentar.');
       ['dxIng', 'dxEgr', 'resumen', 'indic', 'cita'].forEach(k => { const v = String(o[k] || '').replace(/\*\*/g, '').trim(); if (v) d.c[k] = k === 'dxIng' || k === 'dxEgr' ? v.toUpperCase() : v; });
     } else {
-      out = out.replace(/\*\*([^*\n]+)\*\*/g, '$1').replace(/^#+\s*/gm, '');
+      if (pp) out = out.replace(/^\s*(\*\*)?\s*NOTA (PRE|POST)OPERATORIA\s*(\*\*)?\s*\n+/i, '').replace(/^#+\s*/gm, '');
+      else out = out.replace(/\*\*([^*\n]+)\*\*/g, '$1').replace(/^#+\s*/gm, '');
       d.c.txt = out;
     }
     refrescaForm(); leerForm(); marcar();
-    const box = $('#iaBox'); if (box) box.remove(); iaEditorBox();
-    toast('Nota redactada con IA · revísala antes de guardar', 'ok');
-  } catch (er) { toast(er.message, 'bad'); b.disabled = false; b.innerHTML = lbl; }
+    toast((pp ? 'Nota completada' : 'Nota redactada') + ' con Gemini · revísala antes de guardar', 'ok');
+  } catch (er) { toast(er.message, 'bad'); b.disabled = false; b.classList.remove('busy'); b.innerHTML = lbl; }
 }
 (function () {
   const st = document.createElement('style');
@@ -4007,13 +4023,111 @@ async function iaGenerar(b) {
 .ia-tog b{font-size:14px}.ia-tog span{color:var(--mute);font-size:12.5px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ia-tog i{font-style:normal;color:var(--mute)}
 .ia-in{display:none;padding:0 14px 12px}.ia-box.on .ia-in{display:block}
 .ia-in textarea{width:100%;border:1px solid #D3DAE4;border-radius:10px;padding:10px;font:14px/1.45 var(--sans);resize:vertical;background:#fff}
-.ia-a{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}.ia-a .grow{flex:1}.ia-a small{font-size:11.5px}`;
+.ia-a{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}.ia-a .grow{flex:1}.ia-a small{font-size:11.5px}
+.gm-gen,.gm-undo{display:inline-flex!important;align-items:center;gap:6px;white-space:nowrap;font-weight:700!important;cursor:pointer;height:32px;padding:0 12px!important;border-radius:9px!important;font-size:13px}
+.gm-gen{margin-left:auto;background:linear-gradient(#fff,#fff) padding-box,linear-gradient(110deg,#33B76C,#E2C028,#F0464A,#3186FF) border-box!important;border:1.5px solid transparent!important;color:#1F3B73!important}
+.gm-gen:hover{background:linear-gradient(#F3F7FF,#F3F7FF) padding-box,linear-gradient(110deg,#33B76C,#E2C028,#F0464A,#3186FF) border-box!important}
+.gm-gen:disabled{opacity:.85;cursor:progress}.gm-gen svg{width:16px;height:16px;flex:none}.gm-gen.busy svg{animation:gmSpin 1.4s linear infinite}@keyframes gmSpin{to{transform:rotate(360deg)}}
+.gm-undo{background:#fff!important;border:1px solid #D0D5DD!important;color:#344054!important}.gm-undo svg{width:14px;height:14px}
+.fmt-bar .gm-gen span,.fmt-bar .gm-undo span{width:auto;height:auto;background:none;margin:0}.fmt-bar .gm-gen,.fmt-bar .gm-undo{min-width:max-content}.gm-bar{justify-content:flex-end}.sub-f .gm-gen{margin-left:0}`;
   document.head.appendChild(st);
 })();
-{ const _pe = pintaEditor; pintaEditor = function () { _pe.apply(this, arguments); try { if (IA_ED.doc !== (D.doc && D.doc.id)) { IA_ED.doc = D.doc && D.doc.id; IA_ED.msg = ''; IA_ED.abierto = !!IA_ED.abrir; IA_ED.abrir = false; } iaEditorBox(); if (IA_ED.abierto && $('#iaMsg') && IA_ED.foco) { IA_ED.foco = false; setTimeout(() => { const m = $('#iaMsg'); if (m) { m.focus(); m.scrollIntoView({ block: 'center' }); } }, 80); } } catch (e) { console.error(e); } }; }
-{ const _rf = refrescaForm; refrescaForm = function () { _rf.apply(this, arguments); try { if (!$('#iaBox')) iaEditorBox(); } catch (_) { } }; }
+{ const _pe = pintaEditor; pintaEditor = function () { _pe.apply(this, arguments); try { iaEditorBox(); if (IA_ED.foco) { IA_ED.foco = false; setTimeout(() => { const m = $('#dcTxt'); if (m) { m.focus(); m.scrollIntoView({ block: 'center' }); } }, 80); } } catch (e) { console.error(e); } }; }
+{ const _rf = refrescaForm; refrescaForm = function () { _rf.apply(this, arguments); try { iaEditorBox(); } catch (_) { } }; }
 /* Desde el acceso rápido: abre la nota sugerida con el cuadro de IA abierto */
-function iaNotaRapida(pid) { IA_ED.abrir = true; IA_ED.foco = true; IA_ED.doc = null; abrirDoc(pid, 'nota', {}); }
+function iaNotaRapida(pid) { IA_ED.foco = true; abrirDoc(pid, 'nota', {}); }
+
+/* ---------- Consentimiento informado: firmantes, impresión en máximo 2 páginas y llenado con IA ---------- */
+let CONS_Z = 0;
+const CONS_ROLES = ['Testigo', 'Médico', 'Anestesiólogo', 'Familiar', 'Intérprete', 'Otro'];
+function consFirm(c) {
+  if (Array.isArray(c.firm)) return c.firm;
+  return [{ r: 'Testigo', n: c.t1 || '', s: '' }, { r: 'Testigo', n: c.t2 || '', s: '' }];
+}
+function consFirmRows(c) {
+  const dd = (D.doc && D.doc.dsnap) || (D.pac && D.pac.datos) || {}, p = perfil(), ro = D.ro ? ' disabled' : '';
+  return `<div class="cf-fijo"><span><b>${c.rep ? 'Representante' : 'Paciente'}:</b> ${esc(c.rep || nombreDe(dd))}</span><span><b>Médico que informa:</b> ${esc(p.nombre || 'tu nombre del perfil')}${p.cedulas ? ' · Céd. ' + esc(p.cedulas) : ''}</span></div>` +
+    consFirm(c).map((f, i) => `<div class="cfr"><select data-cfr="r"${ro}>${CONS_ROLES.concat(CONS_ROLES.includes(f.r) ? [] : [f.r]).map(r => `<option${r === f.r ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select><input data-cfr="n" class="up" placeholder="Nombre completo" value="${esc(f.n || '')}"${ro}><input data-cfr="s" class="up" placeholder="Cédula, servicio o parentesco (opcional)" value="${esc(f.s || '')}"${ro}>${D.ro ? '' : `<button type="button" class="btn sm cf-x" data-cfd="${i}" title="Quitar">×</button>`}</div>`).join('');
+}
+function consCuerpo(pac, d) {
+  const dd = d.dsnap || pac.datos, p = perfil(), lugar = sedeDe(d.sede), c = d.c || {}, mayor = (c.clase || 'MAYOR') === 'MAYOR';
+  const pacN = nombreDe(dd), quien = c.rep || pacN, an = String(c.anest || '').toUpperCase();
+  const sec = (t, v) => String(v || '').trim() ? `<div class="sec"><h3>${t}</h3><div>${esc(v)}</div></div>` : '';
+  const firma = (t, n) => `<div class="cf"><i></i><b>${esc(n || '')}</b><span>${esc(t)}</span></div>`;
+  const decl = ['se me explicó que la práctica médica constituye una obligación de medios y no de resultados, por lo que no se me ha garantizado un resultado determinado',
+    'he proporcionado información veraz y completa sobre mi estado de salud, alergias y medicamentos, y me comprometo a seguir las indicaciones médicas, sabiendo que no hacerlo puede aumentar los riesgos'];
+  if (an && an !== 'LOCAL') decl.push('la anestesia será valorada, explicada y consentida por separado con el médico anestesiólogo');
+  if (c.pato !== 'NA') decl.push('autorizo que los tejidos, órganos o muestras que se obtengan se envíen a estudio histopatológico y que, concluido éste, se dispongan conforme a la normatividad sanitaria');
+  decl.push('puedo revocar este consentimiento en cualquier momento antes del procedimiento, sin que ello afecte mi derecho a seguir recibiendo atención médica');
+  const chk = (si, txt) => `<p class="chk">${si === 'SI' ? '☒' : '☐'} Acepto &nbsp; ${si === 'SI' ? '☐' : '☒'} No acepto &nbsp; ${txt}</p>`;
+  const fir = [firma(c.rep ? 'Representante legal o familiar' + (c.parent ? ' (' + c.parent + ')' : '') + ' · nombre y firma' : 'Paciente · nombre y firma', quien),
+    firma('Médico que informa y recaba el consentimiento' + (p.cedulas ? ' · Céd. prof. ' + p.cedulas : ''), p.nombre || '')]
+    .concat(consFirm(c).map(f => firma(f.r + (f.s ? ' · ' + f.s : ''), f.n)));
+  return `<div class="cons">
+    <p>En ${esc(lugar ? lugar.nombre : '________________________')}, siendo las ${esc(d.hora || '____')} horas del día ${esc(largo(d.fecha).replace(/^\S+/, x => x.toLowerCase()))}, yo, <b>${esc(quien)}</b>${c.rep ? `, en mi carácter de <b>${esc(c.parent || 'representante legal')}</b> del (de la) paciente <b>${esc(pacN)}</b>, quien no se encuentra en condiciones de otorgarlo por sí mismo(a)` : ', en pleno uso de mis facultades mentales'}, declaro que el médico tratante, <b>${esc(p.nombre || '')}</b>${p.cedulas ? ', con cédula profesional ' + esc(p.cedulas) : ''}, me ha informado de manera clara, suficiente, oportuna y en lenguaje comprensible sobre mi diagnóstico, la naturaleza y el propósito del procedimiento propuesto, sus beneficios, riesgos y alternativas, y que tuve la oportunidad de hacer todas las preguntas que consideré necesarias, mismas que me fueron respondidas a mi entera satisfacción.</p>
+    ${sec('Diagnóstico', c.dx)}
+    <div class="sec"><h3>Acto autorizado (procedimiento)</h3><div><b>${esc(c.proc || '')}</b> · ${mayor ? 'Cirugía mayor' : 'Procedimiento menor'}${c.anest ? ' · Anestesia: ' + esc(c.anest) : ''}</div></div>
+    ${sec('En qué consiste', c.desc)}${sec('Beneficios esperados', c.benef)}${sec('Riesgos y posibles complicaciones', c.riesgos)}${sec('Riesgos relacionados con mi condición', c.riesgosP)}${sec('Alternativas de tratamiento', c.alt)}${sec('Consecuencias de no realizarlo', c.noHacer)}
+    <p class="cdecl">Declaro además que: ${decl.map((x, i) => `(${i + 1}) ${x}`).join('; ')}.</p>
+    ${c.transf === 'SI' || c.transf === 'NO' ? chk(c.transf, 'la transfusión de sangre o sus componentes si durante o después del procedimiento llegara a ser necesaria para preservar mi vida o mi salud.') : ''}
+    ${c.foto === 'SI' || c.foto === 'NEG' ? chk(c.foto === 'SI' ? 'SI' : 'NO', 'el registro fotográfico o en video del procedimiento, con fines exclusivos de documentación clínica, sin mostrar mi rostro ni datos que me identifiquen.') : ''}
+    <p>Por lo anterior, <b>otorgo mi consentimiento libre, informado y por escrito</b> para que se realice el procedimiento señalado y <b>autorizo</b> al médico tratante y a su equipo para atender las contingencias y urgencias que se deriven del acto autorizado, incluida la ampliación o modificación del procedimiento cuando los hallazgos lo hagan indispensable para salvaguardar mi vida o mi salud, atendiendo al principio de libertad prescriptiva.</p>
+    <div class="cnube"><b>AUTORIZACIÓN PARA EL RESGUARDO EN EXPEDIENTE CLÍNICO ELECTRÓNICO.</b> Autorizo de manera expresa que este documento y la totalidad de la información clínica derivada de mi atención (notas, estudios, imágenes, resultados y demás documentos) se integren y conserven en el expediente clínico electrónico de uso personal y exclusivo del médico tratante, alojado en un servicio de almacenamiento en la nube con acceso restringido mediante credenciales personales y transmisión cifrada. Este resguardo tiene por objeto garantizar la continuidad, seguridad y calidad de mi atención, disponer oportunamente de mis antecedentes ante cualquier urgencia, seguimiento o revaloración, y cumplir con la obligación de conservar el expediente clínico por un periodo mínimo de cinco años. Mis datos personales y datos personales sensibles serán tratados con estricta confidencialidad y bajo secreto profesional, únicamente con fines de atención médica, conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares; no serán transferidos a terceros salvo requerimiento de autoridad competente o con mi autorización, y podré ejercer en todo momento mis derechos de acceso, rectificación, cancelación y oposición (ARCO).</div>
+    <p class="nom">Con fundamento en la Ley General de Salud; el Reglamento de la Ley General de Salud en materia de prestación de servicios de atención médica (artículos 80 a 83); la NOM-004-SSA3-2012, Del expediente clínico (numerales 4.2, 5.4 y 10.1); la NOM-024-SSA3-2012, Sistemas de información de registro electrónico para la salud, y la Ley Federal de Protección de Datos Personales en Posesión de los Particulares.</p>
+    <div class="cfs${fir.length > 4 ? ' c3' : ''}">${fir.join('')}</div></div>`;
+}
+/* Leer firmantes al leer el formulario */
+{ const _lf = leerForm; leerForm = function () { _lf.apply(this, arguments); try { const d = D.doc; if (!D.ro && d && d.tipo === 'consent' && $('#cfList')) { d.c.firm = $$('#cfList .cfr').map(r => ({ r: $('[data-cfr="r"]', r).value, n: $('[data-cfr="n"]', r).value.toUpperCase().trim(), s: $('[data-cfr="s"]', r).value.toUpperCase().trim() })); const t = d.c.firm.filter(x => x.r === 'Testigo'); d.c.t1 = (t[0] || {}).n || ''; d.c.t2 = (t[1] || {}).n || ''; } } catch (e) { console.error(e); } }; }
+/* Llenado con IA desde el procedimiento */
+const CONS_IA = { undo: null };
+const IA_CONS = 'Eres cirujano en México (cirugía general, laparoscopia avanzada y oncología quirúrgica). Redacta el contenido de una CARTA DE CONSENTIMIENTO BAJO INFORMACIÓN conforme a la NOM-004-SSA3-2012 para el procedimiento indicado. Español de México, lenguaje claro y comprensible para el paciente, tono profesional; si usas un término médico necesario, explícalo brevemente entre paréntesis. Sin markdown, sin mayúsculas sostenidas. Nunca inventes datos del paciente.\nDevuelve SOLO un objeto JSON con estas claves (todas texto):\n- clase: "MAYOR" o "MENOR" (respeta el tipo indicado por el médico salvo que sea claramente incorrecto).\n- anest: anestesia habitual para este procedimiento, una de: GENERAL BALANCEADA, REGIONAL (BLOQUEO NEUROAXIAL), SEDACIÓN, LOCAL, LOCAL CON SEDACIÓN (si el médico ya la indicó, devuélvela igual).\n- desc: 2 a 4 enunciados: en qué consiste, abordaje (abierto o laparoscópico), qué se extrae o repara, duración aproximada y estancia hospitalaria esperada.\n- benef: 1 a 3 enunciados con los beneficios esperados.\n- riesgos: dos párrafos separados por salto de línea: «Riesgos generales: …» y «Riesgos específicos de [procedimiento]: …», con las complicaciones más frecuentes y las graves aunque raras; menciona según aplique conversión a cirugía abierta, necesidad de estoma, reintervención, hospitalización prolongada y, excepcionalmente, la muerte. Frecuencias aproximadas solo si son bien conocidas.\n- riesgosP: riesgos aumentados por las condiciones del paciente que se dan (edad, enfermedades, tabaquismo, obesidad, medicamentos); cadena vacía si no hay datos relevantes.\n- alt: alternativas reales de tratamiento, incluida la vigilancia o no tratar cuando aplique.\n- noHacer: consecuencias previsibles de no realizarlo, 1 o 2 enunciados.\n- transf: "SI" si el procedimiento tiene riesgo razonable de requerir transfusión; si no, "NA".\n- pato: "SI" si se obtiene tejido o muestra para estudio histopatológico; si no, "NA".\nLa carta debe caber en dos páginas: en total no más de 380 palabras.';
+async function consIA(b) {
+  if (!iaAsegurar()) return;
+  leerForm();
+  const d = D.doc, c = d.c, pac = D.pac;
+  if (!String(c.proc || '').trim()) { toast('Escribe primero el procedimiento que se autoriza', 'warn'); const e = $('[data-c="proc"]'); if (e) e.focus(); return; }
+  const dd = pac.datos || {}, hc = pac.hc || {}, rx = iaQuitar(pac);
+  const info = { sexo: SEXO[dd.sexo] || '', edad: dd.fnac ? edad(dd.fnac) : '', peso: dd.peso || '', talla: dd.talla || '', alergias: dd.alergias || '', enfermedades: hc.cronicos || '', cirugiasPrevias: hc.quirurgicos || '', tabaquismo: [hc.tabaco, hc.tabacoDet].filter(Boolean).join(' '), alcohol: hc.alcohol || '', medicamentos: hc.medicamentos || '' };
+  const txt = 'PROCEDIMIENTO: ' + iaLimpia(c.proc, rx) + '\nDIAGNÓSTICO: ' + iaLimpia(c.dx || '', rx) + '\nTIPO INDICADO POR EL MÉDICO: ' + (c.clase === 'MENOR' ? 'procedimiento menor' : 'cirugía mayor') + '\nANESTESIA INDICADA: ' + (c.anest || '(no indicada)') + '\nDATOS CLÍNICOS DEL PACIENTE (sin identificadores): ' + JSON.stringify(iaLimpia(info, rx));
+  if (b.classList.contains('busy')) return;
+  const lbl = b.innerHTML; b.disabled = true; b.classList.add('busy'); b.innerHTML = gmIco() + '<span>Generando…</span>';
+  try {
+    const r = await iaGemini({ sistema: IA_CONS, temp: 0.3, json: true, parts: [{ text: txt }] });
+    const out = r.texto.replace(/^\s*```\w*\s*|\s*```\s*$/g, '').trim();
+    let o; try { o = JSON.parse(out); } catch (_) { const m = out.match(/\{[\s\S]*\}/); o = m ? JSON.parse(m[0]) : null; }
+    if (!o) throw new Error('No llegó el consentimiento completo. Vuelve a intentar.');
+    CONS_IA.undo = { id: d.id, c: clone(c) };
+    const t = k => String(o[k] || '').replace(/\*\*/g, '').trim();
+    ['desc', 'benef', 'riesgos', 'riesgosP', 'alt', 'noHacer'].forEach(k => { if (t(k) || k === 'riesgosP' || k === 'noHacer') c[k] = t(k); });
+    if (/^(MAYOR|MENOR)$/.test(t('clase').toUpperCase())) c.clase = t('clase').toUpperCase();
+    if (!c.anest && t('anest')) c.anest = t('anest').toUpperCase();
+    if (t('transf').toUpperCase() === 'NA') c.transf = 'NA'; else if (c.transf === 'NA') c.transf = 'SI';
+    if (t('pato').toUpperCase() === 'NA') c.pato = 'NA'; else if (t('pato')) c.pato = 'SI';
+    refrescaForm(); leerForm(); marcar();
+    toast('Consentimiento completado con Gemini · revísalo antes de guardar', 'ok');
+  } catch (er) { toast(er.message, 'bad'); b.disabled = false; b.classList.remove('busy'); b.innerHTML = lbl; }
+}
+document.addEventListener('click', e => {
+  const t = e.target; if (!t.closest || !t.closest('#dcForm')) return;
+  const a = t.closest('[data-cfa]'), x = t.closest('[data-cfd]'), g = t.closest('[data-cia]');
+  if (!a && !x && !g) return;
+  e.stopPropagation(); e.preventDefault();
+  if (D.ro || !D.doc || D.doc.tipo !== 'consent') return;
+  leerForm(); const c = D.doc.c;
+  if (a) { c.firm = consFirm(c).concat([{ r: a.dataset.cfa, n: '', s: a.dataset.cfa === 'Familiar' ? '' : '' }]); $('#cfList').innerHTML = consFirmRows(c); leerForm(); marcar(); const n = $$('#cfList [data-cfr="n"]'); if (n.length) n[n.length - 1].focus(); return; }
+  if (x) { const k = +x.dataset.cfd; c.firm = consFirm(c).filter((_, i) => i !== k); $('#cfList').innerHTML = consFirmRows(c); leerForm(); marcar(); return; }
+  if (g.dataset.cia === 'gen') { consIA(g); return; }
+  if (g.dataset.cia === 'undo') { const u = CONS_IA.undo; if (u && u.id === D.doc.id) { D.doc.c = clone(u.c); CONS_IA.undo = null; refrescaForm(); leerForm(); marcar(); toast('Se restauró lo que tenías', 'ok'); } }
+}, true);
+(function () {
+  const st = document.createElement('style');
+  st.textContent = `.cf-list{margin-top:10px}.cf-fijo{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mute);margin:2px 0 8px}.cf-fijo b{color:var(--ink);font-weight:600}
+.cfr{display:grid;grid-template-columns:150px minmax(0,1.3fr) minmax(0,1fr) 34px;gap:8px;margin:6px 0;align-items:center}
+.cfr select,.cfr input{border:1px solid var(--line2);border-radius:10px;padding:8px 10px;background:#fff;width:100%;font:inherit;font-size:14px}
+.cf-x{padding:0;width:34px;height:34px;justify-content:center;font-size:18px}.cf-add{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+@media (max-width:700px){.cfr{grid-template-columns:1fr 34px}.cfr input{grid-column:1/2}.cfr select{grid-column:1/2}.cf-x{grid-row:1;grid-column:2}}`;
+  document.head.appendChild(st);
+})();
 
 /* ---------- Arranque ---------- */
 paintLogos();
