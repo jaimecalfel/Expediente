@@ -4,26 +4,21 @@
 <linearGradient id="stb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E4E9EF"/><stop offset="1" stop-color="#AEB8C4"/></linearGradient>
 </defs>
 <rect width="512" height="512" rx="116" fill="#FFFFFF"/>
+<g transform="translate(0 22)">
 <!-- bisturí (mango n.º 4 + hoja n.º 10), hoja arriba-izquierda -->
-<g transform="translate(256 306) rotate(45) scale(1.2)">
-<path d="M-82 -7 L-166 -7 Q-188 -5 -190 1 Q-176 18 -132 18 Q-96 18 -82 8 Z" fill="url(#stb)" stroke="#4E5B6B" stroke-width="4" stroke-linejoin="round"/>
-<path d="M-82 -7 L-60 -5 L-60 5 L-82 8" fill="#7D8896" stroke="#4E5B6B" stroke-width="4" stroke-linejoin="round"/>
-<rect x="-62" y="-11" width="176" height="22" rx="9" fill="#8C97A5" stroke="#4E5B6B" stroke-width="4"/>
-<path d="M-30 -11 V11 M-20 -11 V11 M-10 -11 V11 M0 -11 V11 M10 -11 V11" stroke="#4E5B6B" stroke-width="3"/>
+<g transform="translate(256 245) rotate(45)" fill="#FFFFFF" stroke="#4E5B6B" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+<rect x="-150" y="-5" width="335" height="10" rx="5"/>
+<path d="M-150 -5 L-222 -5 L-254 -2 C-242 20 -206 26 -180 18 L-162 5 L-150 5" fill="#E3E8EE"/>
 </g>
-<!-- pinza laparoscópica: mordazas arriba-derecha, mango de pistola abajo-izquierda -->
-<g transform="translate(256 306) rotate(135) scale(1.1)">
-<path d="M-178 -3 C-192 -5 -204 -11 -212 -19 C-204 -19 -192 -14 -178 -9 Z" fill="#4E5B6B" stroke="#4E5B6B" stroke-width="6" stroke-linejoin="round"/>
-<path d="M-178 3 C-192 5 -204 11 -212 19 C-204 19 -192 14 -178 9 Z" fill="#4E5B6B" stroke="#4E5B6B" stroke-width="6" stroke-linejoin="round"/>
-<circle cx="-176" cy="0" r="8" fill="#4E5B6B"/>
-<path d="M-176 0 L38 0" stroke="#4E5B6B" stroke-width="11" stroke-linecap="round"/>
-<rect x="36" y="-19" width="16" height="38" rx="6" fill="#8C97A5" stroke="#4E5B6B" stroke-width="4"/>
-<path d="M40 -19 V19 M46 -19 V19" stroke="#4E5B6B" stroke-width="2.5"/>
-<path d="M52 -11 L96 -11 L100 11 L52 11 Z" fill="#8C97A5" stroke="#4E5B6B" stroke-width="4" stroke-linejoin="round"/>
-<path d="M92 -9 L104 -70" stroke="#4E5B6B" stroke-width="14" stroke-linecap="round"/>
-<circle cx="108" cy="-88" r="15" fill="#FFFFFF" stroke="#4E5B6B" stroke-width="8"/>
-<path d="M64 -9 L52 -62" stroke="#4E5B6B" stroke-width="14" stroke-linecap="round"/>
-<circle cx="48" cy="-80" r="15" fill="#FFFFFF" stroke="#4E5B6B" stroke-width="8"/>
+<g transform="translate(256 245) rotate(135)" fill="none" stroke="#4E5B6B" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+<path d="M-222 0 L120 0"/>
+<path d="M-222 0 L-248 -9 M-222 0 L-248 9"/>
+<rect x="120" y="-8" width="14" height="16" rx="3" fill="#FFFFFF"/>
+<path d="M134 -5 L164 -5 L172 -12 L136 -12" fill="#FFFFFF"/>
+<path d="M142 -12 C138 -30 130 -42 120 -52"/>
+<path d="M162 -12 L164 -48"/>
+<circle cx="114" cy="-60" r="10" fill="#FFFFFF"/>
+<circle cx="165" cy="-60" r="10" fill="#FFFFFF"/>
 </g>
 <!-- cangrejo -->
 <g transform="translate(0 -46)" fill="none" stroke="url(#cr)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
@@ -36,4 +31,5 @@
 <path d="M320 310 L362 304 L382 278 M316 330 L360 336 L382 320 M306 348 L334 372"/>
 </g>
 <circle cx="234" cy="204" r="8" fill="#E8423B"/><circle cx="278" cy="204" r="8" fill="#E8423B"/>
+</g>
 </svg>
