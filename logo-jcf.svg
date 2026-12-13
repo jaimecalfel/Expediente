@@ -1,21 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
 <defs>
 <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#24467A"/><stop offset="1" stop-color="#0B1A31"/></linearGradient>
-<linearGradient id="st" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#D9E4F2"/></linearGradient>
-<linearGradient id="au" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD27A"/><stop offset="1" stop-color="#E9A23B"/></linearGradient>
+<linearGradient id="cr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF6B57"/><stop offset="1" stop-color="#FF9A3C"/></linearGradient>
 </defs>
 <rect width="512" height="512" rx="116" fill="url(#bg)"/>
-<path fill="url(#st)" d="
-M262 62 A17 17 0 0 1 296 62 C298 84 300 104 304 124
-C326 104 362 100 388 116 C420 136 432 176 428 226
-C422 312 392 386 326 422 C262 456 178 452 136 410
-C118 392 110 372 112 352 L84 338 A15.6 15.6 0 0 1 98 310 L128 324
-C146 312 168 316 182 334 C198 356 216 372 246 370
-C284 366 300 330 302 284 C304 240 296 196 274 166
-C266 128 264 90 262 46 Z"/>
-<g stroke="url(#au)" stroke-linecap="round" stroke-linejoin="round" fill="none">
-<path d="M64 76 L206 218" stroke-width="18"/>
-<path d="M206 218 L250 236 M206 218 L224 262" stroke-width="13"/>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+<!-- bisturí: hoja arriba-izq, mango abajo-der -->
+<path d="M246 278 L416 448" stroke="#DCE4EF" stroke-width="16"/>
+<path d="M248 270 L178 200 C158 180 146 160 146 142 C168 150 196 176 262 256 Z" fill="#DCE4EF" stroke="none"/>
+<!-- pinza laparoscópica: punta arriba-der, aros abajo-izq -->
+<g stroke="#DCE4EF">
+<path d="M146 382 L396 132" stroke-width="10"/>
+<path d="M396 132 L404 100 M396 132 L428 124" stroke-width="10"/>
+<path d="M146 382 L128 400" stroke-width="18"/>
+<circle cx="104" cy="404" r="14" stroke-width="8"/>
+<circle cx="124" cy="428" r="14" stroke-width="8"/>
 </g>
-<circle cx="206" cy="218" r="12" fill="#FFD27A"/>
+</g>
+<!-- cangrejo -->
+<g fill="none" stroke="url(#cr)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+<path d="M190 300 C190 262 322 262 322 300 C322 338 292 352 256 352 C220 352 190 338 190 300 Z" fill="#132A4C"/>
+<path d="M234 270 V252 M278 270 V252"/>
+<path d="M200 284 L170 232 M312 284 L342 232"/>
+<path d="M170 232 C142 222 140 184 162 170 M170 232 C190 214 190 190 176 178"/>
+<path d="M342 232 C370 222 372 184 350 170 M342 232 C322 214 322 190 336 178"/>
+<path d="M192 306 L150 300 L130 274 M196 326 L152 332 L130 316 M206 344 L178 368"/>
+<path d="M320 306 L362 300 L382 274 M316 326 L360 332 L382 316 M306 344 L334 368"/>
+</g>
+<circle cx="234" cy="246" r="8" fill="#FF6B57"/><circle cx="278" cy="246" r="8" fill="#FF6B57"/>
 </svg>
