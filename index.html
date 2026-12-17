@@ -818,7 +818,7 @@ header.top .brand .pinza{margin-left:auto!important;margin-right:auto!important;
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.16', APP_FECHA = '17.12.26';
+const APP_VERSION = '1.17', APP_FECHA = '17.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth (proyecto Expediente JCF)
 
@@ -2598,6 +2598,9 @@ html,body{margin:0;padding:0;background:#fff;color:#1b2536;font-family:Manrope,A
 .x-ft .fi{flex:0 0 2.5in;text-align:center;font-size:7.6pt;letter-spacing:.12em;color:#4a5568;padding-bottom:2px}
 .x-half .x-ft .fi{flex-basis:2.2in;font-size:6.6pt}
 .x-ft .fi i{display:block;border-top:1.2px solid ${INK};margin-bottom:5px}
+.x-ft .fi{position:relative}
+.x-ft .fi .fi-img{position:absolute;left:50%;bottom:calc(100% - 1.2em);transform:translateX(-50%);max-width:2.4in;max-height:1.05in;width:auto;height:auto;object-fit:contain;pointer-events:none}
+.x-half .x-ft .fi .fi-img{max-width:2.1in;max-height:.82in}
 .x-pn{text-align:center;font-size:6.4pt;color:#7b879a;margin-top:4px;letter-spacing:.03em}
 .x-sello{position:absolute;top:46%;left:50%;transform:translate(-50%,-50%) rotate(-22deg);font:800 46pt Manrope,Arial;color:rgba(210,59,59,.13);white-space:nowrap;z-index:4;pointer-events:none}
 .x-half .x-sello{font-size:32pt}
@@ -2657,12 +2660,58 @@ function membrete(sedeId, variante) {
   return `<div class="x-hd">${ico ? `<div class="x-lg" style="background-image:url(${ico})"></div>` : '<div class="x-lg seal"></div>'}<div class="x-c"><div class="x-nm">${esc(nombre)}</div>${pinzaSVG(larga ? 21 : 17)}${sub}</div><div class="x-lg crab"></div></div>
     <div class="x-rl"></div><div class="x-addr">${esc(dir)}${dir && tel ? '<i>•</i>' : ''}${tel ? 'Tel. ' + esc(tel) : ''}</div>`;
 }
+/* v1.17 · Firma digital: se guarda SOLO en este dispositivo (localStorage) y sale impresa únicamente al usar «Compartir»; Imprimir y Descargar dejan la línea en blanco */
+const FIRMA_K = 'jcf-firma';
+let CON_FIRMA = false;
+const firmaLee = () => { try { return localStorage.getItem(FIRMA_K) || ''; } catch (_) { return ''; } };
+function firmaImg() { const f = CON_FIRMA ? firmaLee() : ''; return /^data:image\/png;base64,/.test(f) ? `<img class="fi-img" src="${f}" alt="">` : ''; }
+/* Limpia la imagen subida: quita el fondo claro y los renglones, oscurece la tinta, recorta y la deja en PNG transparente */
+function firmaProcesar(file) {
+  return new Promise((res, rej) => {
+    const u = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      try {
+        const k = Math.min(1, 2400 / Math.max(im.width, im.height)), W = Math.round(im.width * k), H = Math.round(im.height * k);
+        const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+        x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.drawImage(im, 0, 0, W, H);
+        const d = x.getImageData(0, 0, W, H), a = d.data; let x0 = W, y0 = H, x1 = -1, y1 = -1;
+        for (let i = 0, n = 0; i < a.length; i += 4, n++) {
+          const tr = a[i + 3] / 255, l = (0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2]) * tr + 255 * (1 - tr);
+          const al = l >= 165 ? 0 : l <= 95 ? 255 : Math.round((165 - l) / 70 * 255);
+          a[i] = 28; a[i + 1] = 20; a[i + 2] = 20; a[i + 3] = al;
+          if (al > 40) { const px = n % W, py = (n / W) | 0; if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py; }
+        }
+        if (x1 < 0) { rej(new Error('No se encontró trazo oscuro en la imagen.')); return; }
+        x.putImageData(d, 0, 0);
+        const m = 8; x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(W - 1, x1 + m); y1 = Math.min(H - 1, y1 + m);
+        const w = x1 - x0 + 1, h = y1 - y0 + 1, s = Math.min(1, 1000 / w), o = document.createElement('canvas');
+        o.width = Math.round(w * s); o.height = Math.round(h * s); o.getContext('2d').drawImage(c, x0, y0, w, h, 0, 0, o.width, o.height);
+        res(o.toDataURL('image/png'));
+      } catch (e) { rej(e); } finally { URL.revokeObjectURL(u); }
+    };
+    im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('No se pudo abrir la imagen.')); };
+    im.src = u;
+  });
+}
+function firmaCfg(C) {
+  const f = firmaLee();
+  C.innerHTML = `<div class="panel-sec"><h5>Firma digital</h5>
+    <p class="muted" style="font-size:12.5px;margin:-4px 0 12px">Se guarda <b>solo en este dispositivo</b> (no va al servidor, a GitHub ni a Gemini); en cada equipo la subes una vez. Sale impresa sobre «Firma del médico» <b>solo al usar Compartir</b> (receta y solicitudes de laboratorio y gabinete). Al Imprimir o Descargar la línea queda en blanco para firmar a mano.</p>
+    <div id="fmPrev" style="border:1px dashed var(--line2);border-radius:10px;background:#fff;min-height:110px;display:flex;align-items:center;justify-content:center;padding:12px;margin-bottom:12px">${f ? `<img src="${f}" alt="Firma guardada" style="max-width:100%;max-height:140px">` : '<span class="muted" style="font-size:12.5px">Sin firma en este equipo.</span>'}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="btn pri" style="cursor:pointer">${ic('camera')}${f ? 'Cambiar firma' : 'Subir firma'}<input type="file" id="fmFile" accept="image/png,image/jpeg,image/webp" hidden></label>${f ? '<button class="btn danger" id="fmDel">Quitar firma de este equipo</button>' : ''}<span class="muted" style="font-size:12px">PNG transparente o foto sobre fondo claro: se quitan el fondo y los renglones.</span></div></div>`;
+  $('#fmFile').onchange = async e => {
+    const fl = e.target.files && e.target.files[0]; if (!fl) return;
+    try { const u = await firmaProcesar(fl); localStorage.setItem(FIRMA_K, u); toast('Firma guardada en este equipo', 'ok'); firmaCfg(C); }
+    catch (er) { toast(er.message || String(er), 'bad'); }
+  };
+  if ($('#fmDel')) $('#fmDel').onclick = async () => { if (!await ask({ title: 'Quitar firma', text: 'Se borra la firma de este equipo. Al compartir, la línea de firma saldrá en blanco.', ok: 'Quitar', danger: true })) return; try { localStorage.removeItem(FIRMA_K); } catch (_) { } toast('Firma quitada', 'ok'); firmaCfg(C); };
+}
 function piePagina(variante) {
   const p = perfil(), larga = variante !== 'media';
   const ced = p.cedulas || '', esp = p.especialidadCorta || '';
   const res = p.residencia ? `<span class="rs">${esc(p.residencia)}</span>` : '';
   const lineas = larga ? [esp, ced ? 'Cédula Profesional: ' + ced.replace(/^c[ée]d[^0-9]*/i, '') : '', p.formacion] : [[esp, ced ? 'Ced. Prof. ' + ced.replace(/^c[ée]d[^0-9]*/i, '') : ''].filter(Boolean).join(' · '), p.formacion];
-  return `<div class="x-ft"><div class="who"><b>${esc(p.nombreCorto || p.nombre || '')}</b>${res}${lineas.filter(Boolean).map(esc).join('<br>')}</div><div class="fi"><i></i>FIRMA DEL MÉDICO</div></div>`;
+  return `<div class="x-ft"><div class="who"><b>${esc(p.nombreCorto || p.nombre || '')}</b>${res}${lineas.filter(Boolean).map(esc).join('<br>')}</div><div class="fi">${firmaImg()}<i></i>FIRMA DEL MÉDICO</div></div>`;
 }
 const selloDe = d => d.est === 'anulado' ? 'CANCELADO' : d.est !== 'firmado' ? 'VISTA PREVIA' : '';
 /* Renglones del paciente (NOM-004: nombre, edad, sexo, fecha, hora y lugar en cada hoja) */
@@ -2837,7 +2886,9 @@ async function emitir(pac, docs, accion) {
   docs = [].concat(docs);
   const d = docs[0], titulo = nombreArchivo(pac, docs);
   try {
-    const m = await conCarga(accion === 'pdf' || accion === 'compartir' ? 'Generando PDF…' : accion === 'drive' ? 'Guardando en Drive…' : 'Preparando…', () => maquetar(pac, docs));
+    let m;
+    CON_FIRMA = accion === 'compartir' && !!firmaLee();
+    try { m = await conCarga(accion === 'pdf' || accion === 'compartir' ? 'Generando PDF…' : accion === 'drive' ? 'Guardando en Drive…' : 'Preparando…', () => maquetar(pac, docs)); } finally { CON_FIRMA = false; }
     if (!m) return;
     if (accion === 'ver') { verPaginas(pac, docs, m); return; }
     if (accion === 'imprimir') { imprimirHTML(m.html.join(''), { titulo, page: m.page }); if (d.est === 'firmado') call('dcBitacoraEvento', 'imprimir', pac.id, d.tipo).catch(() => { }); return; }
@@ -3517,8 +3568,8 @@ const PERFIL_F = [['nombre', 'Nombre para el membrete', 'DR. NOMBRE APELLIDOS', 
   ['leyenda', 'Texto bajo el cargo si no hay lugar de trabajo', '', 3], ['celular', 'Teléfono del membrete', '10 dígitos', 3], ['direccion', 'Dirección si no hay lugar de trabajo', '', 6]];
 function pnCfg() {
   const B = $('#pnBody'), s = S.ses;
-  if (PN.tab !== 'cfg') PN.cfg = PN.tab; else if (!['perfil', 'pref', 'ia', 'bit'].includes(PN.cfg)) PN.cfg = 'perfil';
-  B.innerHTML = PN.tab === 'cfg' ? `<div class="seg" style="margin-bottom:14px">${[['perfil', 'Perfil y membrete'], ['pref', 'Preferencias'], ['ia', 'Inteligencia artificial'], ['bit', 'Bitácora']].map(([k, l]) => `<button data-cf="${k}" class="${PN.cfg === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="cfB"></div>` : '<div id="cfB"></div>';
+  if (PN.tab !== 'cfg') PN.cfg = PN.tab; else if (!['perfil', 'pref', 'firma', 'ia', 'bit'].includes(PN.cfg)) PN.cfg = 'perfil';
+  B.innerHTML = PN.tab === 'cfg' ? `<div class="seg" style="margin-bottom:14px">${[['perfil', 'Perfil y membrete'], ['pref', 'Preferencias'], ['firma', 'Firma'], ['ia', 'Inteligencia artificial'], ['bit', 'Bitácora']].map(([k, l]) => `<button data-cf="${k}" class="${PN.cfg === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="cfB"></div>` : '<div id="cfB"></div>';
   $$('[data-cf]', B).forEach(b => b.onclick = () => { PN.cfg = b.dataset.cf; pnCfg(); });
   const C = $('#cfB');
   if (PN.cfg === 'perfil') {
@@ -3580,6 +3631,7 @@ function pnCfg() {
       $$('[data-cal]', B).forEach(s => s.onchange = async ev => { ev.stopPropagation(); const st = s.parentNode.querySelector('.cal-st') || s.insertAdjacentElement('afterend', Object.assign(document.createElement('small'), { className: 'cal-st' })); st.className = 'cal-st'; st.textContent = 'Guardando…'; s.disabled = true; try { const x = await call('dcCalendarioElegir', s.dataset.cal, s.value); st.classList.add('ok'); st.textContent = x.id === 'off' ? 'Sin sincronizar' : '✓ Guardado: «' + x.nombre + '». Toca «Sincronizar todo» para copiar las citas existentes.'; } catch (e) { st.classList.add('bad'); st.textContent = 'No se pudo guardar: ' + e.message; } s.disabled = false; });
     } catch (e) { B.innerHTML = `<p class="muted" style="margin:0">${esc(e.message)}</p>`; } })();
   }
+  if (PN.cfg === 'firma') firmaCfg(C);
   if (PN.cfg === 'ia') iaCfg(C);
   if (PN.cfg === 'bit') {
     const ms = []; const d = new Date(); for (let i = 0; i < 12; i++) { ms.push(d.getFullYear() + '-' + pad(d.getMonth() + 1)); d.setMonth(d.getMonth() - 1); }
