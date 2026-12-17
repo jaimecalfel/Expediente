@@ -422,6 +422,8 @@ textarea.grow{overflow:hidden;resize:none}
 .su-sp{width:18px;height:18px;border:2.5px solid #C9D3E0;border-top-color:var(--navy);border-radius:50%;animation:suSp .8s linear infinite}@keyframes suSp{to{transform:rotate(360deg)}}
 .su-mas{display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 10px}.su-mas .btn{cursor:pointer}
 .su-unir{display:flex;gap:8px;align-items:center;font-size:13px;font-weight:600;margin:0 0 10px;padding:8px 10px;border-radius:10px;background:#EEF4FB}.su-unir small{font-weight:500;color:var(--mute)}
+.su-sug{margin-top:10px;padding:9px 12px;border-radius:10px;background:#EEF4FB;color:#1f3a5c;font-size:12.5px;display:flex;gap:8px;align-items:center}.su-sug .ic{width:15px;height:15px;flex:0 0 auto}
+.su-b.su-sc{display:grid;place-items:center}.su-b.su-sc .ic{width:15px;height:15px}
 .su-dup{margin-top:10px;padding:9px 12px;border-radius:10px;background:#FFF6E0;color:#7a5200;font-size:12.5px}
 @media (prefers-reduced-motion:reduce){.su-sp{animation:none}}
 .vis-b{display:flex;flex-direction:column;align-items:center;justify-content:center;background:#2a2a3a;min-height:50vh}
@@ -547,6 +549,8 @@ dialog#dlgVis{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin
 .falta{border-color:#e0a23a!important;box-shadow:0 0 0 3px rgba(224,162,58,.25)!important;background:#FFFBF0!important}
 #askRoot .aviso{max-height:50vh;overflow:auto;text-align:left}
 @media (max-width:640px){#dlgAsk{position:fixed;inset:auto 0 0 0;margin:0;width:100%;max-width:none;max-height:90vh;border-radius:22px 22px 0 0}.ask{padding-bottom:calc(20px + env(safe-area-inset-bottom))}.ask-b{flex-direction:column-reverse}}
+/* v1.20 · en celular la ventana de subir no cabía: el pie (Guardar) quedaba fuera de la pantalla */
+@media (max-width:640px){#askRoot.dlg{max-height:90vh;max-height:90dvh}#askRoot>.dlg-b{min-height:0}#askRoot>.dlg-f{padding-bottom:calc(12px + env(safe-area-inset-bottom))}}
 /* índice de formatos (hoja de datos) */
 .fmt-card{padding:14px}
 .fmt-g{display:flex;flex-direction:column;gap:6px;margin-top:12px}.fmt-g>span{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
@@ -834,7 +838,7 @@ header.top .brand .pinza{margin-left:auto!important;margin-right:auto!important;
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.19', APP_FECHA = '17.12.26';
+const APP_VERSION = '1.20', APP_FECHA = '17.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth (proyecto Expediente JCF)
 
@@ -1064,6 +1068,7 @@ async function enter() {
     listaCacheGuardar(true);
     if (yaDentro) { updCounts(); repintaTrasCarga(); } else { hideGate(); buildTabs(); go(S.tab); }
     setInterval(refrescarAgendas, 60000);
+    setTimeout(() => recuperarPendientes(false), 1200);
   } catch (e) {
     if (e.code === 'token' || e.code === 'noautorizado') return;
     showGate(e.message, true);
@@ -1085,8 +1090,10 @@ function aplicarSesion(s) {
   $('#btnNew').hidden = true; $('#btnPanel').hidden = !esMedico();
 }
 async function salir() {
+  const pend = (await OFF.all()).filter(Boolean);
+  if (pend.length && !await ask({ title: 'Cambios sin subir', text: (pend.length === 1 ? 'Un expediente tiene cambios' : pend.length + ' expedientes tienen cambios') + ' que aún no llegan a Drive (falta conexión). Si cierras sesión se pierden. ¿Cerrar sesión de todos modos?', ok: 'Cerrar sesión', cancel: 'Esperar', danger: true })) return;
   try { await call('dcCerrarSesion'); } catch (_) { }
-  tokClear(); sesBorrar(); listaCacheBorrar(); try { google.accounts.id.disableAutoSelect(); } catch (_) { }
+  tokClear(); sesBorrar(); listaCacheBorrar(); await OFF.clear(); try { google.accounts.id.disableAutoSelect(); } catch (_) { }
   location.reload();
 }
 
@@ -1183,10 +1190,36 @@ function upsertLista(pac, mod) {
   if (i >= 0) S.lista[i] = it; else S.lista.unshift(it);
   updCounts();
 }
+/* v1.20 · cambios a prueba de cortes (como HJM): cada cambio queda guardado en este equipo (IndexedDB) hasta que Drive lo confirma.
+   Si se cierra la pestaña, se va la red o se apaga el celular, al volver a abrir la app se sube solo. Se borra al cerrar sesión. */
+const OFF = (() => {
+  let dbP = null;
+  const open = () => dbP || (dbP = new Promise((ok, ko) => { const r = indexedDB.open('dc-offline', 1); r.onupgradeneeded = () => r.result.createObjectStore('pend'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); }).catch(e => { dbP = null; throw e; }));
+  const tx = async (m, f) => { const db = await open(); return new Promise((ok, ko) => { const t = db.transaction('pend', m), q = f(t.objectStore('pend')); t.oncomplete = () => ok(q && q.result); t.onerror = () => ko(t.error); }); };
+  return { put: (id, v) => tx('readwrite', st => st.put(v, id)).catch(() => { }), del: id => tx('readwrite', st => st.delete(id)).catch(() => { }),
+    all: () => tx('readonly', st => st.getAll()).catch(() => []), clear: () => tx('readwrite', st => st.clear()).catch(() => { }) };
+})();
+async function recuperarPendientes(soloRed) {
+  const l = await OFF.all(); if (!l || !l.length) return;
+  let n = 0;
+  for (const r of l) {
+    if (!r || !r.pac || !r.id) continue;
+    if (BORRADOS.has(r.id)) { OFF.del(r.id); continue; }
+    if (COLA.has(r.id)) continue;
+    const c = PAC.get(r.id);
+    if (soloRed) { if (!c) continue; }
+    else { if (c && (c.pac.mod || 0) >= (r.pac.mod || 0)) continue; PAC.set(r.id, { pac: r.pac, mod: r.mod || '', t: Date.now() }); upsertLista(r.pac, r.mod); }
+    const p = Promise.resolve().then(() => enviarPac(r.id, Object.assign({}, r.opt || {}, soloRed ? {} : { accion: 'subir cambio pendiente de este equipo' })));
+    COLA.set(r.id, p); p.finally(() => { if (COLA.get(r.id) === p) COLA.delete(r.id); }).catch(() => { }); n++;
+  }
+  if (n && !soloRed) toast(n === 1 ? 'Subiendo un cambio que quedó pendiente en este equipo…' : `Subiendo ${n} cambios que quedaron pendientes en este equipo…`, 'ok');
+}
+window.addEventListener('online', () => { if (S.ses) recuperarPendientes(true); });
 function guardarPac(pac, opt = {}) {
   pac.mod = Date.now();
   const prev = PAC.get(pac.id), copia = clone(pac);
   PAC.set(pac.id, { pac: copia, mod: prev ? prev.mod : '', t: Date.now() });
+  OFF.put(pac.id, { id: pac.id, pac: copia, mod: prev ? prev.mod : '', opt: { accion: opt.accion || '', detalle: opt.detalle || '' }, ts: copia.mod });
   upsertLista(copia, prev && prev.mod);
   const p = (COLA.get(pac.id) || Promise.resolve()).catch(() => { }).then(() => enviarPac(pac.id, opt));
   COLA.set(pac.id, p);
@@ -1209,7 +1242,7 @@ async function enviarPac(id, opt) {
   try {
     for (let n = 0; ; n++) {
       const c = PAC.get(id); if (!c) return;
-      const pac = c.pac, meta = metaDe(pac);
+      const pac = c.pac, meta = metaDe(pac), enviado = pac.mod;
       try {
         const r = await call('dcGuardar', id, JSON.stringify(pac), meta, c.mod || '', opt.accion || 'guardar', opt.detalle || '');
         if (r && r.conflicto) {
@@ -1217,6 +1250,7 @@ async function enviarPac(id, opt) {
           PAC.set(id, { pac: mezcla, mod: s.mod, t: Date.now() }); continue;
         }
         const cur = PAC.get(id); if (cur) { cur.mod = r.mod; cur.t = Date.now(); }
+        if (cur && cur.pac.mod === enviado) OFF.del(id); else if (cur) OFF.put(id, { id, pac: cur.pac, mod: r.mod, opt: { accion: opt.accion || '', detalle: opt.detalle || '' }, ts: cur.pac.mod });
         const i = S.lista.findIndex(x => x.id === id); if (i >= 0) S.lista[i].mod = r.mod;
         return r;
       } catch (e) {
@@ -3305,6 +3339,8 @@ function chipsCabecera() {
    ===================================================================== */
 P.clip = '<path d="M21 11.5 12.5 20a5 5 0 0 1-7-7L14 4.5a3.5 3.5 0 0 1 5 5L10.5 18a2 2 0 0 1-3-3l8-8"/>';
 P.camera = '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>';
+P.check = '<path d="m5 12.5 4.5 4.5L19 7.5"/>';
+P.scan = '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M7 12h10"/>';
 P.link = '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>';
 P.file = '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>';
 const ARQ_CAT = [['lab', 'Laboratorio', '#2f7d5b'], ['img', 'Imagen / gabinete', '#3B6FB6'], ['pat', 'Patología', '#9a3d7a'], ['endo', 'Endoscopía', '#b5651d'],
@@ -3359,11 +3395,35 @@ function dlgSubir(files, esFoto, esLink) {
     <div class="arq-cats">${ARQ_CAT.map(c => `<button type="button" data-c="${c[0]}" class="${c[0] === guess ? 'on' : ''}" style="--c:${c[2]}">${esc(c[1])}</button>`).join('')}</div>
     <div class="grid" style="margin-top:12px"><div class="f s2"><label>Fecha del estudio <span class="mini" data-hoy2>Hoy</span></label><input id="suF" value="${dmy(hoyISO())}" placeholder="DD.MM.AA"></div>
     <div class="f s4"><label>Descripción (opcional)</label><input id="suD" class="up" placeholder="Ej. BH Y QS CHOPO, TAC ABDOMEN…"></div></div>
+    <div id="suSug" class="su-sug" hidden></div>
     <div id="suDup" class="su-dup" hidden></div>
     ${!esLink && files.some(f => /image|pdf|hei[cf]/i.test(f.type || f.name)) ? `<label class="arq-ia"><input type="checkbox" id="suIA"${iaLista() ? ' checked' : ''}>${gmIco()}Transcribir con IA <small>· labs, estudios y patología con el formato de tus notas</small></label>` : ''}
     <div id="suProg" class="muted" style="font-size:13px;margin-top:10px"></div></div>
   <div class="dlg-f"><button class="btn" data-a="0">Cancelar</button><button class="btn pri" data-a="1">${ic('save')}Guardar en el expediente</button></div>`;
   let cat = guess;
+  /* v1.20 · lo que el usuario ya tocó no se cambia con la sugerencia de la lectura */
+  const TOC = { cat: false, f: false, d: false }; let leido = false;
+  const COD_CAT = { LAB: 'lab', TAC: 'img', RM: 'img', USG: 'img', RX: 'img', MASTO: 'img', PETCT: 'img', GAMMA: 'img', BJ: 'pat', CJ: 'pat', IHQ: 'pat', LAM: 'pat', PAT: 'pat', ENDO: 'endo', QX: 'ext' };
+  const COD_TXT = { TAC: 'TOMOGRAFÍA', RM: 'RESONANCIA MAGNÉTICA', USG: 'ULTRASONIDO', RX: 'RADIOGRAFÍA', MASTO: 'MASTOGRAFÍA', PETCT: 'PET-CT', GAMMA: 'GAMMAGRAMA', IHQ: 'INMUNOHISTOQUÍMICA', LAM: 'REVISIÓN DE LAMINILLAS', ENDO: 'ENDOSCOPÍA', QX: 'NOTA POSTOPERATORIA' };
+  async function sugiere(x) {
+    if (leido || esLink || !window.__hjmOcr || !window.__hjmScan || !x || !/^(image\/|application\/pdf)/.test(x.mime || '')) return;
+    leido = true; const sg = $('#suSug'); if (!sg) return;
+    sg.hidden = false; sg.textContent = 'Leyendo el documento para sugerir categoría y fecha (sin IA)…';
+    try {
+      const r = await window.__hjmOcr.leer(x.f, { paginas: 3, aviso: t => { if (sg.isConnected) sg.textContent = t + ' (lectura propia, sin IA)'; } });
+      const dd = window.__hjmScan.detectaDoc(r.texto, { fuente: r.fuente, conf: r.conf }), hecho = [];
+      if (!sg.isConnected) return;
+      const k = COD_CAT[dd.cod];
+      if (k && !TOC.cat) { cat = k; $$('#askRoot [data-c]').forEach(b => b.classList.toggle('on', b.dataset.c === k)); hecho.push(catDe(k)[1]); }
+      if (dd.fecha && !TOC.f) { $('#suF').value = dd.fecha; hecho.push('fecha ' + dd.fecha + (dd.fuenteFecha ? ' (' + dd.fuenteFecha + ')' : '')); }
+      const ds = dd.nota || COD_TXT[dd.cod] || '';
+      if (ds && !TOC.d && !$('#suD').value.trim()) { $('#suD').value = ds; hecho.push('descripción'); }
+      sg.innerHTML = hecho.length ? `${ic('check')}<span>Sugerido por la lectura del documento: <b>${esc(hecho.join(' · '))}</b>. Revísalo antes de guardar.</span>` : (dd.pista ? 'Revisa ' + esc(dd.pista) + '.' : dd.dudaFecha ? 'El documento trae varias fechas: revisa la del estudio.' : 'No se reconoció el tipo de documento; elige la categoría.');
+      pinta();
+    } catch (e) { if (sg.isConnected) { sg.textContent = ''; sg.hidden = true; } }
+  }
+  const escanea = async (f, i, n) => { if (!window.__hjmScan || !/^image\//.test(f.type || '') && !/\.(jpe?g|png|webp|hei[cf])$/i.test(f.name || '')) return { f };
+    try { const r = await window.__hjmScan.revisar(f, { i, n }); return { f: r.file || f, scan: !!r.scan }; } catch (_) { return { f }; } };
   const imgs = () => IT.filter(x => x.listo && /^image\//.test(x.mime));
   const prog = t => { const e = $('#suProg'); if (e) e.textContent = t || ''; };
   const yaEsta = h => h && previos.find(a => a.h === h || (a.hs || []).includes(h));
@@ -3375,6 +3435,7 @@ function dlgSubir(files, esFoto, esLink) {
     const mov = ni >= 2;
     $('#suL').innerHTML = IT.map((x, i) => `<div class="${x.dup ? 'su-dupr' : ''}"><span class="su-th">${x.url ? `<img src="${x.url}" alt="">` : /pdf/.test(x.mime || '') ? '<b class="arq-pdf">PDF</b>' : x.listo ? ic('file') : '<i class="su-sp"></i>'}</span>
       <span class="su-tx"><b>${esc(x.f.name || 'archivo')}</b><small>${x.listo ? tam(x.f.size) + (x.nota ? ' · ' + esc(x.nota) : '') : 'Preparando…'}${x.dup ? ` · <em>ya está en el expediente (${esc(catDe(x.dup.cat)[1])} · ${dmy(x.dup.fecha)})</em>` : ''}</small></span>
+      ${x.listo && /^image\//.test(x.mime || '') && window.__hjmScan ? `<button type="button" class="su-b su-sc" data-su-sc="${i}" title="Escanear: recortar la hoja, fondo blanco y letra más negra" aria-label="Escanear">${ic('scan')}</button>` : ''}
       ${mov && /^image\//.test(x.mime || '') ? `<button type="button" class="su-b" data-su-up="${i}" title="Antes" aria-label="Mover antes">‹</button><button type="button" class="su-b" data-su-dn="${i}" title="Después" aria-label="Mover después">›</button>` : ''}
       ${IT.length > 1 ? `<button type="button" class="su-b" data-su-x="${i}" title="Quitar" aria-label="Quitar">✕</button>` : ''}</div>`).join('');
     $('#suJ').hidden = ni < 2; $('#suJn').textContent = ni >= 2 ? '(' + ni + ' páginas, en este orden)' : '';
@@ -3384,8 +3445,10 @@ function dlgSubir(files, esFoto, esLink) {
     dd.innerHTML = dups ? `<b>${dups === 1 ? 'Este archivo ya está' : dups + ' archivos ya están'} en el expediente.</b> Quítalo${dups === 1 ? '' : 's'} o guarda de todos modos.` : mismo && mismo.length ? `Ya hay ${mismo.length === 1 ? 'un archivo' : mismo.length + ' archivos'} de <b>${esc(catDe(cat)[1])}</b> con fecha ${dmy(f)}${mismo[0].desc ? ' («' + esc(mismo[0].desc) + '»)' : ''}. Revisa que no sea el mismo.` : '';
   };
   let cola = Promise.resolve();
-  const agrega = fs => { fs.forEach(f => { const x = { f, mime: '', listo: false, orig: f }; IT.push(x);
-      cola = cola.then(async () => { try { const r = await MED.preparar(f, prog); Object.assign(x, r, { listo: true }); } catch (e) { Object.assign(x, { mime: f.type || '', nota: '', listo: true }); }
+  const agrega = (fs, camara) => { fs.forEach((f, i) => { const x = { f, mime: '', listo: false, orig: f }; IT.push(x);
+      cola = cola.then(async () => { let g = f, sc = false; if (camara) { const r = await escanea(f, i + 1, fs.length); g = r.f; sc = r.scan; }
+        try { const r = await MED.preparar(g, prog); Object.assign(x, r, { listo: true }); if (sc) x.nota = ['escaneada', x.nota].filter(Boolean).join(' · '); } catch (e) { Object.assign(x, { f: g, mime: g.type || '', nota: '', listo: true }); }
+        if (!leido) sugiere(x);
         if (/^image\//.test(x.mime)) try { x.url = URL.createObjectURL(x.f); } catch (_) { }
         x.dup = yaEsta(x.h) || IT.find(y => y !== x && y.h && y.h === x.h) && { cat, fecha: hoyISO() };
         prog(''); pinta(); }); });
@@ -3393,12 +3456,16 @@ function dlgSubir(files, esFoto, esLink) {
   const limpia = () => IT.forEach(x => { if (x.url) try { URL.revokeObjectURL(x.url); } catch (_) { } });
   $('#askRoot').onchange = e => {
     if (e.target.id === 'suUnir') { pinta(); return; }
-    if ((e.target.id === 'suOtra' || e.target.id === 'suOtro') && e.target.files.length) { const fs = [...e.target.files]; e.target.value = ''; agrega(fs); }
+    if ((e.target.id === 'suOtra' || e.target.id === 'suOtro') && e.target.files.length) { const fs = [...e.target.files]; e.target.value = ''; agrega(fs, e.target.id === 'suOtra'); }
   };
-  $('#askRoot').oninput = e => { if (e.target.id === 'suF') pinta(); };
+  $('#askRoot').oninput = e => { if (e.target.id === 'suF') { TOC.f = true; pinta(); } if (e.target.id === 'suD') TOC.d = true; };
   $('#askRoot').onclick = async e => {
-    const c = e.target.closest('[data-c]'); if (c) { cat = c.dataset.c; $$('#askRoot [data-c]').forEach(b => b.classList.toggle('on', b === c)); pinta(); return; }
-    if (e.target.closest('[data-hoy2]')) { $('#suF').value = dmy(hoyISO()); pinta(); return; }
+    const c = e.target.closest('[data-c]'); if (c) { TOC.cat = true; cat = c.dataset.c; $$('#askRoot [data-c]').forEach(b => b.classList.toggle('on', b === c)); pinta(); return; }
+    if (e.target.closest('[data-hoy2]')) { TOC.f = true; $('#suF').value = dmy(hoyISO()); pinta(); return; }
+    const sb = e.target.closest('[data-su-sc]');
+    if (sb) { const x = IT[+sb.dataset.suSc]; if (!x || !x.listo) return; const r = await escanea(x.f, 1, 1);
+      if (r.scan) { if (x.url) URL.revokeObjectURL(x.url); x.f = r.f; x.mime = 'image/jpeg'; x.url = URL.createObjectURL(r.f); x.nota = ['escaneada'].concat(String(x.nota || '').split(' · ').filter(t => t && t !== 'escaneada')).join(' · '); pinta(); }
+      return; }
     const mv = e.target.closest('[data-su-up],[data-su-dn],[data-su-x]');
     if (mv) { const i = +(mv.dataset.suUp || mv.dataset.suDn || mv.dataset.suX);
       if (mv.dataset.suX != null) { const [x] = IT.splice(i, 1); if (x && x.url) URL.revokeObjectURL(x.url); }
@@ -3439,7 +3506,7 @@ function dlgSubir(files, esFoto, esLink) {
     } catch (er) { toast(er.message, 'bad'); a.disabled = false; prog(''); }
   };
   d.oncancel = () => limpia(); d.showModal();
-  if (esLink) { pinta(); setTimeout(() => $('#suUrl').focus(), 60); } else agrega(files);
+  if (esLink) { pinta(); setTimeout(() => $('#suUrl').focus(), 60); } else agrega(files, !!esFoto);
 }
 /* Reduce fotos (2400 px, JPEG) y sube en partes de 3 MB */
 async function prepararArchivo(f) {
@@ -4980,6 +5047,383 @@ document.addEventListener('click', async ev => { if (!ev.target.closest('#btnIns
 
 
 /* =====================================================================
+   v1.20 · Escáner de fotos y lectura propia (OCR) traídos tal cual de la app HJM (14.78, 14.88–14.92):
+   recorte por bordes de la hoja, fondo blanco y letra más negra; Tesseract en español + pdf.js para sugerir
+   categoría, fecha y número de patología. Todo en el navegador: sin IA ni servidor. Los lectores (~6 MB) se
+   descargan de esta misma página solo la primera vez que se usan y quedan guardados.
+   ===================================================================== */
+/* 14.78 · OCR propio de la app (Tesseract en español + pdf.js), sin IA. Se descarga bajo demanda la primera vez
+   (~7 MB, de la misma página) y queda guardado para usarse sin conexión. La app revisa la lectura antes de usarla. */
+(function(){
+  const BASE=()=>new URL("ocr/",location.href).href;
+  let tP=null,pP=null,wP=null,idle=0;
+  const carga=src=>new Promise((ok,ko)=>{ const s=document.createElement("script"); s.src=src; s.async=true; s.onload=()=>ok(); s.onerror=()=>{ s.remove(); ko(new Error("No se pudo descargar el lector OCR. Revisa la conexión la primera vez que lo uses.")); }; document.head.appendChild(s); });
+  const pdfjs=()=>pP||(pP=carga(BASE()+"pdf.min.js").then(()=>{ const L=window.pdfjsLib; if(!L) throw new Error("No cargó el lector de PDF."); L.GlobalWorkerOptions.workerSrc=BASE()+"pdf.worker.min.js"; return L; }).catch(e=>{ pP=null; throw e; }));
+  const worker=()=>{ clearTimeout(idle); return wP||(wP=(tP||(tP=carga(BASE()+"tesseract.min.js").catch(e=>{ tP=null; throw e; })))
+    .then(()=>window.Tesseract.createWorker("spa",1,{workerPath:BASE()+"worker.min.js",corePath:BASE(),langPath:BASE(),gzip:true,workerBlobURL:false}))
+    .then(async w=>{ try{ await w.setParameters({preserve_interword_spaces:"1",user_defined_dpi:"300"}); }catch(_){} return w; })
+    .catch(e=>{ wP=null; throw e; })); };
+  const suelta=()=>{ clearTimeout(idle); idle=setTimeout(async()=>{ const p=wP; wP=null; if(p){ try{ (await p).terminate(); }catch(_){} } },90000); };
+  /* Imagen → lienzo en grises, al tamaño en que Tesseract lee mejor (≈2400 px el lado mayor; las fotos chicas se amplían) */
+  function lienzo(src,w,h){
+    const M=2400, k=Math.min(2.5,M/Math.max(w,h)); const c=document.createElement("canvas"); c.width=Math.max(1,Math.round(w*k)); c.height=Math.max(1,Math.round(h*k));
+    const x=c.getContext("2d",{willReadFrequently:true}); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); x.imageSmoothingQuality="high"; x.drawImage(src,0,0,c.width,c.height);
+    try{ const im=x.getImageData(0,0,c.width,c.height), d=im.data; for(let i=0;i<d.length;i+=4){ const g=.299*d[i]+.587*d[i+1]+.114*d[i+2]; d[i]=d[i+1]=d[i+2]=g; } x.putImageData(im,0,0); }catch(_){}
+    return c;
+  }
+  async function ocrLienzo(c,av){ const w=await worker(); const r=await w.recognize(c); const d=r&&r.data||{}; const ws=(d.words||[]).map(x=>({t:x.text,c:x.confidence})); return {texto:String(d.text||""),conf:+d.confidence||0,ws}; }
+  const letras=t=>String(t||"").replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñÜü]/g,"").length;
+  /* Revisión propia: confianza media y por palabra, proporción de palabras con forma de palabra real, y texto suficiente */
+  function revisa(texto,ws,conf,fuente){
+    const tok=String(texto||"").split(/\s+/).filter(t=>t.length>=2);
+    const bien=tok.filter(t=>/^[\p{L}\d.,:;()\/%+\-–°#=<>*"'´]+$/u.test(t)&&(/\d/.test(t)||/[aeiouáéíóúAEIOUÁÉÍÓÚ]/.test(t)||t.length<=4)).length;
+    const forma=tok.length?bien/tok.length:0, L=letras(texto);
+    const baja=ws&&ws.length?ws.filter(w=>w.c<60).length/ws.length:0;
+    const fechas=(String(texto).match(/\b\d{1,2}[.\/-]\d{1,2}[.\/-]\d{2,4}\b/g)||[]).length;
+    const motivos=[];
+    if(L<40||(L<120&&fuente==="ocr"&&conf<85)) motivos.push("casi no se leyó texto");
+    if(fuente==="ocr"&&conf<72) motivos.push("confianza baja ("+Math.round(conf)+" %)");
+    if(fuente==="ocr"&&baja>.25) motivos.push(Math.round(baja*100)+" % de palabras dudosas");
+    if(forma<.8) motivos.push("muchas palabras sin forma de palabra");
+    return {texto:String(texto||"").replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim(),conf:Math.round(fuente==="pdf"?100:conf),forma:Math.round(forma*100),baja:Math.round(baja*100),fechas,fuente,ok:!motivos.length,motivos};
+  }
+  async function leerImagen(blob,av){
+    const SC=window.__hjmScan; if(SC&&SC.esHeic&&SC.esHeic(blob)){ av&&av("Convirtiendo la foto HEIC…"); blob=await SC.aJpeg(blob); } /* 14.89 */
+    let bm=null; try{ bm=await createImageBitmap(blob); }catch(_){ throw new Error("Ese formato de foto no se puede abrir aquí; usa JPG o PNG."); }
+    av&&av("Leyendo la foto…"); const c=lienzo(bm,bm.width,bm.height); bm.close&&bm.close();
+    const r=await ocrLienzo(c); return revisa(r.texto,r.ws,r.conf,"ocr");
+  }
+  async function leerPdf(blob,av,pg){
+    const L=await pdfjs(); const doc=await L.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise; const n=Math.min(doc.numPages,pg>0?pg:25);   /* 15.00 · o.paginas: para identificar al paciente basta con las primeras */
+    const partes=[]; let ws=[], cs=[], usoOcr=false;
+    for(let i=1;i<=n;i++){
+      av&&av("Leyendo PDF "+i+"/"+n+"…"); const pg=await doc.getPage(i);
+      let t=""; try{ const tc=await pg.getTextContent(); t=tc.items.map(it=>(it.str||"")+(it.hasEOL?"\n":" ")).join("").replace(/[ ]{2,}/g," "); }catch(_){ t=""; }
+      if(letras(t)>=60){ partes.push(t); continue; }
+      usoOcr=true; const v=pg.getViewport({scale:1}), k=Math.min(4,2400/Math.max(v.width,v.height)), vp=pg.getViewport({scale:k});
+      const c=document.createElement("canvas"); c.width=Math.round(vp.width); c.height=Math.round(vp.height); const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height);
+      await pg.render({canvasContext:x,viewport:vp}).promise; av&&av("OCR página "+i+"/"+n+"…");
+      const r=await ocrLienzo(lienzo(c,c.width,c.height)); partes.push(r.texto); ws=ws.concat(r.ws); cs.push(r.conf);
+    }
+    try{ doc.destroy(); }catch(_){}
+    const texto=partes.join("\n\n"); const conf=cs.length?cs.reduce((a,b)=>a+b,0)/cs.length:100;
+    const r=revisa(texto,ws,conf,usoOcr?"ocr":"pdf"); if(doc.numPages>n) r.motivos.push("solo se leyeron las primeras "+n+" páginas"); return r;
+  }
+  /* leer(archivo o Blob, {aviso}) → {texto, conf, ok, motivos, fuente:'pdf'|'ocr'} */
+  async function leer(blob,o){ o=o||{}; const av=o.aviso;
+    const t=String(blob&&blob.type||"").toLowerCase(), n=String(blob&&blob.name||"");
+    try{ av&&av("Preparando el lector…");
+      if(t==="application/pdf"||(!t&&/\.pdf$/i.test(n))) return await leerPdf(blob,av,o.paginas);
+      if(/^image\//.test(t)||/\.(jpe?g|png|webp|gif|bmp|hei[cf])$/i.test(n)) return await leerImagen(blob,av);
+      throw new Error("Solo PDF o fotos.");
+    } finally { suelta(); } }
+  window.__hjmOcr={leer,revisa,pdfjs,precarga:()=>worker().then(()=>{ suelta(); return true; },()=>false)};
+})();
+/* 14.88 · regla de Jaime: las fotos de notas y expedientes se procesan como app de escáner (recorte conservador con margen, fondo blanco, sin sombras, letra con más contraste). Todo en el navegador: sin IA, sin servidor. Vista previa Antes/Después, esquinas ajustables, «Usar original» siempre disponible. window.__hjmScan.revisar(file) / .lote(files) */
+(function(){
+  if(window.__hjmScan) return;
+  const CSS='.sc-dlg{border:0;border-radius:16px;padding:0;background:var(--surface,#fff);color:var(--navy,#303132);box-shadow:0 18px 50px rgba(0,0,0,.28);width:min(980px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto}'
+   +'.sc-dlg::backdrop{background:rgba(20,24,28,.5)}'
+   +'.sc-h{display:flex;align-items:center;gap:10px;padding:14px 18px 8px}.sc-h>div{flex:1;min-width:0}.sc-h b{display:block;font:800 15px var(--ui,inherit)}.sc-h small{display:block;color:var(--muted,#6A6E71);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+   +'.sc-x{border:0;background:none;font-size:24px;line-height:1;cursor:pointer;color:inherit;padding:4px 8px}'
+   +'.sc-body{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:4px 18px}@media (max-width:640px){.sc-body{grid-template-columns:1fr}.sc-stage{min-height:0}.sc-stage canvas{max-height:27vh!important}}'
+   +'.sc-fig{margin:0;min-width:0}.sc-fig figcaption{font:800 11px var(--ui,inherit);text-transform:uppercase;letter-spacing:.04em;color:var(--muted,#6A6E71);margin:0 0 6px}'
+   +'.sc-stage{background:var(--surface-2,#F1F3F4);border:1px solid var(--line,#D9DCDE);border-radius:10px;min-height:150px;display:flex;align-items:center;justify-content:center;padding:6px;position:relative}'
+   +'.sc-stage canvas{display:block;max-width:100%;max-height:min(56vh,560px);width:auto;height:auto}#scCa{touch-action:none;cursor:crosshair}'
+   +'.sc-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 18px 0}'
+   +'.sc-seg{display:inline-flex;border:1px solid var(--line,#D9DCDE);border-radius:10px;overflow:hidden}.sc-seg button{border:0;background:var(--surface,#fff);color:inherit;padding:8px 12px;font:800 12px var(--ui,inherit);cursor:pointer}.sc-seg button[aria-pressed="true"]{background:#1F6F8B;color:#fff}'
+   +'.sc-msg{margin:8px 18px 0;font-size:12.5px;color:var(--muted,#6A6E71)}.sc-msg.warn{color:#9A5B00}'
+   +'.sc-all{display:flex;gap:8px;align-items:center;margin:8px 18px 0;font-size:12.5px;cursor:pointer}'
+   +'.sc-f{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding:12px 18px 14px;position:sticky;bottom:0;background:inherit;border-top:1px solid var(--line,#D9DCDE)}'
+   +'html[data-theme="dark"] .sc-dlg{background:#2B2E32;color:#e3eaf3}html[data-theme="dark"] .sc-stage{background:#1F2225;border-color:#4A4F55}html[data-theme="dark"] .sc-seg button{background:#33373C;color:#e3eaf3}html[data-theme="dark"] .sc-seg button[aria-pressed="true"]{background:#1F6F8B;color:#fff}html[data-theme="dark"] .sc-msg.warn{color:#F2B861}'
+   +'.sc-busy{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 12px var(--ui,inherit);background:rgba(255,255,255,.65);color:#303132;border-radius:10px}';
+  const FULL=[0,0,1,0,1,1,0,1];
+  const esImg=f=>{ const t=String(f&&f.type||'').toLowerCase(); return /^image\/(jpe?g|png|webp|hei[cf])$/.test(t)||(!t&&/\.(jpe?g|png|webp|hei[cf])$/i.test(String(f&&f.name||''))); };
+  /* 14.89 · regla de Jaime: las fotos HEIC/HEIF (Samsung, iPhone) se convierten a JPG en el navegador antes del escáner y del OCR. Primero el decodificador del propio navegador (Safari); si no puede (Chrome/Android), el convertidor local ocr/heic.min.js (libheif, ~3 MB, se descarga solo la primera vez y queda guardado). Sin IA ni servidor. */
+  const esHeic=f=>/^image\/hei[cf]/i.test(String(f&&f.type||''))||/\.hei[cf]$/i.test(String(f&&f.name||''));
+  let hP=null;
+  const heicLib=()=>hP||(hP=new Promise((ok,ko)=>{ if(window.HeicTo) return ok(window.HeicTo); let u=''; try{ u=new URL('ocr/heic.min.js',document.baseURI).href; }catch(_){ ko(new Error('no se encontró el convertidor de fotos HEIC')); return; }
+    const s=document.createElement('script'); s.src=u; s.async=true; s.onload=()=>window.HeicTo?ok(window.HeicTo):ko(new Error('no cargó el convertidor de fotos HEIC')); s.onerror=()=>{ s.remove(); ko(new Error('no se pudo descargar el convertidor de fotos HEIC (revisa la conexión; solo se descarga la primera vez)')); }; document.head.appendChild(s); }).catch(e=>{ hP=null; throw e; }));
+  async function aJpeg(f){ if(!f||!esHeic(f)) return f;
+    let P=null; try{ P=window.parent&&window.parent!==window?window.parent.__hjmScan:null; }catch(_){ P=null; } if(P&&P.aJpeg&&P.aJpeg!==aJpeg) return await P.aJpeg(f); /* el Expediente corre en un iframe srcdoc: convierte la ventana principal */
+    const nom=String(f.name||'foto').replace(/\.[a-z0-9]{2,5}$/i,'')+'.jpg', mk=b=>{ try{ return new File([b],nom,{type:'image/jpeg',lastModified:Date.now()}); }catch(_){ b.name=nom; return b; } };
+    let bm=null; try{ bm=await createImageBitmap(f,{imageOrientation:'from-image'}); }catch(_){ bm=null; }
+    if(bm&&bm.width){ try{ const c=document.createElement('canvas'); c.width=bm.width; c.height=bm.height; const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(bm,0,0); const b=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.9)); if(b&&b.size) return mk(b); }catch(_){} finally{ try{ bm.close&&bm.close(); }catch(_){} } }
+    const H=await heicLib(); let b=null;
+    try{ b=await H({blob:f,type:'image/jpeg',quality:.9}); }catch(e){ const m=String(e&&e.message||e||''); throw new Error('la foto HEIC no se pudo convertir en este dispositivo'+(m&&m.length<160?' ('+m+')':'')); }
+    if(!b||!b.size) throw new Error('la foto HEIC no se pudo convertir en este dispositivo');
+    return mk(b); }
+  const tick=()=>new Promise(r=>setTimeout(r,16));
+  async function decode(f){
+    try{ return await createImageBitmap(f,{imageOrientation:'from-image'}); }catch(_){}
+    try{ return await createImageBitmap(f); }catch(_){}
+    return await new Promise(ok=>{ let u=''; try{ u=URL.createObjectURL(f); }catch(_){ ok(null); return; } const im=new Image(); im.onload=()=>{ ok(im); setTimeout(()=>URL.revokeObjectURL(u),0); }; im.onerror=()=>{ URL.revokeObjectURL(u); ok(null); }; im.src=u; }); }
+  function lienzo(src,maxL){ const w0=src.width||src.naturalWidth, h0=src.height||src.naturalHeight, k=Math.min(1,maxL/Math.max(w0,h0));
+    const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(w0*k)); c.height=Math.max(1,Math.round(h0*k)); const x=c.getContext('2d',{willReadFrequently:true}); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(src,0,0,c.width,c.height); return c; }
+  const datos=c=>c._d||(c._d=c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,c.width,c.height).data);
+  function blur(a,w,h,r){ const t=new Float32Array(a.length), o=new Float32Array(a.length), n=2*r+1;
+    for(let y=0;y<h;y++){ const b=y*w; let s=0; for(let i=-r;i<=r;i++) s+=a[b+Math.min(w-1,Math.max(0,i))];
+      for(let x=0;x<w;x++){ t[b+x]=s/n; s+=a[b+Math.min(w-1,x+r+1)]-a[b+Math.max(0,x-r)]; } }
+    for(let x=0;x<w;x++){ let s=0; for(let i=-r;i<=r;i++) s+=t[Math.min(h-1,Math.max(0,i))*w+x];
+      for(let y=0;y<h;y++){ o[y*w+x]=s/n; s+=t[Math.min(h-1,y+r+1)*w+x]-t[Math.max(0,y-r)*w+x]; } }
+    return o; }
+  function mm(a,w,h,r,mx){ const f=mx?Math.max:Math.min, t=new Float32Array(a.length), o=new Float32Array(a.length);
+    for(let y=0;y<h;y++) for(let x=0;x<w;x++){ let v=a[y*w+x]; for(let i=Math.max(0,x-r);i<=Math.min(w-1,x+r);i++) v=f(v,a[y*w+i]); t[y*w+x]=v; }
+    for(let y=0;y<h;y++) for(let x=0;x<w;x++){ let v=t[y*w+x]; for(let i=Math.max(0,y-r);i<=Math.min(h-1,y+r);i++) v=f(v,t[i*w+x]); o[y*w+x]=v; }
+    return o; }
+  /* 14.92 · regla de Jaime: el recorte debe quitar la mesa y enderezar la hoja como las apps de escáner.
+     Antes se buscaba la hoja por brillo (umbral único) y se renunciaba si la mesa era solo una franja (<7 %) o si la luz era despareja.
+     Ahora: bordes reales de la hoja (rectas por gradiente con su lado claro, transformada de Hough), se prueban cuadriláteros con esas rectas y las orillas de la foto (hoja que se sale del cuadro), y se queda el mejor si cada lado tiene borde continuo y fondo distinto a ambos lados (una línea impresa no cuenta: a unos píxeles vuelve a haber papel). Ante la duda: sin recorte. */
+  function detecta(cv){
+    const no={q:FULL.slice(),ok:false}, s=Math.min(1,560/Math.max(cv.width,cv.height)), w=Math.max(24,Math.round(cv.width*s)), h=Math.max(24,Math.round(cv.height*s)), N=w*h;
+    const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(cv,0,0,w,h); const d=x.getImageData(0,0,w,h).data;
+    /* «papel»: claro y sin color (la madera, la formaica y los manteles tienen color) */
+    let P=new Float32Array(N); for(let i=0,j=0;i<N;i++,j+=4){ const r=d[j],g=d[j+1],b=d[j+2]; P[i]=.299*r+.587*g+.114*b-1.1*(Math.max(r,g,b)-Math.min(r,g,b)); }
+    P=blur(blur(P,w,h,1),w,h,1);
+    const gx=new Float32Array(N), gy=new Float32Array(N), mg=new Float32Array(N);
+    for(let y=1;y<h-1;y++) for(let X=1;X<w-1;X++){ const i=y*w+X;
+      const a=(P[i-w+1]+2*P[i+1]+P[i+w+1]-P[i-w-1]-2*P[i-1]-P[i+w-1])/8, b=(P[i+w-1]+2*P[i+w]+P[i+w+1]-P[i-w-1]-2*P[i-w]-P[i-w+1])/8; gx[i]=a; gy[i]=b; mg[i]=Math.hypot(a,b); }
+    const hs=new Uint32Array(512); for(let i=0;i<N;i++) hs[Math.min(511,mg[i]*4|0)]++;
+    const q=p=>{ let k=0,t=p*N; for(let i=0;i<512;i++){ k+=hs[i]; if(k>=t) return i/4; } return 128; };
+    const thr=Math.max(3,q(.8)), thS=Math.max(2.5,Math.min(thr,q(.7)));
+    /* transformada de Hough con polaridad: la normal apunta hacia el lado claro (la hoja) */
+    const D=Math.ceil(Math.hypot(w,h)), NR=2*D+1, NT=360, acc=new Float32Array(NT*NR), CO=new Float32Array(NT), SI=new Float32Array(NT);
+    for(let t=0;t<NT;t++){ CO[t]=Math.cos(t*Math.PI/180); SI[t]=Math.sin(t*Math.PI/180); }
+    for(let y=2;y<h-2;y++) for(let X=2;X<w-2;X++){ const i=y*w+X, m=mg[i]; if(m<thr) continue;
+      const ux=gx[i]/m, uy=gy[i]/m, a=mg[Math.round(y+uy)*w+Math.round(X+ux)], b=mg[Math.round(y-uy)*w+Math.round(X-ux)]; if(m<a||m<b) continue;
+      const t0=Math.round(Math.atan2(uy,ux)*180/Math.PI);
+      for(let dt=-2;dt<=2;dt++){ const t=(t0+dt+720)%NT, r=Math.round(X*CO[t]+y*SI[t])+D; acc[t*NR+r]+=dt?.6:1; } }
+    const minV=.1*Math.min(w,h), pk=[];
+    for(let t=0;t<NT;t++) for(let r=1;r<NR-1;r++){ const v=acc[t*NR+r]; if(v<minV) continue; let mx=true;
+      for(let dt=-3;dt<=3&&mx;dt++){ const tt=(t+dt+NT)%NT; for(let dr=-4;dr<=4;dr++){ if(!dt&&!dr) continue; const rr=r+dr; if(rr<0||rr>=NR) continue; const u=acc[tt*NR+rr]; if(u>v||(u===v&&(dt<0||(!dt&&dr<0)))){ mx=false; break; } } }
+      if(mx) pk.push([v,t,r-D]); }
+    pk.sort((a,b)=>b[0]-a[0]);
+    const L=pk.slice(0,30).map(([v,t,r])=>({nx:CO[t],ny:SI[t],r,ang:t,v}));
+    L.push({nx:1,ny:0,r:0,ang:0,bd:1},{nx:0,ny:1,r:0,ang:90,bd:1},{nx:-1,ny:0,r:-(w-1),ang:180,bd:1},{nx:0,ny:-1,r:-(h-1),ang:270,bd:1});
+    const Pv=(X,Y)=>P[Math.min(h-1,Math.max(0,Math.round(Y)))*w+Math.min(w-1,Math.max(0,Math.round(X)))];
+    const dA=(a,b)=>{ const z=Math.abs(a-b)%360; return z>180?360-z:z; };
+    const cruza=(A,B)=>{ const den=A.nx*B.ny-A.ny*B.nx; if(Math.abs(den)<.25) return null; return [(A.r*B.ny-A.ny*B.r)/den,(A.nx*B.r-A.r*B.nx)/den]; };
+    const mn=Math.min(w,h), o1=Math.max(3,mn*.012), o2=Math.max(7,mn*.03);
+    /* puntaje de un lado: borde continuo con la polaridad correcta y fondo más oscuro que la hoja también a unos píxeles (descarta líneas impresas) */
+    const lado=(Ln,A,B,ref)=>{ const K=40; let ok=0,n=0;
+      if(Ln.bd){ for(let k=1;k<K;k++){ const t=k/K, X=A[0]+(B[0]-A[0])*t, Y=A[1]+(B[1]-A[1])*t; n++; let v=-1e9; for(const f of [1,2,3.5,5]) v=Math.max(v,Pv(X+Ln.nx*o1*f,Y+Ln.ny*o1*f)); if(v>=ref*.55) ok++; } return {s:n&&ok/n>=.85?.5:0,bd:1}; }
+      for(let k=1;k<K;k++){ const t=k/K, X=A[0]+(B[0]-A[0])*t, Y=A[1]+(B[1]-A[1])*t; if(X<1||Y<1||X>w-2||Y>h-2) continue; n++;
+        let g=-1e9; for(let e=-1.5;e<=1.5;e+=.75){ const xx=Math.round(X+Ln.nx*e), yy=Math.round(Y+Ln.ny*e); if(xx<1||yy<1||xx>w-2||yy>h-2) continue; const i=yy*w+xx, v=gx[i]*Ln.nx+gy[i]*Ln.ny; if(v>g) g=v; }
+        if(g<thS) continue;
+        const pin=Pv(X+Ln.nx*o1,Y+Ln.ny*o1), X2=X-Ln.nx*o2, Y2=Y-Ln.ny*o2, out=Math.max(Pv(X-Ln.nx*o1,Y-Ln.ny*o1),X2>=0&&Y2>=0&&X2<w&&Y2<h?Pv(X2,Y2):-1e9);
+        if(pin-out>=10&&pin>=ref*.45) ok++; }
+      return {s:n>=K*.5?ok/n:0,bd:0}; };
+    /* nivel del papel: mediana de lo claro en el centro de la foto */
+    const cen=[]; for(let y=Math.round(h*.25);y<h*.75;y+=3) for(let X=Math.round(w*.25);X<w*.75;X+=3) cen.push(P[y*w+X]); cen.sort((a,b)=>a-b);
+    const ref=cen[Math.round(cen.length*.7)]||200; if(ref<95) return no; /* foto oscura (placa, pantalla): no se recorta */
+    const par=[]; for(let i=0;i<L.length;i++) for(let j=i+1;j<L.length;j++){ if(dA(L[i].ang,L[j].ang)<150) continue; if(L[i].bd&&L[j].bd&&dA(L[i].ang,L[j].ang)<179) continue; par.push([i,j]); }
+    let best=null;
+    for(let a=0;a<par.length;a++) for(let b=a+1;b<par.length;b++){ const [i,j]=par[a], [k,l]=par[b]; if(i===k||i===l||j===k||j===l) continue;
+      const da=dA(L[i].ang,L[k].ang); if(da<55||da>125) continue;
+      let S=[L[i],L[j],L[k],L[l]]; const nbd=S.filter(z=>z.bd).length; if(nbd>3) continue;
+      S.sort((u,v)=>u.ang-v.ang);
+      const C=[]; let bad=false; for(let m=0;m<4;m++){ const z=cruza(S[m],S[(m+1)%4]); if(!z){ bad=true; break; } if(z[0]<-.15*w||z[1]<-.15*h||z[0]>1.15*w||z[1]>1.15*h){ bad=true; break; } C.push(z); } if(bad) continue;
+      /* cada esquina debe estar del lado de la hoja de las otras dos rectas (polígono real) */
+      for(let m=0;m<4&&!bad;m++) for(let n2=0;n2<4;n2++){ const z=C[m], Ln=S[n2]; if(z[0]*Ln.nx+z[1]*Ln.ny-Ln.r<-2){ bad=true; break; } } if(bad) continue;
+      let ar=0; for(let m=0;m<4;m++){ const p=C[m], q2=C[(m+1)%4]; ar+=p[0]*q2[1]-q2[0]*p[1]; } ar=Math.abs(ar)/2; const af=ar/N; if(af<.2) continue;
+      for(let m=0;m<4&&!bad;m++){ const p=C[(m+3)%4], q2=C[m], r2=C[(m+1)%4], v1=[p[0]-q2[0],p[1]-q2[1]], v2=[r2[0]-q2[0],r2[1]-q2[1]], l1=Math.hypot(v1[0],v1[1]), l2=Math.hypot(v2[0],v2[1]);
+        if(l1<.18*mn||l2<.18*mn){ bad=true; break; } const an=Math.acos(Math.max(-1,Math.min(1,(v1[0]*v2[0]+v1[1]*v2[1])/(l1*l2))))*180/Math.PI; if(an<50||an>130) bad=true; } if(bad) continue;
+      /* lado m va de C[m-1] a C[m] (cruce con la recta anterior y la siguiente) */
+      let sum=0, mnS=1, real=0; for(let m=0;m<4;m++){ const r2=lado(S[m],C[(m+3)%4],C[m],ref); sum+=r2.s; if(!r2.bd) real++; mnS=Math.min(mnS,r2.s); }
+      const sco=sum/4*(.75+.25*af)+.03*real;
+      if(!real||mnS<.42) continue;
+      if(!best||sco>best.sco) best={sco,S,C,af,mnS,real}; }
+    if(!best||best.sco<.42) return no;
+    /* afinado: cada recta real se reajusta a los puntos de máximo borde cercanos (subpíxel) */
+    let S=best.S.map(z=>Object.assign({},z));
+    for(let m=0;m<4;m++){ const Ln=S[m]; if(Ln.bd) continue; const A=best.C[(m+3)%4], B=best.C[m], xs=[], ys=[];
+      for(let k=2;k<58;k++){ const t=k/60, X=A[0]+(B[0]-A[0])*t, Y=A[1]+(B[1]-A[1])*t; let bg=-1e9, be=0;
+        for(let e=-3;e<=3;e+=.5){ const xx=Math.round(X+Ln.nx*e), yy=Math.round(Y+Ln.ny*e); if(xx<1||yy<1||xx>w-2||yy>h-2) continue; const i=yy*w+xx, v=gx[i]*Ln.nx+gy[i]*Ln.ny; if(v>bg){ bg=v; be=e; } }
+        if(bg>=thS){ xs.push(X+Ln.nx*be); ys.push(Y+Ln.ny*be); } }
+      if(xs.length<15) continue;
+      for(let pass=0;pass<2;pass++){ let mx=0,my=0; xs.forEach((v,k)=>{ mx+=v; my+=ys[k]; }); mx/=xs.length; my/=xs.length; let sxx=0,syy=0,sxy=0; xs.forEach((v,k)=>{ const dx=v-mx, dy=ys[k]-my; sxx+=dx*dx; syy+=dy*dy; sxy+=dx*dy; });
+        const th=.5*Math.atan2(2*sxy,sxx-syy), ux=Math.cos(th), uy=Math.sin(th); let nx=-uy, ny=ux; if(nx*Ln.nx+ny*Ln.ny<0){ nx=-nx; ny=-ny; }
+        if(nx*Ln.nx+ny*Ln.ny<.995) break; Ln.nx=nx; Ln.ny=ny; Ln.r=mx*nx+my*ny;
+        if(pass) break; const res=xs.map((v,k)=>Math.abs(v*nx+ys[k]*ny-Ln.r)); const md=res.slice().sort((u,v)=>u-v)[res.length>>1]||0, lim=Math.max(.8,2.5*md);
+        for(let k=xs.length-1;k>=0;k--) if(res[k]>lim){ xs.splice(k,1); ys.splice(k,1); } if(xs.length<12) break; } }
+    let C=[]; for(let m=0;m<4;m++){ const z=cruza(S[m],S[(m+1)%4]); if(!z){ C=best.C; break; } C.push(z); }
+    if(C.some((z,m)=>Math.hypot(z[0]-best.C[m][0],z[1]-best.C[m][1])>.03*mn)) C=best.C;
+    /* orden de esquinas: arriba-izquierda, arriba-derecha, abajo-derecha, abajo-izquierda */
+    const cx=(C[0][0]+C[1][0]+C[2][0]+C[3][0])/4, cy=(C[0][1]+C[1][1]+C[2][1]+C[3][1])/4;
+    C.sort((u,v)=>Math.atan2(u[1]-cy,u[0]-cx)-Math.atan2(v[1]-cy,v[0]-cx));
+    let st=0, sb=1e9; C.forEach((p,i)=>{ if(p[0]+p[1]<sb){ sb=p[0]+p[1]; st=i; } }); C=[0,1,2,3].map(i=>C[(st+i)%4]);
+    const qr=[], qq=[], m=.006*Math.hypot(w,h);
+    C.forEach(p=>{ const vx=p[0]-cx, vy=p[1]-cy, l=Math.hypot(vx,vy)||1; const cl=v=>Math.min(1.16,Math.max(-.16,v)), c1=v=>Math.min(1,Math.max(0,v)), X0=(p[0]+.5)/w, Y0=(p[1]+.5)/h, X1=(p[0]+.5+vx/l*m)/w, Y1=(p[1]+.5+vy/l*m)/h; qr.push(cl(X0),cl(Y0)); /* la hoja puede salirse un poco del cuadro: esa esquina va sin margen y lo que caiga fuera de la foto sale blanco */ qq.push(X0<0||X0>1?cl(X0):c1(X1),Y0<0||Y0>1?cl(Y0):c1(Y1)); });
+    return {q:qq,qr,ok:true,sco:best.sco,real:best.real}; }
+  function homog(S,D){ const A=[]; for(let i=0;i<4;i++){ const [u,v]=D[i],[X,Y]=S[i]; A.push([u,v,1,0,0,0,-u*X,-v*X,X]); A.push([0,0,0,u,v,1,-u*Y,-v*Y,Y]); }
+    for(let c=0;c<8;c++){ let p=c; for(let r=c+1;r<8;r++) if(Math.abs(A[r][c])>Math.abs(A[p][c])) p=r; [A[c],A[p]]=[A[p],A[c]]; const k=A[c][c]||1e-12;
+      for(let r=0;r<8;r++){ if(r===c) continue; const f=A[r][c]/k; if(f) for(let j=c;j<9;j++) A[r][j]-=f*A[c][j]; } }
+    return A.map((r,i)=>r[8]/(r[i]||1e-12)); }
+  function warp(cv,q,maxL){ const sw=cv.width, sh=cv.height, P=[0,1,2,3].map(i=>[q[2*i]*sw,q[2*i+1]*sh]), di=(p,r)=>Math.hypot(p[0]-r[0],p[1]-r[1]);
+    let W=Math.max(di(P[0],P[1]),di(P[3],P[2])), H=Math.max(di(P[0],P[3]),di(P[1],P[2])); const k=Math.min(1,maxL/Math.max(W,H)); W=Math.max(8,Math.round(W*k)); H=Math.max(8,Math.round(H*k));
+    const h=homog(P,[[0,0],[W,0],[W,H],[0,H]]), s=datos(cv), o=new ImageData(W,H), od=o.data, mx=sw-1.001, my=sh-1.001;
+    for(let v=0,j=0;v<H;v++){ const vv=v+.5; for(let u=0;u<W;u++,j+=4){ const uu=u+.5, dn=h[6]*uu+h[7]*vv+1;
+      let X=(h[0]*uu+h[1]*vv+h[2])/dn-.5, Y=(h[3]*uu+h[4]*vv+h[5])/dn-.5; if(X<-1.5||Y<-1.5||X>sw+.5||Y>sh+.5){ od[j]=od[j+1]=od[j+2]=od[j+3]=255; continue; } /* 14.92 · la hoja se salía un poco de la foto: eso queda en blanco */ X=X<0?0:X>mx?mx:X; Y=Y<0?0:Y>my?my:Y;
+      const x0=X|0, y0=Y|0, fx=X-x0, fy=Y-y0, i0=(y0*sw+x0)*4, i1=i0+sw*4;
+      for(let c=0;c<3;c++){ const t=s[i0+c]+(s[i0+4+c]-s[i0+c])*fx, b=s[i1+c]+(s[i1+4+c]-s[i1+c])*fx; od[j+c]=t+(b-t)*fy; } od[j+3]=255; } }
+    return o; }
+  /* Fondo blanco y sin sombras: se estima la iluminación del papel (máximo por celda + cierre + suavizado) y se divide; luego niveles y gamma para oscurecer la letra. */
+  function realza(o,modo){ const W=o.width, H=o.height, d=o.data, N=W*H, gris=modo==='gris';
+    const c=Math.max(4,Math.ceil(Math.max(W,H)/160)), gw=Math.ceil(W/c), gh=Math.ceil(H/c), ch=gris?1:3, G=[];
+    for(let k=0;k<ch;k++) G.push(new Float32Array(gw*gh));
+    for(let y=0;y+1<H;y+=2){ const ry=((y/c)|0)*gw; for(let x=0;x+1<W;x+=2){ const i=(y*W+x)*4, i2=i+W*4, kk=ry+((x/c)|0);
+      if(gris){ const v=(.299*(d[i]+d[i+4]+d[i2]+d[i2+4])+.587*(d[i+1]+d[i+5]+d[i2+1]+d[i2+5])+.114*(d[i+2]+d[i+6]+d[i2+2]+d[i2+6]))/4; if(v>G[0][kk]) G[0][kk]=v; }
+      else for(let k=0;k<3;k++){ const v=(d[i+k]+d[i+4+k]+d[i2+k]+d[i2+4+k])/4; if(v>G[k][kk]) G[k][kk]=v; } } }
+    const B=G.map(g=>blur(blur(mm(mm(g,gw,gh,2,true),gw,gh,2,false),gw,gh,2),gw,gh,2));
+    const lum=gris?B[0]:B[0].map((v,i)=>.299*v+.587*B[1][i]+.114*B[2][i]), srt=Array.from(lum).sort((p,q)=>p-q), med=srt[srt.length>>1]||0;
+    const lo=gris?.36:.32, hi=gris?.82:.85, ga=gris?1.45:1.3, L=new Uint8ClampedArray(1024); /* 14.91 · regla de Jaime: menos sombra gris bajo el texto (papel más blanco), la letra igual de negra */
+    for(let i=0;i<1024;i++){ const r=i/512, t=Math.min(1,Math.max(0,(r-lo)/(hi-lo))); L[i]=255*Math.pow(t,ga); }
+    const xs=new Int32Array(W), xf=new Float32Array(W); for(let x=0;x<W;x++){ let g=(x+.5)/c-.5; g=g<0?0:g>gw-1?gw-1:g; xs[x]=Math.min(gw-2,g|0); xf[x]=g-xs[x]; if(gw<2){ xs[x]=0; xf[x]=0; } }
+    for(let y=0;y<H;y++){ let g=(y+.5)/c-.5; g=g<0?0:g>gh-1?gh-1:g; let y0=Math.min(gh-2,g|0); if(gh<2) y0=0; const fy=gh<2?0:g-y0, r0=y0*gw, r1=gh<2?r0:r0+gw;
+      for(let x=0;x<W;x++){ const j=(y*W+x)*4, x0=xs[x], x1=gw<2?x0:x0+1, fx=xf[x];
+        const bg=k=>{ const b=B[k], t=b[r0+x0]+(b[r0+x1]-b[r0+x0])*fx, u=b[r1+x0]+(b[r1+x1]-b[r1+x0])*fx; return Math.max(28,t+(u-t)*fy); };
+        if(gris){ const v=.299*d[j]+.587*d[j+1]+.114*d[j+2], z=L[Math.min(1023,(v/bg(0)*512)|0)]; d[j]=d[j+1]=d[j+2]=z; }
+        else for(let k=0;k<3;k++) d[j+k]=L[Math.min(1023,(d[j+k]/bg(k)*512)|0)]; } }
+    /* 14.91 · grises muy claros y sin color (sombra, letra que se transparenta del reverso) → blanco; la letra impresa, sellos de color y lápiz se quedan */
+    for(let j=0;j<d.length;j+=4){ const r=d[j], g=d[j+1], b=d[j+2], mn=Math.min(r,g,b); if(mn>=(gris?206:200)&&Math.max(r,g,b)-mn<(gris?256:30)){ d[j]=d[j+1]=d[j+2]=255; } }
+    return {med}; }
+  /* 14.91 · con recorte automático, lo que quedó FUERA de la hoja detectada (mesa, fondo) se vuelve blanco; lo que está sobre la hoja no se toca (incluida la línea oscura del canto: 0.4 % hacia adentro del borde de la hoja, donde nunca hay letra impresa) */
+  function limpiaFuera(o,cv,q,qr){ const sw=cv.width, sh=cv.height, W=o.width, H=o.height, P=[0,1,2,3].map(i=>[q[2*i]*sw,q[2*i+1]*sh]), h=homog([[0,0],[W,0],[W,H],[0,H]],P);
+    const R=[0,1,2,3].map(i=>{ const X=qr[2*i]*sw, Y=qr[2*i+1]*sh, dn=h[6]*X+h[7]*Y+1; return [(h[0]*X+h[1]*Y+h[2])/dn,(h[3]*X+h[4]*Y+h[5])/dn]; });
+    const cx=(R[0][0]+R[1][0]+R[2][0]+R[3][0])/4, cy=(R[0][1]+R[1][1]+R[2][1]+R[3][1])/4, e=-1.41*.004*Math.max(W,H);
+    const Rq=R.map(p=>{ const vx=p[0]-cx, vy=p[1]-cy, l=Math.hypot(vx,vy)||1; return [p[0]+vx/l*e,p[1]+vy/l*e]; });
+    const sg=Math.sign((Rq[1][0]-Rq[0][0])*(Rq[2][1]-Rq[1][1])-(Rq[1][1]-Rq[0][1])*(Rq[2][0]-Rq[1][0]))||1, ed=Rq.map((p,i)=>{ const n=Rq[(i+1)%4]; return [p[0],p[1],n[0]-p[0],n[1]-p[1]]; }), d=o.data;
+    for(let y=0;y<H;y++){ const yy=y+.5; for(let x=0;x<W;x++){ const xx=x+.5; for(let k=0;k<4;k++){ const E2=ed[k]; if(sg*(E2[2]*(yy-E2[1])-E2[3]*(xx-E2[0]))<0){ const j=(y*W+x)*4; d[j]=d[j+1]=d[j+2]=255; break; } } } } }
+  const esAuto=st=>st&&st.ok&&st.qr&&st.q.every((v,i)=>Math.abs(v-st.qa[i])<1e-6)?st.qr:null;
+  function aLienzo(o,rot){ const c=document.createElement('canvas'), x=c.getContext('2d'), r=((rot%4)+4)%4, t=document.createElement('canvas');
+    t.width=o.width; t.height=o.height; t.getContext('2d').putImageData(o,0,0); if(!r) return t;
+    c.width=r%2?o.height:o.width; c.height=r%2?o.width:o.height; x.translate(c.width/2,c.height/2); x.rotate(r*Math.PI/2); x.drawImage(t,-o.width/2,-o.height/2); return c; }
+  function procesa(cv,q,modo,rot,maxL,qr){ const o=warp(cv,q,maxL), s=modo==='orig'?{med:255}:realza(o,modo); if(qr&&modo!=='orig'&&s.med>=85){ try{ limpiaFuera(o,cv,q,qr); }catch(_){} } return {c:aLienzo(o,rot),med:s.med}; }
+  async function aArchivo(st,f){ await tick(); const r=procesa(st.full,st.q,st.modo,st.rot,2200,esAuto(st));
+    let b=await new Promise(ok=>r.c.toBlob(ok,'image/jpeg',.84)); if(!b) return f;
+    if(f.size&&b.size>f.size*1.3){ const b2=await new Promise(ok=>r.c.toBlob(ok,'image/jpeg',.72)); if(b2&&b2.size<b.size) b=b2; }
+    const nom=String(f.name||'foto').replace(/\.[a-z0-9]{2,5}$/i,'')+'.jpg';
+    try{ const F=new File([b],nom,{type:'image/jpeg',lastModified:Date.now()}); F._hjmScan=1; return F; }catch(_){ b.name=nom; b._hjmScan=1; return b; } }
+  async function prepara(f){ const bm=await decode(f); if(!bm) return null; const w=bm.width||bm.naturalWidth, h=bm.height||bm.naturalHeight;
+    if(!w||!h||Math.max(w,h)<500){ try{ bm.close&&bm.close(); }catch(_){} return null; }
+    const full=lienzo(bm,3000), prev=lienzo(full,1000); try{ bm.close&&bm.close(); }catch(_){}
+    const det=detecta(prev); return {full,prev,q:det.q.slice(),qa:det.q.slice(),qr:det.qr||null,ok:det.ok,modo:'color',rot:0}; }
+  let D=null, CUR=null;
+  function dlg(){ if(D&&D.isConnected) return D;
+    if(!document.getElementById('hjmScanCss')){ const s=document.createElement('style'); s.id='hjmScanCss'; s.textContent=CSS; document.head.appendChild(s); }
+    D=document.createElement('dialog'); D.id='dlgScan'; D.className='sc-dlg';
+    D.innerHTML='<header class="sc-h"><div><b>Escanear foto</b><small id="scSub"></small></div><button type="button" class="sc-x" data-sc="orig" aria-label="Cerrar (usa la original)" title="Cerrar (usa la original)">×</button></header>'
+      +'<div class="sc-body"><figure class="sc-fig"><figcaption>Antes · arrastra las esquinas para recortar</figcaption><div class="sc-stage"><canvas id="scCa"></canvas></div></figure>'
+      +'<figure class="sc-fig"><figcaption>Después</figcaption><div class="sc-stage"><canvas id="scCb"></canvas><div class="sc-busy" id="scBusy" hidden>Procesando…</div></div></figure></div>'
+      +'<div class="sc-tools"><div class="sc-seg" role="group" aria-label="Modo"><button type="button" data-m="color" aria-pressed="true">Color</button><button type="button" data-m="gris" aria-pressed="false">Blanco y negro</button></div>'
+      +'<button type="button" class="btn sm" data-sc="auto">Recorte automático</button><button type="button" class="btn sm" data-sc="full">Sin recorte</button><button type="button" class="btn sm" data-sc="rot">Girar ⟳</button></div>'
+      +'<p class="sc-msg" id="scMsg"></p><label class="sc-all" id="scAllL" hidden><input type="checkbox" id="scAll"><span></span></label>'
+      +'<footer class="sc-f"><button type="button" class="btn" data-sc="orig">Usar original</button><button type="button" class="btn pri" data-sc="ok">Usar escaneada</button></footer>';
+    document.body.appendChild(D);
+    D.addEventListener('cancel',e=>{ e.preventDefault(); fin('orig'); });
+    D.addEventListener('click',e=>{ if(!CUR) return; const m=e.target.closest('[data-m]'); if(m){ CUR.st.modo=m.dataset.m; D.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',String(b===m))); despues(); return; }
+      const a=e.target.closest('[data-sc]'); if(!a) return; const k=a.dataset.sc, st=CUR.st;
+      if(k==='orig'||k==='ok'){ fin(k); return; }
+      if(k==='auto'){ st.q=st.qa.slice(); } else if(k==='full'){ st.q=FULL.slice(); } else if(k==='rot'){ st.rot=(st.rot+1)%4; }
+      antes(); despues(); });
+    const ca=D.querySelector('#scCa'); let drag=-1;
+    const pt=e=>{ const r=ca.getBoundingClientRect(); return [Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(e.clientY-r.top)/r.height)),r]; };
+    ca.addEventListener('pointerdown',e=>{ if(!CUR) return; const [x,y,r]=pt(e), q=CUR.st.q; let bi=-1, bd=1e9;
+      for(let i=0;i<4;i++){ const dx=(Math.min(1,Math.max(0,q[2*i]))-x)*r.width, dy=(Math.min(1,Math.max(0,q[2*i+1]))-y)*r.height, dd=Math.hypot(dx,dy); if(dd<bd){ bd=dd; bi=i; } }
+      if(bd>44) return; drag=bi; try{ ca.setPointerCapture(e.pointerId); }catch(_){} e.preventDefault(); });
+    ca.addEventListener('pointermove',e=>{ if(drag<0||!CUR) return; const [x,y]=pt(e); CUR.st.q[2*drag]=x; CUR.st.q[2*drag+1]=y; antes(); });
+    const suelta=()=>{ if(drag<0) return; drag=-1; despues(); }; ca.addEventListener('pointerup',suelta); ca.addEventListener('pointercancel',suelta);
+    return D; }
+  function antes(){ if(!CUR) return; const st=CUR.st, c=D.querySelector('#scCa'), p=st.prev; if(c.width!==p.width||c.height!==p.height){ c.width=p.width; c.height=p.height; }
+    const x=c.getContext('2d'), q=st.q, W=c.width, H=c.height, rr=Math.max(9,Math.round(Math.max(W,H)/55)); x.drawImage(p,0,0);
+    x.beginPath(); x.rect(0,0,W,H); x.moveTo(q[0]*W,q[1]*H); for(let i=3;i>=1;i--) x.lineTo(q[2*i]*W,q[2*i+1]*H); x.closePath(); x.fillStyle='rgba(15,20,25,.45)'; x.fill('evenodd');
+    x.beginPath(); for(let i=0;i<4;i++) x[i?'lineTo':'moveTo'](q[2*i]*W,q[2*i+1]*H); x.closePath(); x.lineWidth=Math.max(2,rr/3); x.strokeStyle='#2E8B57'; x.stroke();
+    const c1=v=>Math.min(1,Math.max(0,v)); for(let i=0;i<4;i++){ x.beginPath(); x.arc(c1(q[2*i])*W,c1(q[2*i+1])*H,rr,0,7); x.fillStyle='rgba(255,255,255,.95)'; x.fill(); x.lineWidth=Math.max(2,rr/3); x.strokeStyle='#1F6F8B'; x.stroke(); } }
+  let tD=0;
+  function despues(){ if(!CUR) return; const bz=D.querySelector('#scBusy'); bz.hidden=false; clearTimeout(tD); const yo=CUR;
+    tD=setTimeout(()=>{ if(CUR!==yo) return; const st=CUR.st, r=procesa(st.prev,st.q,st.modo,st.rot,900,esAuto(st)), c=D.querySelector('#scCb');
+      c.width=r.c.width; c.height=r.c.height; c.getContext('2d').drawImage(r.c,0,0); bz.hidden=true;
+      if(CUR.med==null){ CUR.med=r.med; msg(); } },30); }
+  function msg(){ const st=CUR.st, m=D.querySelector('#scMsg'), osc=CUR.med!=null&&CUR.med<85;
+    m.className='sc-msg'+(osc?' warn':''); m.textContent=osc?'La foto es muy oscura (¿placa, pantalla o imagen clínica?): se sugiere usar la original.':st.ok?'Se recortó y enderezó la hoja siguiendo sus bordes. Si algo quedó fuera, arrastra las esquinas o toca «Sin recorte».':'No se distinguieron con seguridad los bordes de la hoja, así que no se recortó. Puedes arrastrar las esquinas para recortar.';
+    const o=D.querySelector('.sc-f [data-sc="orig"]'), k=D.querySelector('[data-sc="ok"]'); o.classList.toggle('pri',osc); k.classList.toggle('pri',!osc); }
+  function fin(k){ if(!CUR) return; const c=CUR; CUR=null; clearTimeout(tD); const all=!D.querySelector('#scAllL').hidden&&D.querySelector('#scAll').checked; try{ D.close(); }catch(_){} c.res({acc:k,all}); }
+  async function revisar(f,o){ o=o||{}; if(esHeic(f)){ try{ f=await aJpeg(f); }catch(_){ return {file:f}; } } if(!esImg(f)) return {file:f};
+    let st=null; try{ st=await prepara(f); }catch(_){ st=null; } if(!st) return {file:f};
+    if(o.auto){ if(o.auto.acc==='orig') return {file:f}; st.modo=o.auto.modo||'color'; try{ return {file:await aArchivo(st,f),scan:true}; }catch(_){ return {file:f}; } }
+    const d=dlg(); d.querySelector('#scSub').textContent=(o.n>1?'Foto '+o.i+' de '+o.n+' · ':'')+String(f.name||'');
+    const al=d.querySelector('#scAllL'), rest=(o.n||1)-(o.i||1); al.hidden=rest<1; d.querySelector('#scAll').checked=false; al.querySelector('span').textContent='Hacer lo mismo con '+(rest===1?'la otra foto':'las otras '+rest+' fotos')+' (recorte automático)';
+    d.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m==='color')));
+    const r=await new Promise(res=>{ CUR={st,res,med:null}; d.querySelector('#scCb').width=1; antes(); msg(); despues(); if(!d.open) d.showModal(); });
+    const auto=r.all?{acc:r.acc,modo:st.modo}:null;
+    if(r.acc!=='ok') return {file:f,auto};
+    try{ return {file:await aArchivo(st,f),scan:true,auto}; }catch(_){ return {file:f,auto}; } }
+  async function lote(fs){ fs=[...(fs||[])]; const n=fs.filter(esImg).length; if(!n) return fs; const out=[]; let i=0, auto=null;
+    for(const f of fs){ if(!esImg(f)){ out.push(f); continue; } i++; let r={file:f}; try{ r=await revisar(f,{i,n,auto}); }catch(_){} out.push(r.file||f); if(r.auto) auto=r.auto; }
+    return out; }
+  /* 14.88 · sugerencias para «Agregar a Expediente» a partir del texto del OCR propio (sin IA): etiqueta, fecha y número BJ/CJ. Ante la duda no sugiere. */
+  const MES={ene:1,feb:2,mar:3,abr:4,may:5,jun:6,jul:7,ago:8,sep:9,set:9,oct:10,nov:11,dic:12};
+  function fechasDe(tx,hoy){ const out=[], H=hoy||new Date(), lim=new Date(H.getFullYear(),H.getMonth(),H.getDate()+1);
+    const ok=(d,m,y,i,len)=>{ y=+y; if(y<100) y+=2000; d=+d; m=+m; const t=new Date(y,m-1,d); if(y<2000||t.getFullYear()!==y||t.getMonth()!==m-1||t.getDate()!==d||t>lim) return;
+      out.push({f:String(d).padStart(2,'0')+'.'+String(m).padStart(2,'0')+'.'+String(y).slice(2),t:+t,i,len}); };
+    let m; const r1=/(?<![\d.\/-])(\d{1,2})\s?[.\/-]\s?(\d{1,2})\s?[.\/-]\s?(\d{4}|\d{2})(?![\d])/g; while((m=r1.exec(tx))) ok(m[1],m[2],m[3],m.index,m[0].length);
+    const r2=/(?<!\d)(\d{1,2})\s*(?:de\s+|[.\/-]\s*)?(ene|feb|mar|abr|may|jun|jul|ago|sep|set|oct|nov|dic)[a-záéíóú]*\.?\s*(?:de\s+|del\s+|[.\/-]\s*)?(\d{4}|\d{2})(?!\d)/gi; while((m=r2.exec(tx))) ok(m[1],MES[m[2].toLowerCase()],m[3],m.index,m[0].length);
+    return out; }
+  function detectaDoc(texto,o){ o=o||{}; const tx=String(texto||''), low=tx.toLowerCase(), top=low.slice(0,450), res={cod:'',fecha:'',fuenteFecha:'',nota:'',pista:'',dudaFecha:false};
+    if(tx.replace(/\s/g,'').length<25) return res;
+    /* número de patología del hospital: BJ 1234-25 / CJ-123/26 */
+    const reN=/\b([BC])\s?J\s*[-:#.]?\s*(\d{2,6})\s*[-\/–—]\s*(\d{2,4})\b/gi, nms=[...tx.matchAll(reN)], nm=nms.find(x=>/n[uú]m(ero)?\.?\s*$|no\.?\s*$/i.test(tx.slice(Math.max(0,x.index-14),x.index)))||nms.find(x=>!/(ver|v[eé]ase|previa)\s*$/i.test(tx.slice(Math.max(0,x.index-10),x.index)))||null; let pc=nm?nm[1].toUpperCase()+'J':''; if(nm) res.nota=pc+' '+nm[2].replace(/^0+(?=\d{3})/,'')+'-'+nm[3];
+    else { const n2=/n[uú]m(?:ero)?\.?\s*([bc])\s?j\s*[:#.]?\s*(\d{3,6})(\d{2})\b/i.exec(tx); /* el OCR a veces se come el guion: «NUMERO BJ: 0195924» */
+      if(n2){ pc=n2[1].toUpperCase()+'J'; res.nota=pc+' '+n2[2].replace(/^0+(?=\d{3})/,'')+'-'+n2[3]; }
+      else { const n3=/n[uú]m(?:ero)?\.?\s*([bc])\s?j\b/i.exec(tx); if(n3) pc=n3[1].toUpperCase()+'J'; } }
+    const R=[['PETCT',/\bpet\s*[-\/]?\s*(ct|tc)\b|emisi[oó]n de positrones|\b18\s*f?\s*-?\s*fdg\b|\bfdg\b|suv\s*m[aá]x/g],
+      ['GAMMA',/gammagra(ma|f[ií]a)|centellogra|rastreo [oó]seo|\bmdp\b|tecnecio/g],
+      ['TAC',/tomograf[ií]a|\btac\b|\bangio\s*tc\b|\btc\b|hounsfield|\buh\b/g],
+      ['RM',/resonancia|\birm\b|\brmn?\b|\bflair\b|ponderad[ao]s? en t[12]|gadolinio/g],
+      ['MASTO',/mastograf|mamograf|tomos[ií]ntesis|proyecciones? (cc|cr[aá]neo)/g],
+      ['USG',/ultrason|\busg\b|\bus\b|ecogr[aá]f|ecosonogr|doppler|transductor/g],
+      ['RX',/radiograf|rayos\s*x|tele\s*de\s*t[oó]rax|\brx\b|proyecci[oó]n (pa|ap)\b/g],
+      ['ENDO',/endoscop|colonoscop|gastroscop|panendoscop|esofagogastroduodenoscop|broncoscop|cistoscop|rectosigmoidoscop/g],
+      ['QX',/nota (post|pos)\s*-?\s*operatoria|t[eé]cnica quir[uú]rgica|hallazgos (quir[uú]rgicos|transoperatorios)|sangrado (transoperatorio|estimado)|reporte quir[uú]rgico|procedimiento realizado|cirujano|anestesi[oó]logo|cuenta de gasas/g],
+      ['LAB',/biometr[ií]a hem|qu[ií]mica sangu|hemoglobina|leucocitos|plaquetas|creatinina|\bglucosa\b|electrolitos|protrombina|\bttpa?\b|\binr\b|\bbun\b|hematocrito|bilirrubina/g],
+      ['IHQ',/inmunohistoqu|\bihq\b|\bki\s*-?\s*67\b|receptores? (de )?(estr[oó]genos?|progesterona)|\bher\s*-?\s*2\b|\bck\s*\d|\bp53\b|\bcd\s?\d{1,3}\b/g],
+      ['LAM',/revisi[oó]n de laminillas|laminillas|bloques? de parafina/g],
+      ['PAT',/biopsia|histopatol|anatom[ií]a patol[oó]gica|patolog[ií]a quir|diagn[oó]stico histol|descripci[oó]n (macro|micro)sc[oó]pica|pieza quir[uú]rgica|patol[oó]go/g]];
+    const sc={}; R.forEach(([c,re])=>{ const n=Math.min(5,(low.match(re)||[]).length); re.lastIndex=0; const t=re.test(top); re.lastIndex=0; sc[c]=n+(t?3:0); });
+    if(sc.LAB>0&&(low.match(R[9][1])||[]).length<3) sc.LAB=0; /* laboratorios: al menos 3 analitos */
+    if(sc.PETCT>=3) sc.TAC=0; /* el PET-CT también dice tomografía */
+    if(sc.MASTO>=3&&sc.USG<sc.MASTO) sc.USG=0;
+    let cod='';
+    if(/inmunohistoqu|\bihq\b/.test(top)&&sc.IHQ>=4) cod='IHQ';
+    else if(/revisi[oó]n de laminillas/.test(low)) cod='LAM';
+    else if(pc&&(sc.PAT>=1||sc.IHQ>=1||/\b[bc]\s?j\b/.test(top))) cod=pc;
+    else { const ord=Object.keys(sc).filter(c=>c!=='PAT'&&c!=='IHQ'&&c!=='LAM').sort((a,b)=>sc[b]-sc[a]); const a=ord[0], b=ord[1];
+      const pat=Math.max(sc.PAT,sc.IHQ);
+      if(sc[a]>=3&&sc[a]>=1.5*Math.max(sc[b]||0,pat)) cod=a;
+      else if(pat>=3) res.pista='la etiqueta (parece reporte de patología: elige BJ, CJ o Inmunohistoquímica)'; }
+    res.cod=cod;
+    /* fecha: la que tenga una palabra clave cerca; nunca la de nacimiento */
+    const fs=fechasDe(tx,o.hoy); const cand=[];
+    fs.forEach(f=>{ const ctx=low.slice(Math.max(0,f.i-48),f.i).replace(/\s+/g,' '), ult=ctx.slice(-26);
+      if(/naci|f\.?\s?n\.?\s*:?\s*$|edad|caduc|vigencia|impres[oa] el|impresi[oó]n:/.test(ult)) return;
+      let s=0, lab=''; const K=[[/(fecha|f\.)\s*(del?|de la)?\s*(estudio|realizaci[oó]n|toma|procedimiento|cirug[ií]a|endoscop|examen|exploraci[oó]n)/,4],[/(fecha|f\.)\s*(del?|de la)?\s*(reporte|informe|emisi[oó]n|resultado|interpretaci[oó]n|dictamen|validaci[oó]n|liberaci[oó]n)/,3],[/(fecha|f\.)\s*(del?|de la)?\s*(recepci[oó]n|recibid|registro|ingreso|solicitud|orden)/,2],[/fecha\s*:?\s*$/,1.5],[/fecha/,1]];
+      for(const [re,v] of K){ const mm=re.exec(ctx); if(mm){ s=v; lab=mm[0].replace(/\s+/g,' ').trim(); break; } }
+      cand.push({f:f.f,s,lab}); });
+    /* patología (formato HJM): la fecha del diagnóstico es la primera fecha suelta después del encabezado DIAGNÓSTICO (firma); manda sobre solicitud/recepción */
+    if(/^(BJ|CJ|IHQ|LAM)$/.test(res.cod)||sc.PAT>=3){ const re=/(^|\n)\s*diagn[oó]stico\s*:?/g; let k=-1, mm; while((mm=re.exec(low))) k=mm.index; if(k<0){ const j=low.search(/diagn[oó]stico\s*:?\s/); k=j; }
+      if(k>=0){ const fz=fs.find(f=>f.i>k&&!/entrega|naci|recib|hora/.test(low.slice(Math.max(0,f.i-30),f.i))); if(fz){ const c0=cand.find(c=>c.f===fz.f&&c.s>=4); cand.push({f:fz.f,s:6,lab:'fecha del diagnóstico'}); } } }
+    cand.forEach(c=>{ if(/entrega/.test(c.lab)) c.s=.5; });
+    const dist=[...new Set(cand.map(c=>c.f))];
+    const conK=cand.filter(c=>c.s>0).sort((a,b)=>b.s-a.s);
+    if(conK.length){ const top1=conK[0], rival=conK.find(c=>c.f!==top1.f&&c.s===top1.s); if(!rival){ res.fecha=top1.f; res.fuenteFecha=top1.lab; } else res.dudaFecha=true; }
+    else if(dist.length===1){ res.fecha=dist[0]; res.fuenteFecha='única fecha del documento'; }
+    else if(dist.length>1) res.dudaFecha=true;
+    if(o.fuente==='ocr'&&o.conf!=null&&o.conf<55){ res.fecha=''; res.dudaFecha=dist.length>0; }
+    return res; }
+  window.__hjmScan={revisar,lote,esImg,esHeic,aJpeg,detectaDoc,_t:{detecta,warp,realza,prepara,aArchivo}};
+})();
+
+/* =====================================================================
    v1.19 · Archivos como en HJM (todo en el navegador, sin IA ni servidor extra):
    tipo real por sus primeros bytes, fotos HEIC → JPG, PDF pesados comprimidos,
    varias fotos en un solo PDF, aviso de duplicados y lector de PDF propio (pdf.js) en celular.
@@ -4989,7 +5433,7 @@ const MED = (() => {
   const BASE = () => new URL('ocr/', location.href).href;
   const carga = src => new Promise((ok, ko) => { const s = document.createElement('script'); s.src = src; s.async = true; s.onload = () => ok(); s.onerror = () => { s.remove(); ko(new Error('No se pudo descargar el lector. Revisa tu conexión (solo se descarga la primera vez).')); }; document.head.appendChild(s); });
   let pP = null, hP = null;
-  const pdfjs = () => pP || (pP = carga(BASE() + 'pdf.min.js').then(() => { const L = window.pdfjsLib; if (!L) throw new Error('No cargó el lector de PDF.'); L.GlobalWorkerOptions.workerSrc = BASE() + 'pdf.worker.min.js'; return L; }).catch(e => { pP = null; throw e; }));
+  const pdfjs = () => window.__hjmOcr ? window.__hjmOcr.pdfjs() : pP || (pP = carga(BASE() + 'pdf.min.js').then(() => { const L = window.pdfjsLib; if (!L) throw new Error('No cargó el lector de PDF.'); L.GlobalWorkerOptions.workerSrc = BASE() + 'pdf.worker.min.js'; return L; }).catch(e => { pP = null; throw e; }));
   const heicLib = () => hP || (hP = (window.HeicTo ? Promise.resolve() : carga(BASE() + 'heic.min.js')).then(() => { if (!window.HeicTo) throw new Error('no cargó el convertidor de fotos HEIC'); return window.HeicTo; }).catch(e => { hP = null; throw e; }));
   const sinExt = n => String(n || 'archivo').replace(/\.[a-z0-9]{2,5}$/i, '');
   const comoFile = (b, name, type) => { try { return new File([b], name, { type, lastModified: Date.now() }); } catch (_) { b.name = name; return b; } };
