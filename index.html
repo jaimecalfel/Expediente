@@ -818,7 +818,7 @@ header.top .brand .pinza{margin-left:auto!important;margin-right:auto!important;
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.15', APP_FECHA = '16.12.26';
+const APP_VERSION = '1.16', APP_FECHA = '17.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth (proyecto Expediente JCF)
 
@@ -2147,14 +2147,17 @@ function estadoDoc(d) {
 }
 function pintaEditor() {
   const d = D.doc, pac = D.pac, T = TIPOS[d.tipo], ro = D.ro, [st, stc] = estadoDoc(d);
-  const SH = puedeCompartir(d) ? `<button class="btn sh" data-a="share" title="Envía el PDF por WhatsApp, correo, etc.">${ic('share')}Compartir</button>` : '';
-  const NV = `<button class="btn ghost" data-a="nuevo" title="Borra todo y empieza uno nuevo de este formato">${ic('plus')}Nuevo</button>`;
-  const btns = d.est === 'anulado' ? `${NV}<button class="btn" data-a="restaurar">${ic('refresh')}Restaurar</button><button class="btn dl" data-a="pdf">${ic('dl')}Descargar</button><button class="btn dark" data-a="print">${ic('print')}Imprimir</button>`
-    : ro ? `${NV}<button class="btn" data-a="editar">${ic('edit')}Editar</button><button class="btn" data-a="drive">${ic('drive')}Drive</button><button class="btn dl" data-a="pdf">${ic('dl')}Descargar</button>${SH}<button class="btn dark" data-a="print">${ic('print')}Imprimir</button>`
-    : `${NV}<button class="btn save" data-a="save">${ic('save')}Guardar</button><button class="btn dark" data-a="print" title="Guarda e imprime">${ic('print')}Imprimir</button><button class="btn dl" data-a="pdf" title="Guarda y descarga el PDF tal como se imprime">${ic('dl')}Descargar</button>${SH}`;
-  $('#docRoot').innerHTML = `<div class="dlg-h"><div class="t"><span class="fcat">${esc(nombreDe(pac.datos))}</span><b>${esc(T.l)} <span class="rstate ${stc}" id="dcSt">${st}</span></b></div>
-    <div class="acts">${btns}</div><button class="x" data-a="close" title="Cerrar" aria-label="Cerrar">✕</button></div>
-  <div class="dtabs-w"><div class="dtabs">${ED_TABS.map(t => `<button data-tt="${t}" class="${t === d.tipo ? 'on' : ''}">${ic(TIPOS[t].ic)}${TIPOS[t].tab}</button>`).join('')}</div></div>
+  /* v1.16 · barra compacta: iconos con su nombre al pasar el mouse; la acción principal con texto; sin pestañas de formatos */
+  const EB = (k, ico, l, a, txt) => `<button type="button" class="eb eb-${k}" data-a="${a}" title="${l}" aria-label="${l}">${ic(ico)}${txt ? '<span>' + txt + '</span>' : ''}</button>`;
+  const NV = EB('new', 'plus', 'Nuevo: borra todo y empieza uno en blanco de este formato', 'nuevo');
+  const PR = EB('print', 'print', ro || d.est === 'anulado' ? 'Imprimir' : 'Guardar e imprimir', 'print');
+  const DL = EB('dl', 'dl', ro || d.est === 'anulado' ? 'Descargar PDF' : 'Guardar y descargar el PDF', 'pdf');
+  const SH = puedeCompartir(d) ? EB('sh', 'share', 'Compartir el PDF (WhatsApp, correo…)', 'share') : '';
+  const btns = d.est === 'anulado' ? `${NV}${PR}${DL}${EB('main', 'refresh', 'Restaurar', 'restaurar', 'Restaurar')}`
+    : ro ? `${NV}${PR}${DL}${SH}${EB('main', 'edit', 'Editar', 'editar', 'Editar')}`
+    : `${NV}${PR}${DL}${SH}${EB('save', 'save', 'Guardar', 'save', 'Guardar')}`;
+  $('#docRoot').innerHTML = `<div class="dlg-h ed-h"><button type="button" class="eb eb-pac" data-a="hoja" title="Volver a la hoja de datos del paciente" aria-label="Volver a la hoja de datos del paciente">${ic('user')}</button><div class="t"><span class="fcat">${esc(nombreDe(pac.datos))}</span><b>${esc(T.l)} <span class="rstate ${stc}" id="dcSt">${st}</span></b></div>
+    <div class="acts ed-acts">${btns}</div><button class="x" data-a="close" title="Cerrar y volver a la lista" aria-label="Cerrar">✕</button></div>
   <div class="dlg-b"><div class="two"><div>${banner(d)}<div class="box${ro ? ' ro-box' : ''}" id="dcForm">${formDoc(d)}</div></div>
   <aside class="side">${ladoDoc(d)}</aside></div></div>`;
   const root = $('#docRoot');
@@ -2186,9 +2189,10 @@ function banner(d) {
 }
 /* Lista de registros previos con Ver · Editar · Imprimir · Cancelar */
 const RB = (k, l, a) => `<button type="button" class="rb rb-${k}" ${a}>${ic(k === 'sh' ? 'share' : k === 'view' ? 'eye' : k === 'edit' ? 'edit' : k === 'print' ? 'print' : k === 'drive' ? 'drive' : k === 'dl' ? 'dl' : k === 'del' || k === 'bor' ? 'x' : 'refresh')}<span>${l}</span></button>`;
-function accionesDoc(d) {
+function accionesDoc(d) { return accionesX(d); }
+function accionesDocViejo(d) {
   return d.est === 'anulado' ? RB('view', 'Ver', `data-rv="${d.id}"`) + RB('dl', 'Descargar', `data-rd="${d.id}"`) + RB('res', 'Restaurar', `data-rr="${d.id}"`) + (puedeBorrar() ? RB('bor', 'Borrar', `data-rbo="${d.id}"`) : '')
-    : RB('view', 'Ver', `data-rv="${d.id}"`) + RB('edit', 'Editar', `data-re="${d.id}"`) + RB('print', 'Imprimir', `data-rp="${d.id}"`) + RB('drive', 'Drive', `data-rg="${d.id}"`) + RB('dl', 'Descargar', `data-rd="${d.id}"`) + (puedeCompartir(d) ? RB('sh', 'Compartir', `data-rs="${d.id}"`) : '') + RB('del', 'Cancelar', `data-rc="${d.id}"`) + (puedeBorrar() ? RB('bor', 'Borrar', `data-rbo="${d.id}"`) : '');
+    : RB('view', 'Ver', `data-rv="${d.id}"`) + RB('edit', 'Editar', `data-re="${d.id}"`) + RB('print', 'Imprimir', `data-rp="${d.id}"`) + RB('dl', 'Descargar', `data-rd="${d.id}"`) + (puedeCompartir(d) ? RB('sh', 'Compartir', `data-rs="${d.id}"`) : '') + RB('del', 'Cancelar', `data-rc="${d.id}"`) + (puedeBorrar() ? RB('bor', 'Borrar', `data-rbo="${d.id}"`) : '');
 }
 function ultimosHTML(tipo) {
   const l = (D.pac.docs || []).filter(x => x.tipo === tipo && x.est !== 'nuevo').sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora)).slice(0, 15);
@@ -2207,7 +2211,7 @@ function ladoDoc(d) {
     const otras = (D.pac.docs || []).filter(x => x.tipo === 'indic' && x.est === 'firmado' && x.id !== d.id).sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora)).slice(0, 40);
     h += `<div class="card side-card"><h4>${ic('indic')} Indicaciones dobles</h4><p class="muted sm-t">Esta indicación y otra en la misma hoja carta, una en cada mitad. La actual se guarda antes.</p>
       ${otras.length ? `<select id="dblOtra" class="dbl-sel">${otras.map(x => `<option value="${x.id}">${dmy(x.fecha)} · ${esc(x.hora || '')}</option>`).join('')}</select>
-      <div class="dbl-a">${RB('view', 'Ver', 'data-a="dblver"')}${RB('print', 'Imprimir', 'data-a="dblprint"')}${RB('drive', 'Drive', 'data-a="dbldrive"')}${RB('dl', 'Descargar', 'data-a="dblpdf"')}</div>` : '<p class="muted" style="font-size:12.5px;margin:0">Necesitas otra indicación guardada de este paciente.</p>'}</div>`;
+      <div class="dbl-a">${RB('view', 'Ver', 'data-a="dblver"')}${RB('print', 'Imprimir', 'data-a="dblprint"')}${RB('dl', 'Descargar', 'data-a="dblpdf"')}</div>` : '<p class="muted" style="font-size:12.5px;margin:0">Necesitas otra indicación guardada de este paciente.</p>'}</div>`;
   }
   if (d.tipo === 'receta') {
     const c = d.c;
@@ -2304,6 +2308,7 @@ async function onEditorClick(ev) {
   const t = ev.target, d = D.doc;
   const tt = t.closest('[data-tt]'); if (tt) { if (tt.dataset.tt === d.tipo && d.est === 'nuevo') return; if (!await salirSinGuardar()) return; D.doc = docNuevo(tt.dataset.tt, { pre: { sede: d.sede } }, D.pac); D.ro = false; D.dirty = false; D.opt = {}; pintaEditor(); return; }
   if (await accionRegistro(t, D.pac, true)) return;
+  if (t.closest('[data-a="hoja"]')) { await edVolverHoja(); return; }
   const hy = t.closest('[data-hoy]'); if (hy) { $('#' + hy.dataset.hoy).value = dmy(hoyISO()); leerForm(); marcar(); return; }
   const mn = t.closest('[data-man]'); if (mn) { const x = new Date(); x.setDate(x.getDate() + 1); $('#' + mn.dataset.man).value = dmy(x.toISOString().slice(0, 10)); leerForm(); marcar(); return; }
   const hc = t.closest('[data-hoyc]'); if (hc) { $(`[data-c="${hc.dataset.hoyc}"]`).value = dmy(hoyISO()); leerForm(); marcar(); return; }
@@ -2476,7 +2481,7 @@ async function pintaExp(primera) {
     ${dd.fnac ? `<span class="chip">Nac. <b>${dmy(dd.fnac)}</b></span><span class="chip"><b>${edad(dd.fnac)}</b></span>` : ''}${dd.sexo ? `<span class="chip"><b>${SEXO[dd.sexo]}</b></span>` : ''}${dd.tel1 ? `<span class="chip">${ic('phone')} <b>${esc(dd.tel1)}</b></span>` : ''}
     ${h.activo ? `<span class="chip blue">Hospitalizado · <b>${esc(sedeNom(h.sede))} cama ${esc(h.cama || '—')}</b> desde ${dmy(h.fIngreso)}</span>` : '<span class="chip">Consulta externa</span>'}
     ${dd.alergias ? `<span class="chip bad">Alergias: <b>${esc(dd.alergias)}</b></span>` : ''}</div>
-    ${(() => { const u = docs.filter(x => x.est !== 'anulado' && x.tipo !== 'hc').sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora))[0]; return `<div class="x-res">${dd.dx ? `<div><small>Diagnóstico</small><b>${esc(dd.dx)}</b></div>` : ''}<div><small>Última atención</small><b>${u ? dmy(u.fecha) + ' · ' + esc(tituloDoc(u)) : 'Sin registros'}</b></div><div><small>Alergias</small><b class="${dd.alergias && !/^NEGAD/.test(dd.alergias) ? 'bad-t' : ''}">${esc(dd.alergias || 'Sin registro')}</b></div></div>`; })()}</div></div>
+    ${(() => { const u = docs.filter(x => x.est !== 'anulado' && x.tipo !== 'hc').sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora))[0]; return `<div class="x-res xchips"><span class="chip">Última atención · <b>${u ? dmy(u.fecha) + ' · ' + esc(tituloDoc(u)) : 'Sin registros'}</b></span>${dd.alergias ? '' : '<span class="chip">Alergias · <b>Sin registro</b></span>'}</div>`; })()}</div></div>
     <div class="tools"><label class="search">${ic('search')}<input type="search" id="xQ" placeholder="Buscar fecha, tipo o contenido…" value="${esc(X.q)}"></label>
       <label class="sel"><select id="xOrd"><option value="desc">Más recientes primero</option><option value="asc">Más antiguos primero</option></select></label>
       <div class="seg"><button data-vista="fecha" class="${X.vista === 'fecha' ? 'on' : ''}">Por fecha</button><button data-vista="tipo" class="${X.vista === 'tipo' ? 'on' : ''}">Por tipo</button></div></div>
@@ -2508,10 +2513,10 @@ function pintaXList() {
   const dblOk = d => X.dbl && d.tipo === 'indic' && d.est === 'firmado';
   const item = d => `<div class="xdoc${d.est === 'anulado' ? ' anul' : ''}${dblOk(d) && X.sel.includes(d.id) ? ' dbl-on' : ''}">${dblOk(d) ? `<label class="dbl-chk" title="Marcar para indicaciones dobles"><input type="checkbox" data-xsel="${d.id}"${X.sel.includes(d.id) ? ' checked' : ''}></label>` : ''}<span class="ti">${ic(TIPOS[d.tipo].ic)}</span>
       <div class="xd-t"><b>${esc(tituloDoc(d))}</b><small>${dmy(d.fecha)} · ${esc(d.hora || '')} · ${esc(sedeNom(d.sede) || (d.amb === 'hosp' ? 'Hospitalización' : 'Consulta externa'))}${d.cama ? ' · cama ' + esc(d.cama) : ''}${d.est === 'anulado' ? ' · <b class="bad-t">CANCELADO</b>: ' + esc(d.anul.motivo) : ''}</small></div>
-      <div class="rec-a">${accionesDoc(d)}</div></div>`;
+      <div class="rec-a xacts">${accionesX(d)}</div></div>`;
   let html;
   const arch = (p.archivos || []).filter(a => !a.borrado);
-  const archAviso = X.f === 'todo' && arch.length && !w.length ? `<button class="xdoc xarch" data-xf="arch"><span class="ti">${ic('clip')}</span><div class="xd-t"><b>Archivos subidos</b><small>${arch.length} estudio(s) o archivo(s) externos · toca para verlos</small></div></button>` : '';
+  const archAviso = false && X.f === 'todo' && arch.length && !w.length ? `<button class="xdoc xarch" data-xf="arch"><span class="ti">${ic('clip')}</span><div class="xd-t"><b>Archivos subidos</b><small>${arch.length} estudio(s) o archivo(s) externos · toca para verlos</small></div></button>` : '';
   if (!l.length) html = `<div class="empty"><b>Sin documentos ${X.q ? 'que coincidan' : 'todavía'}</b>Los documentos se crean desde la Hoja de datos del paciente.</div>`;
   else if (X.vista === 'col' && X.f === 'todo') html = xColumnas(l, item);
   else if (X.vista === 'tipo') html = X_FILT.slice(1, -1).map(([k, lab]) => { const g = l.filter(d => d.tipo === k); return g.length ? `<div class="sub" style="margin-top:14px">${lab} · ${g.length}</div>` + g.map(item).join('') : ''; }).join('');
@@ -2869,7 +2874,7 @@ function verPaginas(pac, docs, m) {
   const d = docs[0], dobles = docs.length === 2;
   const r = $('#verRoot');
   r.innerHTML = `<div class="dlg-h"><div class="t"><span class="fcat">${esc(nombreDe(pac.datos))}</span><b>${esc(dobles ? 'Indicaciones dobles' : tituloDoc(d))} <span class="rstate ${d.est === 'anulado' ? 'bad' : 'ok'}">${dmy(d.fecha)}${d.hora ? ' · ' + esc(d.hora) : ''}</span></b></div>
-    <div class="acts">${!dobles && d.est !== 'anulado' ? `<button class="btn" data-ve>${ic('edit')}Editar</button>` : ''}<button class="btn" data-vg>${ic('drive')}Drive</button><button class="btn" data-vd>${ic('dl')}Descargar</button>${!dobles && puedeCompartir(d) ? `<button class="btn sh" data-vs>${ic('share')}Compartir</button>` : ''}<button class="btn dark" data-vp>${ic('print')}Imprimir</button></div><button class="x" data-vx aria-label="Cerrar">✕</button></div>
+    <div class="acts ed-acts">${!dobles && d.est !== 'anulado' ? `<button type="button" class="eb" data-ve title="Editar" aria-label="Editar">${ic('edit')}</button>` : ''}<button type="button" class="eb" data-vd title="Descargar PDF" aria-label="Descargar PDF">${ic('dl')}</button>${!dobles && puedeCompartir(d) ? `<button type="button" class="eb eb-sh" data-vs title="Compartir el PDF" aria-label="Compartir el PDF">${ic('share')}</button>` : ''}<button type="button" class="eb eb-save" data-vp title="Imprimir">${ic('print')}<span>Imprimir</span></button></div><button class="x" data-vx aria-label="Cerrar">✕</button></div>
     <div class="dlg-b ver-b" id="verB"><div class="ver-w" id="verW"><div class="ver-p" id="verP"></div></div></div>`;
   const W = 816, host = $('#verP'), sr = host.shadowRoot || host.attachShadow({ mode: 'open' });
   sr.innerHTML = `<style>${PRINT_CSS.replace(/@import[^;]*;/, '')}
@@ -3852,6 +3857,16 @@ function iaAsegurar() {
  #qaPop .qa-g button,#qaPop .qa-r3 button{min-height:50px}#qaPop .qa-g.qa-4{grid-auto-rows:58px}#qaPop .qa-g.qa-4 button{height:58px}
  html.qa-lock{overflow:hidden;overscroll-behavior:none}}
 @keyframes qaIn{from{opacity:0}to{opacity:1}}
+/* v1.16 · acceso rápido sin redundancia: 6 accesos (4 formatos + Cirugía y Hospitalización con sus formatos) y Archivo · Resumen · + */
+#qaPop .qa-6{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#qaPop .qa-6 button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;height:62px;min-width:0;padding:6px 4px;border:1px solid #DCE3EC;background:#fff;border-radius:12px;font-weight:600;font-size:12.5px;color:#14223C;cursor:pointer}
+#qaPop .qa-6 button span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#qaPop .qa-6 button .ic{width:20px;height:20px;color:#3B6FB6}
+#qaPop .qa-6 button:hover,#qaPop .qa-6 button:focus-visible{border-color:#3B6FB6;background:#F5F8FC;outline:none}
+#qaPop .qa-6 .qa-ar{position:absolute;top:4px;right:7px;font-style:normal;color:#8A96A8;font-size:15px;line-height:1}
+#qaPop .qa-6 .qa-grp{background:#F7F9FC}
+#qaPop .qa-row3{margin:6px 0 0}
+@media (max-width:900px),(pointer:coarse) and (max-width:1024px){#qaPop .qa-6 button{height:66px}}
 @media (prefers-reduced-motion:reduce){#qaPop{animation:none}}
 .ar-hero2{display:flex;align-items:center;gap:12px}
 .ar-hero2 .ar-hi{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#FFF6DA;color:#C99700;flex:none}
@@ -3932,11 +3947,9 @@ function qaPinta() {
   } else {
     const sub = [m.fn ? edad(m.fn) : '', m.h ? 'Cama ' + (m.c || '—') + (sedeNom(m.s) ? ' · ' + sedeNom(m.s) : '') : 'Consulta externa'].filter(Boolean).join(' · ');
     P0.innerHTML = `<div class="qa-h"><button type="button" class="qa-pt" data-qa-hoja title="Abrir hoja de datos"><b>${esc(m.n || 'PACIENTE')}${ic('edit')}</b><small>${esc(sub)}</small></button><button type="button" class="qa-x" data-qa-x aria-label="Cerrar">✕</button></div>
-      <div class="qa-g qa-4">${QA_PRIM.map(btn).join('')}</div>
-      <div class="qa-r3">${Object.keys(QA_SUB).map(k => `<button type="button" data-qa-g="${k}">${ic(QA_SUB[k][1])}<span>${esc(QA_SUB[k][0])}</span></button>`).join('')}</div>
+      <div class="qa-6">${QA_PRIM.map((f, i) => `<button type="button" data-qa-f="${i}">${ic(f[3])}<span>${esc(f[2])}</span></button>`).join('')}${['cx', 'hosp'].map(k => `<button type="button" class="qa-grp" data-qa-g="${k}" title="${esc(QA_SUB[k][2].map(x => x[2]).join(' · '))}">${ic(QA_SUB[k][1])}<span>${esc(QA_SUB[k][0])}</span><i class="qa-ar">›</i></button>`).join('')}</div>
       <div class="qa-row qa-row3"><button type="button" class="qa-arch" data-qa-arch title="Archivo clínico">${ic('arch')}Archivo</button><button type="button" class="qa-res" data-qa-res title="Resumen del paciente">${gmIco()}<span>Resumen</span></button><button type="button" class="qa-add" data-qa-files title="Agregar archivos y estudios" aria-label="Agregar archivos y estudios">${ic('plus')}</button></div>
-      <div class="qa-sub">Todos los formatos</div>
-      <div class="qa-g">${FMT_RAPIDO.map(([g], i) => `<button type="button" data-qa-g="${i}">${ic(FMT_RAPIDO[i][1][0][3])}<span>${esc(g)}</span><span class="qa-ar">›</span></button>`).join('')}</div>`;
+`;
   }
   qaPos();
 }
@@ -3999,7 +4012,7 @@ function xColumnas(l, item) {
   const col = (t, ico, arr, vacio) => `<div class="xcol"><div class="xcol-h">${ic(ico)}${t}<i>${arr.length}</i></div>${arr.length ? arr.map(item).join('') : `<div class="empty"><b>${vacio}</b></div>`}</div>`;
   const notas = l.filter(d => X_NOTAS.includes(d.tipo)), ind = l.filter(d => X_IND.includes(d.tipo)), otras = l.filter(d => X_OTRAS.includes(d.tipo));
   return `<div class="xcols">${col('Notas médicas', 'nota', notas, 'Sin notas')}${col('Indicaciones', 'indic', ind, 'Sin indicaciones')}</div>` +
-    (otras.length ? `<div class="xotras"><div class="xcol-h xotras-h"><span>Otras solicitudes previas<small>Recetas, laboratorio, gabinete y consentimientos</small></span><i>${otras.length}</i></div>${otras.map(item).join('')}</div>` : '');
+    (otras.length ? `<div class="xotras"><div class="xcol-h xotras-h"><span>Otras solicitudes previas</span><i>${otras.length}</i><small>Recetas, laboratorio, gabinete y consentimientos</small></div>${otras.map(item).join('')}</div>` : '');
 }
 function xHeroPinta() {
   const R = $('#expRoot'), p = X.pac; if (!R || !p) return;
@@ -4508,6 +4521,191 @@ document.addEventListener('click', async e => {
   document.head.appendChild(st);
 })();
 
+/* v1.16 · botón de paciente en el editor: vuelve a la hoja de datos (pide guardar si hay cambios) */
+async function edVolverHoja() {
+  const id = D.pac && D.pac.id; if (!id) return;
+  if (!await salirSinGuardar()) return;
+  D.dirty = false; await cerrarEditor();
+  if (!($('#dlgPac').open && H.pac && H.pac.id === id)) abrirHoja(id);
+}
+/* ---------- v1.16 · Acciones compactas: «Ver», Imprimir y Compartir con icono + menú ⋯ (Editar, Descargar, Cancelar, Borrar) ---------- */
+P.trash = '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>';
+const X_DOTS = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.9" style="fill:currentColor;stroke:none"/><circle cx="12" cy="12" r="1.9" style="fill:currentColor;stroke:none"/><circle cx="19" cy="12" r="1.9" style="fill:currentColor;stroke:none"/></svg>';
+const XB = (k, ico, l, a, txt) => `<button type="button" class="xb xb-${k}" ${a} title="${l}" aria-label="${l}">${ic(ico)}${txt ? '<span>' + l + '</span>' : ''}</button>`;
+function accionesX(d) {
+  return XB('view', 'eye', 'Ver', `data-rv="${d.id}"`, 1) + (d.est !== 'anulado' ? XB('print', 'print', 'Imprimir', `data-rp="${d.id}"`) : '')
+    + (puedeCompartir(d) ? XB('sh', 'share', 'Compartir', `data-rs="${d.id}"`) : '')
+    + `<button type="button" class="xb xb-more" data-xk="${d.id}" title="Más acciones" aria-label="Más acciones" aria-haspopup="menu" aria-expanded="false">${X_DOTS}</button>`;
+}
+const XM = { el: null, btn: null };
+function xMenuCerrar() {
+  if (XM.el) { try { XM.el.hidePopover && XM.el.hidePopover(); } catch (_) { } XM.el.remove(); }
+  if (XM.btn) XM.btn.setAttribute('aria-expanded', 'false');
+  XM.el = XM.btn = null;
+}
+function xMenuAbrir(btn) {
+  xMenuCerrar();
+  const enEd = !!btn.closest('#dlgDoc'), pac = enEd ? D.pac : X.pac; if (!pac) return;
+  const d = (pac.docs || []).find(x => x.id === btn.dataset.xk); if (!d) return;
+  const it = (ico, l, a, cls) => `<button type="button" role="menuitem" class="xm-i${cls ? ' ' + cls : ''}" ${a}>${ic(ico)}<span>${l}</span></button>`;
+  const an = d.est === 'anulado';
+  const m = document.createElement('div'); m.className = 'xm'; m.setAttribute('role', 'menu');
+  m.innerHTML = (an ? it('refresh', 'Restaurar', `data-rr="${d.id}"`) : it('edit', 'Editar', `data-re="${d.id}"`))
+    + it('dl', 'Descargar PDF', `data-rd="${d.id}"`)
+    + (an && !puedeBorrar() ? '' : '<i class="xm-sep"></i>')
+    + (an ? '' : it('x', 'Cancelar', `data-rc="${d.id}"`, 'xm-warn'))
+    + (puedeBorrar() ? it('trash', 'Borrar', `data-rbo="${d.id}"`, 'xm-bad') : '');
+  if ('popover' in m) m.popover = 'manual';
+  (btn.closest('dialog[open]') || document.body).appendChild(m);
+  try { m.showPopover && m.showPopover(); } catch (_) { }
+  XM.el = m; XM.btn = btn; btn.setAttribute('aria-expanded', 'true');
+  const r = btn.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
+  let top = r.bottom + 4; if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 4);
+  m.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px'; m.style.top = top + 'px';
+  m.onclick = async e => { const b = e.target.closest('.xm-i'); if (!b) return; e.stopPropagation(); xMenuCerrar(); await accionRegistro(b, enEd ? D.pac : X.pac, enEd); };
+  const f = m.querySelector('.xm-i'); if (f) f.focus({ preventScroll: true });
+}
+document.addEventListener('click', e => {
+  const k = e.target.closest && e.target.closest('[data-xk]');
+  if (k) { e.preventDefault(); e.stopPropagation(); if (XM.btn === k) xMenuCerrar(); else xMenuAbrir(k); return; }
+  /* tocar el nombre de la fila abre la vista previa, como en HJM */
+  const t = e.target.closest && e.target.closest('#xList .xdoc .xd-t');
+  if (t && !XM.el) { const v = t.parentNode.querySelector('[data-rv]'); if (v) { e.stopPropagation(); v.click(); } }
+}, true);
+document.addEventListener('pointerdown', e => { if (XM.el && !XM.el.contains(e.target) && !e.target.closest('[data-xk]')) xMenuCerrar(); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && XM.el) { e.preventDefault(); e.stopPropagation(); const b = XM.btn; xMenuCerrar(); if (b) b.focus(); } }, true);
+addEventListener('resize', () => xMenuCerrar());
+addEventListener('scroll', e => { if (XM.el && !XM.el.contains(e.target)) xMenuCerrar(); }, true);
+(function () {
+  const st = document.createElement('style');
+  st.textContent = `
+.xb{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:32px;min-width:32px;padding:0 8px;border:1px solid transparent;border-radius:9px;background:transparent;color:#4B5A6C;font:700 12.5px/1 var(--ui,system-ui);white-space:nowrap;cursor:pointer;flex:none}
+.xb .ic{width:17px;height:17px}
+.xb:hover,.xb:focus-visible,.xb[aria-expanded="true"]{background:#EEF2F7;border-color:#DCE3EC;color:#142B4A;outline:none}
+.xb-view{border-color:#D5DDE8;background:#fff;color:#1b2536;padding:0 11px}
+.xb-view:hover{background:#F4F6F9}
+.xb-sh{color:#16703F}.xb-sh:hover{background:#E8F6EE;border-color:#9ED6B5;color:#16703F}
+.xb-more .ic{width:18px;height:18px}
+.rec-a.xacts,.rec .rec-a{display:flex!important;flex-wrap:nowrap!important;align-items:center;justify-content:flex-end;gap:2px!important;margin:0!important;padding:0!important;width:auto!important;flex:none}
+.xm{position:fixed;inset:auto;margin:0;z-index:2147483000;min-width:190px;padding:5px;border:1px solid #DCE3EC;border-radius:12px;background:#fff;box-shadow:0 12px 32px rgba(20,30,45,.18);display:flex;flex-direction:column;gap:1px;animation:xmIn .12s ease-out;color:#1b2536}
+@keyframes xmIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.xm-i{display:flex;align-items:center;gap:10px;width:100%;margin:0;padding:9px 10px;border:0;border-radius:8px;background:transparent;color:#1b2536;font:600 13px var(--ui,system-ui);text-align:left;cursor:pointer}
+.xm-i .ic{width:17px;height:17px;flex:none}
+.xm-i:hover,.xm-i:focus-visible{background:#F1F4F7;outline:none}
+.xm-warn{color:#A12520}.xm-warn:hover,.xm-warn:focus-visible{background:#FFF3F2}
+.xm-bad{color:#B3261E}.xm-bad:hover,.xm-bad:focus-visible{background:#FDECEA}
+.xm-sep{display:block;height:1px;margin:4px 6px;background:#E6EAF0}
+/* editor: barra compacta */
+#docRoot>.ed-h{gap:8px;padding:10px 14px}
+#docRoot>.ed-h .t{min-width:0;flex:1}
+#docRoot>.ed-h .t b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.ed-acts{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;margin-left:auto}
+.eb{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:38px;min-width:38px;padding:0 9px;border:1px solid transparent;border-radius:11px;background:transparent;color:#3E4B5C;font:700 13.5px/1 var(--ui,system-ui);white-space:nowrap;cursor:pointer;flex:none;transition:background .12s,border-color .12s}
+.eb .ic{width:19px;height:19px}
+.eb:hover,.eb:focus-visible{background:#EEF2F7;border-color:#DCE3EC;color:#142B4A;outline:none}
+.eb-sh{color:#16703F}.eb-sh:hover{background:#E8F6EE;border-color:#9ED6B5;color:#16703F}
+.eb-save,.eb-main{padding:0 16px;margin-left:6px;border-radius:999px}
+.eb-save{background:#142B4A;color:#fff}.eb-save:hover,.eb-save:focus-visible{background:#0E2038;border-color:#0E2038;color:#fff}
+.eb-main{background:#fff;border-color:#C9D3E0;color:#142B4A}.eb-main:hover{background:#F4F6F9}
+.eb-pac{width:38px;padding:0;border-radius:50%;border-color:#DCE3EC;background:#F4F7FB;color:#142B4A}
+.eb-pac:hover{background:#E8EEF6;border-color:#C9D3E0}
+@media (max-width:640px){
+  #docRoot>.ed-h{flex-wrap:wrap;padding:8px 10px;padding-top:calc(8px + env(safe-area-inset-top));row-gap:6px}
+  #docRoot>.ed-h .t{flex-basis:calc(100% - 96px)}
+  #docRoot>.ed-h .ed-acts{order:3;width:100%;justify-content:flex-end}
+  #docRoot>.ed-h .eb{flex:none}
+  #docRoot>.ed-h .eb-save,#docRoot>.ed-h .eb-main{flex:1;max-width:200px}
+}
+#expRoot .xdoc .xd-t small b{display:inline;font-size:inherit}
+#expRoot .xdx{position:relative}
+#expRoot .xdx-h{position:absolute;top:5px;right:10px;margin:0;z-index:1}
+#expRoot .xdx-h>b{display:none}
+#expRoot .xdx-h small{font-size:11px}
+#expRoot .xdx-f>span{min-height:22px}
+@media (max-width:640px){#expRoot .tools .sel{flex:1 1 0;min-width:0}#expRoot .tools .seg button{padding:5px 9px}#expRoot .dbl-bar small{display:none}#expRoot .dbl-bar:has(#xDbl:checked) small{display:inline}#expRoot .xdx-h small{display:none}}
+/* registros previos del editor: título y botones en un renglón */
+#docRoot .two>*,#docRoot .side,#docRoot .side-card{min-width:0}
+@media (max-width:640px){#docRoot>.ed-h .t b{white-space:normal}}
+.rec{display:flex;align-items:center;gap:8px;padding:7px 8px 7px 11px!important}
+.rec .rec-t{flex:1;min-width:0}.rec .rec-t b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Archivo clínico compacto */
+#expRoot>.dlg-h{padding:10px 16px;gap:8px}
+#expRoot .ar-hero2{gap:10px;min-width:0}
+#expRoot .ar-hero2 .ar-hi{width:34px;height:34px;border-radius:10px}
+#expRoot .ar-hero2 .ar-hi .ic{width:19px;height:19px}
+#expRoot .ar-hero2>div{min-width:0}
+#expRoot .ar-hero2 .fcat{font-size:10px;letter-spacing:.06em}
+#expRoot .ar-hero2>div>b{font-size:16.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+#expRoot .ar-stats{margin-top:2px;gap:4px}
+#expRoot .ar-stats span{padding:1px 7px;font-size:11px}
+#expRoot>.dlg-h .acts .btn{height:36px;min-height:36px;padding:0 13px;font-size:13px}
+#expRoot>.dlg-h .x{width:36px;height:36px}
+#expRoot>.dlg-b{padding:10px 16px 14px}
+#expRoot .xhead{margin-bottom:8px;gap:6px}
+#expRoot .xhead .chip{padding:2px 9px;font-size:11.5px}
+#expRoot .x-res.xchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#expRoot .x-res.xchips .chip{white-space:normal;max-width:100%}
+#expRoot .xdx{margin-top:8px;padding:8px 10px;border-radius:12px}
+#expRoot .xdx-h{margin-bottom:4px;min-height:0}
+#expRoot .xdx-h b{font-size:13px}
+#expRoot .xdx-h .gm-gen{height:28px;padding:0 10px!important;font-size:12.5px}
+#expRoot .xdx-g{gap:8px}
+#expRoot .xdx-f{gap:2px}
+#expRoot .xdx-f>span{font-size:11px}
+#expRoot .xdx-f textarea,#expRoot .xdx-f input{padding:6px 9px;font-size:13px;border-radius:9px;min-height:34px}
+#expRoot .xdx-f textarea{resize:none;overflow:hidden;field-sizing:content;max-height:120px}
+#expRoot .xdx-q{width:17px;height:17px;font-size:11px}
+#expRoot .tools{gap:8px;margin:0 0 6px;flex-wrap:nowrap}
+#expRoot .tools .search{min-width:0;flex:1 1 200px}
+#expRoot .tools .search input{height:36px;min-height:36px;padding-top:0;padding-bottom:0;font-size:13.5px}
+#expRoot .tools .sel{height:36px;flex:none;padding:0 4px 0 10px}
+#expRoot .tools .sel select{font-size:13px;padding:4px 2px}
+#expRoot .tools .seg{padding:3px!important;flex:none}
+#expRoot .tools .seg button{padding:5px 12px;font-size:12.5px}
+#expRoot .filters{gap:6px;margin:0 0 8px}
+#expRoot .filters button{padding:4px 10px;font-size:12.5px;gap:6px}
+#expRoot .filters button i{font-size:11px;padding:0 6px}
+#expRoot .dbl-bar{padding:5px 10px;margin:0 0 8px;gap:4px 10px;font-size:13px}
+#expRoot .dbl-bar label{font-size:13px}
+#expRoot .dbl-bar small{font-size:12px}
+#expRoot .xcols{gap:10px}
+#expRoot .xcol-h{margin:2px 2px 6px;font-size:12.5px;gap:6px}
+#expRoot .xcol-h .ic{width:16px;height:16px}
+#expRoot .xcol-h i{font-size:11px;padding:0 7px}
+#expRoot .xcol .empty{padding:10px;font-size:12.5px;border-radius:12px}
+#expRoot .xcol .empty b{font-size:13px;font-weight:600}
+#expRoot .xotras{margin-top:10px;padding-top:8px}
+#expRoot .xotras-h{flex-wrap:wrap;row-gap:0}
+#expRoot .xotras-h small{display:inline;font-size:11.5px;font-weight:500;color:var(--mute)}
+#expRoot .xdoc,#expRoot .xcol .xdoc{flex-wrap:nowrap!important;gap:10px;padding:6px 6px 6px 10px;margin-bottom:6px;border-radius:12px!important;align-items:center}
+#expRoot .xdoc .ti{width:28px;height:28px;border-radius:8px}
+#expRoot .xdoc .ti .ic{width:16px;height:16px}
+#expRoot .xdoc .xd-t{min-width:0!important;flex:1 1 auto;cursor:pointer}
+#expRoot .xdoc .xd-t b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#expRoot .xdoc .xd-t small{font-size:11.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#expRoot .xdoc.anul .xd-t small{white-space:normal}
+#expRoot .xdoc:hover{border-color:#C9D3E0!important}
+#expRoot .xcol .xdoc .rec-a{width:auto;padding-left:0}
+@media (max-width:900px){#expRoot .tools{flex-wrap:wrap}#expRoot .tools .search{flex:1 1 100%}#expRoot .tools .sel{flex:1 1 auto}#expRoot .xdx-g{grid-template-columns:1fr 1fr}#expRoot .xdx-dx{grid-column:1/-1}}
+@media (max-width:640px){
+  #expRoot>.dlg-h{padding:8px 10px;padding-top:calc(8px + env(safe-area-inset-top))}
+  #expRoot>.dlg-h .acts{display:flex;gap:6px;width:100%}
+  #expRoot>.dlg-h .acts .btn{flex:1;height:34px;min-height:34px;padding:0 8px;font-size:12.5px}
+  #expRoot>.dlg-b{padding:8px 8px 12px}
+  #expRoot .xhead .chip{font-size:11px}
+  #expRoot .xdx-g{grid-template-columns:1fr 1fr;gap:6px}
+  #expRoot .filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-left:-8px;margin-right:-8px;padding:0 8px}
+  #expRoot .filters::-webkit-scrollbar{display:none}
+  #expRoot .filters button{flex:none}
+  #expRoot .xdoc,#expRoot .xcol .xdoc{gap:8px;padding:5px 4px 5px 8px}
+  #expRoot .xb-view{padding:0 8px}
+  #expRoot .xb{min-width:30px;height:30px;padding:0 6px}
+}
+@media (max-width:380px){#expRoot .xb-view span{display:none}#expRoot .xb-view{padding:0 6px}}
+@media print{.xm{display:none!important}}`;
+  document.head.appendChild(st);
+})();
+
 /* ---------- Diagnóstico, CIE-11 y etapificación (editables; «Actualizar» con Gemini) ---------- */
 const IA_DX = 'Eres cirujano oncólogo en México y codificas diagnósticos para el expediente personal de un cirujano. Hoy es {HOY}. Recibes el DIAGNÓSTICO ESCRITO POR EL MÉDICO (tómalo como base y respétalo) y el EXPEDIENTE sin identificadores (notas, historia clínica, cirugías, archivos transcritos). Actualiza y completa el diagnóstico con lo que el expediente documente (histología, grado, localización, lateralidad, inmunohistoquímica clave, «Postoperado de [procedimiento] DD.MM.AA» si aplica). Nunca inventes datos que no estén escritos.\nDevuelve SOLO JSON con estas claves:\n- "dx": el diagnóstico principal en MAYÚSCULAS, una sola línea, SIN la etapa (va en su propio campo). Si hay más de un diagnóstico relevante, únelos con « + ».\n- "cie11_codigo": código CIE-11 (MMS) más específico del diagnóstico principal (p. ej. «2B92.0»).\n- "cie11_titulo": título del código CIE-11 en español.\n- "oncologico": true si el diagnóstico principal es una neoplasia maligna (o in situ); false si no.\n- "etapa": si es oncológico y el expediente tiene datos suficientes, la etapa con el sistema vigente (AJCC 8.ª edición, FIGO para ginecológicos, u otro propio del tumor) en el formato «EC IIIB · cT3 N1 M0 (AJCC 8.ª)» con prefijo c, p o yp según corresponda; si es oncológico pero faltan datos, exactamente «No etapificable»; si no es oncológico, exactamente «No oncológico».\n- "explicacion": 2 a 5 renglones en español claro: por qué esa T, N y M y ese estadio, citando el estudio o reporte y su fecha (DD.MM.AA); si es «No etapificable», qué dato falta para etapificar; si es «No oncológico», una línea que lo justifique.';
 const XDX = { busy: false, por: false };
@@ -4517,7 +4715,7 @@ function xDxPinta() {
   const xr = host.querySelector('.x-res'); if (xr) [...xr.children].forEach(c => { const s = c.querySelector('small'); if (s && s.textContent === 'Diagnóstico') c.remove(); });
   const d = p.datos || {}, ro = !esMedico();
   host.insertAdjacentHTML('beforeend', `<div class="xdx" id="xDx"><div class="xdx-h"><b>Diagnóstico</b>${d.dxAct ? `<small>Actualizado ${esc(d.dxAct)}</small>` : ''}<span class="grow"></span>${ro ? '' : GM_BTN(XDX.busy ? 'Actualizando…' : 'Actualizar', 'data-xdx="act"' + (XDX.busy ? ' disabled' : ''))}</div>
-    <div class="xdx-g"><label class="xdx-f xdx-dx"><span>Diagnóstico</span><textarea data-xd="dx" rows="2" class="up"${ro ? ' disabled' : ''} placeholder="Escribe el diagnóstico; «Actualizar» lo completa con el expediente">${esc(d.dx || '')}</textarea></label>
+    <div class="xdx-g"><label class="xdx-f xdx-dx"><span>Diagnóstico</span><textarea data-xd="dx" rows="1" class="up"${ro ? ' disabled' : ''} placeholder="Escribe el diagnóstico; «Actualizar» lo completa con el expediente">${esc(d.dx || '')}</textarea></label>
     <label class="xdx-f"><span>CIE-11</span><input data-xd="cie11" class="up"${ro ? ' disabled' : ''} value="${esc(d.cie11 || '')}" placeholder="Código · título"></label>
     <label class="xdx-f"><span>Etapificación ${d.etapaPor ? `<button type="button" class="xdx-q" data-xdx="por" title="¿Por qué esta etapa?" aria-label="¿Por qué esta etapa?">?</button>` : ''}</span><input data-xd="etapa"${ro ? ' disabled' : ''} value="${esc(d.etapa || '')}" placeholder="EC · TNM, No etapificable o No oncológico"></label></div>
     <div class="xdx-por"${XDX.por && d.etapaPor ? '' : ' hidden'}>${esc(d.etapaPor || '')}</div></div>`);
