@@ -325,6 +325,12 @@ table.tb td{padding:8px;border-bottom:1px solid #EEF1F5;vertical-align:top}
 /* encabezado de documentos (como el index original): título a la izquierda, acciones a la derecha */
 .dlg-h .fcat{display:block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dlg-h .acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+/* Vista previa: los botones bajan a su propio renglón si no caben junto al título (sin empalmarse) */
+#verRoot .dlg-h{flex-wrap:wrap;position:relative;padding-right:64px;row-gap:10px}
+#verRoot .dlg-h .t{flex:1 1 300px}#verRoot .dlg-h .t b{flex-wrap:wrap;row-gap:4px}
+#verRoot .dlg-h .acts{flex:0 1 auto;margin-left:auto}
+@media (min-width:641px){#verRoot .dlg-h .x{position:absolute;right:14px;top:14px}}
+@media (max-width:640px){#verRoot .dlg-h{padding-right:12px}#verRoot .dlg-h .t{flex-basis:calc(100% - 50px)}}
 .rstate{display:inline-flex;align-items:center;padding:3px 8px;border:1px solid #D4D7DB;border-radius:7px;font-size:11px;font-weight:650;background:#ECEDEE;color:#4F5051}
 .rstate.ok{background:#E9F6EE;border-color:#bfe3cc;color:#1f6b3d}.rstate.warn{background:#FFF6E0;border-color:#f0d9a0;color:#7a5600}.rstate.bad{background:#FDECEA;border-color:#efc6c1;color:#a12520}
 .btn.save{background:#636465;border-color:#636465;color:#fff;border-radius:99px}.btn.save:hover{background:#525354}
@@ -812,7 +818,7 @@ header.top .brand .pinza{margin-left:auto!important;margin-right:auto!important;
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.14', APP_FECHA = '16.12.26';
+const APP_VERSION = '1.15', APP_FECHA = '16.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth (proyecto Expediente JCF)
 
@@ -2670,10 +2676,12 @@ function lineaPaciente(pac, d, receta) {
 }
 function firmaBloque() { return ''; }
 /* Hoja carta vacía (encabezado, renglones del paciente, pie y marca de agua) */
+/* Receta y solicitudes se entregan al paciente: sin la leyenda de confidencialidad (solo «Página X de Y») */
+const DOC_PACIENTE = ['receta', 'lab', 'gab'];
 function hojaCarta(pac, d, cuerpo, n, tot) {
   const sello = selloDe(d);
   return `<div class="x-page${d.tipo === 'consent' && CONS_Z ? ' cz' + CONS_Z : ''}"><div class="x-wm"></div>${sello ? `<div class="x-sello">${sello}</div>` : ''}<div class="x-in">${membrete(d.sede, 'larga')}${lineaPaciente(pac, d)}
-    <div class="x-body">${cuerpo || ''}</div>${piePagina('larga')}<div class="x-pn">${tot ? `Página ${n} de ${tot} · ` : ''}Documento confidencial · NOM-004-SSA3-2012</div></div></div>`;
+    <div class="x-body">${cuerpo || ''}</div>${piePagina('larga')}<div class="x-pn">${[tot ? `Página ${n} de ${tot}` : '', DOC_PACIENTE.includes(d.tipo) ? '' : 'Documento confidencial · NOM-004-SSA3-2012'].filter(Boolean).join(' · ')}</div></div></div>`;
 }
 function mediaIndic(pac, d, cuerpo) {
   const sello = selloDe(d);
