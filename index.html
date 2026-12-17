@@ -297,6 +297,7 @@ table.tb td{padding:8px;border-bottom:1px solid #EEF1F5;vertical-align:top}
 #cargando[popover]:not(:popover-open){display:none}
 .toast{background:#1f2d42;color:#fff;border-radius:12px;padding:11px 16px;font-size:13.5px;box-shadow:0 10px 30px -10px rgba(0,0,0,.5);max-width:90vw}
 .toast.ok{background:#1d6b41}.toast.bad{background:#9b2f2f}.toast.warn{background:#8a5c00}
+.toast.toast-a{display:flex;align-items:center;gap:14px;pointer-events:auto}.toast-b{background:none;border:0;color:#9fd3ff;font:inherit;font-weight:800;text-transform:uppercase;letter-spacing:.04em;font-size:12.5px;padding:4px 2px;cursor:pointer}.toast-b:hover{text-decoration:underline}
 
 /* ---------- Acceso ---------- */
 #gate{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:radial-gradient(1200px 600px at 70% 10%,#2A4066,#142B4A 60%,#0E1F38);padding:20px}
@@ -818,7 +819,7 @@ header.top .brand .pinza{margin-left:auto!important;margin-right:auto!important;
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.17', APP_FECHA = '17.12.26';
+const APP_VERSION = '1.18', APP_FECHA = '17.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth (proyecto Expediente JCF)
 
@@ -919,10 +920,15 @@ function alFrente(el, on) {
   try { if (el.matches(':popover-open')) el.hidePopover(); } catch (_) { }
   if (on) try { el.showPopover(); } catch (_) { }
 }
-function toast(msg, kind) {
+/* v1.18 · como HJM: el aviso puede traer acciones («Deshacer»); con acción dura más y se puede tocar */
+function toast(msg, kind, opt) {
   const t = document.createElement('div'); t.className = 'toast ' + (kind || ''); t.textContent = msg;
-  const c = $('#toasts'); c.appendChild(t); alFrente(c, true);
-  setTimeout(() => { t.remove(); if (!c.children.length) alFrente(c, false); }, kind === 'bad' ? 6500 : 3200);
+  const c = $('#toasts'), acts = (opt && opt.actions) || [];
+  let tm = 0; const quita = () => { clearTimeout(tm); t.remove(); if (!c.children.length) alFrente(c, false); };
+  if (acts.length) { t.classList.add('toast-a'); acts.forEach(a => { const b = document.createElement('button'); b.type = 'button'; b.className = 'toast-b'; b.textContent = a.label; b.onclick = () => { quita(); try { a.fn(); } catch (_) { } }; t.appendChild(b); }); }
+  c.appendChild(t); alFrente(c, true);
+  tm = setTimeout(() => { quita(); if (opt && opt.onEnd) try { opt.onEnd(); } catch (_) { } }, (opt && opt.ms) || (acts.length ? 7000 : kind === 'bad' ? 6500 : 3200));
+  return quita;
 }
 /* Aviso de «cargando» que bloquea la pantalla y evita dobles clics */
 let CARG = 0;
@@ -1130,10 +1136,19 @@ async function leerPac(id, fresco) {
     if (fresco && !COLA.has(id) && Date.now() - (c.t || 0) > 60000) refrescarPac(id);
     return c.pac;
   }
-  const r = await call('dcLeer', id);
-  const pac = JSON.parse(r.content); PAC.set(id, { pac, mod: r.mod, t: Date.now() });
-  return pac;
+  /* v1.18 · una sola lectura en curso por paciente (la de «tocar» y la de abrir se comparten) */
+  if (LEYENDO.has(id)) return await LEYENDO.get(id);
+  const pr = call('dcLeer', id).then(r => { const pac = JSON.parse(r.content); if (!PAC.has(id)) PAC.set(id, { pac, mod: r.mod, t: Date.now() }); return PAC.get(id).pac; });
+  LEYENDO.set(id, pr); try { return await pr; } finally { LEYENDO.delete(id); }
 }
+const LEYENDO = new Map();
+/* v1.18 · como HJM: al TOCAR un paciente (no al pasar el cursor) ya empieza a leerse su expediente, así abre más rápido. Sin lecturas extra: es la misma que se haría al abrir. */
+['pointerdown', 'touchstart'].forEach(t => document.addEventListener(t, e => {
+  const el = e.target.closest && e.target.closest('[data-row],[data-hoja],[data-exp],[data-fmtp],[data-fp],[data-cbp],[data-nota]'); if (!el) return;
+  const id = el.dataset.row || el.dataset.hoja || el.dataset.exp || el.dataset.fmtp || el.dataset.fp || el.dataset.cbp || el.dataset.nota;
+  if (!id || PAC.has(id) || LEYENDO.has(id) || !S.ses) return;
+  leerPac(id).catch(() => { });
+}, { capture: true, passive: true }));
 async function refrescarPac(id) {
   try { const r = await call('dcLeer', id); if (COLA.has(id)) return; const c = PAC.get(id); if (c && c.mod === r.mod) { c.t = Date.now(); return; }
     PAC.set(id, { pac: JSON.parse(r.content), mod: r.mod, t: Date.now() }); } catch (_) { }
@@ -1543,6 +1558,7 @@ async function citaADoc(tipo, e, docTipo, sub) {
 }
 /* La agenda cambia en pantalla al instante; el servidor se actualiza detrás, en orden */
 const AG_COLA = { quirofano: Promise.resolve(), consulta: Promise.resolve() }, AG_PEND = { quirofano: 0, consulta: 0 };
+const AG_DIFERIDO = new Set();
 function cambiarAg(tipo, cambios) {
   const it = S.ag[tipo].items = S.ag[tipo].items || {};
   cambios.forEach(c => { if (c.op === 'del') { delete it[c.id]; return; } const e = it[c.id] = it[c.id] || { id: c.id }; Object.entries(c.set || {}).forEach(([k, v]) => { if (v === '' || v == null) delete e[k]; else e[k] = v; }); });
@@ -1551,7 +1567,7 @@ function cambiarAg(tipo, cambios) {
   const p = AG_COLA[tipo].catch(() => { }).then(async () => {
     for (let n = 0; ; n++) {
       if (window.chipsPinta) chipsPinta();
-      try { const r = await call('dcAgendaCambiar', tipo, cambios); if (AG_PEND[tipo] === 1) { S.ag[tipo] = r; if (S.tab === tipo && !ocupado()) pintaAgenda(tipo); } return r; }
+      try { const r = await call('dcAgendaCambiar', tipo, cambios); if (AG_PEND[tipo] === 1) { S.ag[tipo] = r; if (r && r.items) AG_DIFERIDO.forEach(x => delete r.items[x]); if (S.tab === tipo && !ocupado()) pintaAgenda(tipo); } return r; }
       catch (e) { if (n >= 3) { toast('No se pudo guardar el cambio en la agenda: ' + e.message, 'bad'); refrescarAgendas(); throw e; } await sleep(1500 * (n + 1)); }
     }
   }).finally(() => { AG_PEND[tipo]--; PENDIENTES--; syncPill(); });
@@ -1646,8 +1662,12 @@ async function abrirCita(tipo, e, pre = {}) {
   root.onclick = async ev => {
     if (ev.target.closest('[data-x]')) { d.close(); return; }
     if (ev.target.closest('[data-del]')) {
-      if (!await ask({ title: 'Eliminar entrada', text: 'Se eliminará esta entrada de la agenda. ¿Continuar?', ok: 'Eliminar', danger: true })) return;
-      cambiarAg(tipo, [{ id: e.id, op: 'del' }]).catch(() => { }); d.close(); toast('Entrada eliminada');
+      /* v1.18 · sin «¿Seguro?»: desaparece al instante y se borra en el servidor (y en Google Calendar) solo si no se toca «Deshacer» */
+      const it = S.ag[tipo].items || {}, guard = clone(it[e.id] || e); delete it[e.id]; if (S.tab === tipo) pintaAgenda(tipo); if (window.chipsPinta) chipsPinta(); d.close();
+      AG_DIFERIDO.add(e.id); PENDIENTES++; syncPill();
+      let des = false; const fin = () => { if (!AG_DIFERIDO.delete(e.id)) return; PENDIENTES--; syncPill(); };
+      toast('Entrada eliminada', 'ok', { actions: [{ label: 'Deshacer', fn: () => { des = true; fin(); (S.ag[tipo].items = S.ag[tipo].items || {})[e.id] = guard; if (S.tab === tipo) pintaAgenda(tipo); if (window.chipsPinta) chipsPinta(); toast('Entrada recuperada', 'ok'); } }],
+        onEnd: () => { if (des) return; fin(); cambiarAg(tipo, [{ id: e.id, op: 'del' }]).catch(() => { }); } });
       return;
     }
     if (!ev.target.closest('[data-ok]')) return;
@@ -3060,12 +3080,17 @@ const sedeDef = () => prefsJ().sedeDef || '';
 /* ---------- Borrar un documento por completo (solo si está permitido en Configuración) ---------- */
 async function borrarDoc(pacId, d) {
   if (!puedeBorrar()) return;
-  if (!await ask({ title: 'Borrar ' + tituloDoc(d).toLowerCase(), text: 'Se borrará por completo del archivo clínico y no se puede deshacer. Si solo quieres invalidarlo, usa «Cancelar».', ok: 'Borrar', danger: true })) return;
+  /* v1.18 · sin «¿Seguro?»: se borra al instante y el aviso trae «Deshacer» (como HJM) */
   const pac = mutarPac(pacId, p => { p.docs = (p.docs || []).filter(x => x.id !== d.id); p.borrados = (p.borrados || []).concat(d.id); }, { accion: 'borrar documento', detalle: d.tipo });
   if ($('#dlgExp').open && X.pac && X.pac.id === pacId) { X.pac = clone(pac); pintaExp(true); }
   if ($('#dlgDoc').open && D.pac && D.pac.id === pacId) { if (D.doc.id === d.id) $('#dlgDoc').close(); else { D.pac = clone(pac); pintaEditor(); } }
   if ($('#dlgPac').open && H.pac && H.pac.id === pacId) { H.pac.docs = clone(pac.docs); hjResumen(); }
-  toast('Documento borrado', 'ok');
+  toast('Documento borrado', 'ok', { actions: [{ label: 'Deshacer', fn: () => {
+    const dd = clone(d); dd.mod = Date.now();
+    const p2 = mutarPac(pacId, p => { p.borrados = (p.borrados || []).filter(x => x !== dd.id); p.docs = (p.docs || []).filter(x => x.id !== dd.id).concat(dd); }, { accion: 'restaurar documento borrado', detalle: dd.tipo });
+    if ($('#dlgExp').open && X.pac && X.pac.id === pacId) { X.pac = clone(p2); pintaExp(true); }
+    if ($('#dlgPac').open && H.pac && H.pac.id === pacId) { H.pac.docs = clone(p2.docs); hjResumen(); }
+    toast('Documento recuperado', 'ok'); } }] });
 }
 
 /* ---------- Acceso rápido a los formatos (desde Archivo Clínico) ---------- */
@@ -3399,12 +3424,16 @@ async function verArchivo(id) {
       a.desc = nd.toUpperCase(); a.mod = Date.now(); { const aid = a.id, ds = a.desc, nv = mutarPac(ARQ.pac.id, x => { const y = (x.archivos || []).find(z => z.id === aid); if (y) { y.desc = ds; y.mod = Date.now(); } }, { accion: 'editar archivo' }, ARQ.pac); ARQ.pac.archivos = nv.archivos; } if (ARQ.onSave) ARQ.onSave(ARQ.pac); d.close(); pintaArchivos(ARQ.cont, ARQ.pac, ARQ.onSave); return;
     }
     if (b.dataset.v === 'del') {
-      if (!await ask({ title: 'Quitar archivo', text: 'Se quitará del expediente (queda en la papelera de Drive 30 días). ¿Continuar?', ok: 'Quitar', danger: true })) return;
+      /* v1.18 · sin «¿Seguro?»: se quita al instante con «Deshacer»; el archivo de Drive se manda a la papelera hasta que se acaba el aviso */
       a.borrado = { ts: Date.now(), por: S.ses.email };
       try { a.mod = Date.now(); const pid = ARQ.pac.id, fid = a.fid, aid = a.id, bor = a.borrado;
         const nv = mutarPac(pid, x => { const y = (x.archivos || []).find(z => z.id === aid); if (y) { y.borrado = bor; y.mod = a.mod; } }, { accion: 'quitar archivo' }, ARQ.pac);
-        ARQ.pac.archivos = nv.archivos; if (ARQ.onSave) ARQ.onSave(ARQ.pac); d.close(); pintaArchivos(ARQ.cont, ARQ.pac, ARQ.onSave); toast('Archivo quitado', 'ok');
-        if (fid) call('dcArchivoBorrar', pid, fid).catch(() => { }); }
+        ARQ.pac.archivos = nv.archivos; if (ARQ.onSave) ARQ.onSave(ARQ.pac); d.close(); pintaArchivos(ARQ.cont, ARQ.pac, ARQ.onSave);
+        const cont = ARQ.cont, onS = ARQ.onSave, pac0 = ARQ.pac;
+        toast('Archivo quitado', 'ok', { actions: [{ label: 'Deshacer', fn: () => {
+          const n2 = mutarPac(pid, x => { const y = (x.archivos || []).find(z => z.id === aid); if (y) { delete y.borrado; y.mod = Date.now(); } }, { accion: 'recuperar archivo' }, pac0);
+          if (ARQ.pac && ARQ.pac.id === pid) { ARQ.pac.archivos = n2.archivos; if (onS) onS(ARQ.pac); if (cont && cont.isConnected) pintaArchivos(cont, ARQ.pac, onS); }
+          toast('Archivo recuperado', 'ok'); } }], onEnd: () => { if (fid) call('dcArchivoBorrar', pid, fid).catch(() => { }); } }); }
       catch (er) { delete a.borrado; toast(er.message, 'bad'); }
     }
   };
@@ -4864,6 +4893,52 @@ document.addEventListener('click', async ev => { if (!ev.target.closest('#btnIns
     : ['En Chrome abre el menú <b>⋮</b> (arriba a la derecha).', 'Elige <b>Transmitir, guardar y compartir › Instalar página como aplicación</b> (o el ícono de instalar en la barra de dirección).', 'Confirma con <b>Instalar</b>. En Safari de Mac: menú Archivo › <b>Agregar al Dock</b>.'];
   await ask({ title: 'Instalar como aplicación', html: `<ol class="inst">${pasos.map(p => `<li>${p}</li>`).join('')}</ol><p class="muted" style="font-size:12.5px;margin:8px 0 0">${ios ? 'En iPhone la instalación siempre se hace desde el botón Compartir; Apple no muestra un aviso automático.' : 'Si ya está instalada, ábrela desde tus aplicaciones.'}</p>`, ok: 'Entendido', cancel: '' });
 });
+
+/* ---------- v1.18 · Teclado (como HJM): ↑↓ y Enter en los buscadores de pacientes; Ctrl+P imprime el documento abierto; Ctrl+S guarda ---------- */
+(function () {
+  const BUSCA = { arQ: '#arList .prow-click', hoQ: '#hoList .prow', frQ: '#frL .fr-p', cbQ: '#cbL .fr-p' };
+  const filas = id => [...document.querySelectorAll(BUSCA[id])].filter(x => x.offsetParent);
+  document.addEventListener('input', e => { if (e.target && BUSCA[e.target.id]) e.target._kb = -1; }, true);
+  document.addEventListener('keydown', e => {
+    const inp = e.target; if (!inp || !BUSCA[inp.id] || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter' && e.key !== 'Escape') return;
+    const l = filas(inp.id); let i = inp._kb == null ? -1 : inp._kb; if (i >= l.length) i = -1;
+    const marca = n => { l.forEach((x, k) => x.classList.toggle('kbsel', k === n)); inp._kb = n; if (n >= 0) l[n].scrollIntoView({ block: 'nearest' }); };
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (!l.length) return; e.preventDefault(); marca(e.key === 'ArrowDown' ? Math.min(l.length - 1, i + 1) : Math.max(-1, i - 1)); return; }
+    if (e.key === 'Escape') { if (i >= 0) { e.preventDefault(); e.stopPropagation(); marca(-1); } return; }
+    if (i < 0 || !l[i]) return; /* Enter sin fila marcada: sigue igual que antes */
+    e.preventDefault(); e.stopPropagation();
+    const r = l[i];
+    if (inp.id === 'arQ') abrirHoja(r.dataset.row);
+    else if (inp.id === 'hoQ') { const b = r.querySelector('[data-exp]'); if (b) b.click(); }
+    else r.click();
+  }, true);
+  const vis = b => b && b.offsetParent && !b.disabled && !b.closest('[hidden]');
+  function botonImprimir() {
+    const dl = [...document.querySelectorAll('dialog[open]')].pop();
+    if (dl) {
+      const b = [...dl.querySelectorAll('[data-vp],[data-a="print"],#hjHcPrev,[data-v="print"]')].find(vis);
+      return b || null;
+    }
+    return [...document.querySelectorAll('#hoPrint,#agPrint')].find(vis) || null;
+  }
+  addEventListener('keydown', e => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+    const k = String(e.key).toLowerCase();
+    if (k === 'p') {
+      e.preventDefault(); e.stopPropagation();
+      const b = botonImprimir(); if (b) b.click(); else toast('Abre un documento para imprimirlo', 'warn');
+    } else if (k === 's') {
+      const dl = [...document.querySelectorAll('dialog[open]')].pop(); if (!dl) return;
+      const b = [...dl.querySelectorAll('[data-a="save"]')].find(vis);
+      if (b) { e.preventDefault(); e.stopPropagation(); b.click(); return; }
+      if (dl.id === 'dlgPac' && typeof hjGuardar === 'function') { e.preventDefault(); e.stopPropagation(); hjGuardar(false); }
+    }
+  }, true);
+  const st = document.createElement('style');
+  st.textContent = '.prow.kbsel,.fr-p.kbsel{border-color:var(--navy)!important;box-shadow:0 0 0 2px rgba(20,43,74,.18)}';
+  document.head.appendChild(st);
+})();
 
 </script>
 </body>
