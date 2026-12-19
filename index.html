@@ -854,7 +854,7 @@ header.top .brand .pinza{margin-left:auto!important;margin-right:auto!important;
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.30', APP_FECHA = '19.12.26';
+const APP_VERSION = '1.31', APP_FECHA = '19.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth (proyecto Expediente JCF)
 
@@ -6025,6 +6025,202 @@ dialog.uns-dlg .uns-b button:focus-visible{outline:3px solid #3075AF;outline-off
   { const _pm = pintaMesAg; pintaMesAg = function (tipo) { const r = _pm.apply(this, arguments); try { agrupa($('#agPendL'), tipo); } catch (e) { console.error(e); } return r; }; }
 })();
 
+/* =====================================================================
+   v1.31 · Archivo clínico con el diseño de HJM: encabezado limpio, diagnóstico y etapa en línea,
+   «Agregar a Expediente», Por fecha / Por tipo, grupos por mes que se contraen y filas con vista previa.
+   Los archivos subidos (estudios, links) entran en la línea del tiempo; el filtro «Archivos» conserva la galería.
+   ===================================================================== */
+if (X.vista === 'col') X.vista = 'fecha';
+X.cerr = new Set();
+const X_MES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+const xGrupoTipo = t => X_NOTAS.includes(t) ? 'nota' : t === 'indic' ? 'indic' : t === 'consent' ? 'cons' : t === 'arch' ? 'arch' : 'sol';
+const xPlano = v => String(v == null ? '' : v).replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+function xPrevia(d) { try { return xPlano(camposDoc(d).map(x => x[1]).join(' · ')).slice(0, 260); } catch (_) { return ''; } }
+pintaExp = async function (primera) {
+  if (!primera && X.pac && PAC.has(X.pac.id)) X.pac = clone(PAC.get(X.pac.id).pac);
+  if (X.vista === 'col') X.vista = 'fecha';
+  const p = X.pac, dd = p.datos || {}, h = p.hosp || {};
+  const docs = (p.docs || []).filter(x => x.est !== 'nuevo'), arch = (p.archivos || []).filter(a => !a.borrado);
+  const cnt = k => k === 'todo' ? docs.length + arch.length : k === 'arch' ? arch.length : docs.filter(x => x.tipo === k).length;
+  const sub = [nombreDe(dd), dd.fnac ? edad(dd.fnac).toLowerCase() : '', dd.sexo ? (SEXO[dd.sexo] || '').toLowerCase() : '',
+    h.activo ? (sedeNom(h.sede) || 'Hospitalizado') + (h.cama ? ' · cama ' + h.cama : '') + (h.fIngreso ? ' desde ' + dmy(h.fIngreso) : '') : 'Consulta externa', dd.tel1 ? 'Tel. ' + dd.tel1 : ''].filter(Boolean);
+  const filt = X_FILT.map(([k, l]) => [k, k === 'arch' ? 'Archivos' : l]).filter(([k]) => k === 'todo' || cnt(k));
+  $('#expRoot').innerHTML = `<div class="dlg-h xh2"><div class="t"><b>Archivo clínico</b><small>${sub.map(esc).join(' · ')}</small></div>
+    <div class="acts">${esMedico() ? `<button type="button" class="btn xadd" data-xadd>${ic('clip')}<span>Agregar a Expediente</span></button>` : ''}<button class="btn" data-fmtp="${p.id}">${ic('plus')}Formatos</button><button class="btn" data-hoja="${p.id}">${ic('grid')}Hoja de datos</button></div><button class="x" data-xx aria-label="Cerrar">✕</button></div>
+  <div class="dlg-b">${dd.alergias ? `<div class="xal">${ic('warn')}<span>Alergias: <b>${esc(dd.alergias)}</b></span></div>` : ''}
+    <div class="xhead xtop"><div class="xtop-dx"></div></div>
+    <div class="tools"><label class="search">${ic('search')}<input type="search" id="xQ" placeholder="Buscar fecha, tipo o contenido…" value="${esc(X.q)}"></label>
+      <label class="sel"><select id="xOrd"><option value="desc">Más recientes primero</option><option value="asc">Más antiguos primero</option></select></label>
+      <button type="button" class="btn xcontr" data-xcontr>Contraer todo</button>
+      <div class="seg"><button data-vista="fecha" class="${X.vista !== 'tipo' ? 'on' : ''}">Por fecha</button><button data-vista="tipo" class="${X.vista === 'tipo' ? 'on' : ''}">Por tipo</button></div></div>
+    <div class="filters">${filt.map(([k, l]) => `<button data-xf="${k}" class="${X.f === k ? 'on' : ''}">${esc(l)} <i>${cnt(k)}</i></button>`).join('')}</div>
+    <div class="xcount" id="xCount"></div>
+    <div id="xList"></div></div>`;
+  $('#xOrd').value = X.orden;
+  try { xDxPinta(); } catch (e) { console.error(e); }
+  $('#xQ').oninput = e => { X.q = e.target.value; pintaXList(); };
+  $('#xOrd').onchange = e => { X.orden = e.target.value; pintaXList(); };
+  pintaXList();
+  $('#expRoot').onclick = async ev => {
+    const t = ev.target;
+    if (t.closest('[data-xx]')) { $('#dlgExp').close(); return; }
+    if (t.closest('[data-xadd]')) { ARQ.pac = clone(X.pac); ARQ.cont = document.createElement('div'); ARQ.onSave = pac => { X.pac = clone(pac); }; dlgSubir([], false, false); return; }
+    const f = t.closest('[data-xf]'); if (f) { X.f = f.dataset.xf; $$('#expRoot .filters [data-xf]').forEach(b => b.classList.toggle('on', b.dataset.xf === X.f)); pintaXList(); return; }
+    const v = t.closest('[data-vista]'); if (v) { X.vista = v.dataset.vista; X.cerr.clear(); $$('#expRoot [data-vista]').forEach(b => b.classList.toggle('on', b === v)); pintaXList(); return; }
+    const g = t.closest('[data-xg]'); if (g) { const k = g.dataset.xg; X.cerr.has(k) ? X.cerr.delete(k) : X.cerr.add(k); const s = g.closest('.xg'); if (s) s.classList.toggle('cerr', X.cerr.has(k)); xContrTxt(); return; }
+    if (t.closest('[data-xcontr]')) { const ks = $$('#xList .xg').map(s => s.dataset.g); const todo = ks.some(k => !X.cerr.has(k)); X.cerr.clear(); if (todo) ks.forEach(k => X.cerr.add(k)); $$('#xList .xg').forEach(s => s.classList.toggle('cerr', X.cerr.has(s.dataset.g))); xContrTxt(); return; }
+    const av = t.closest('[data-xav]'); if (av) { ARQ.pac = X.pac; verArchivo(av.dataset.xav); return; }
+    const nd = t.closest('[data-nd]'); if (nd) { abrirDoc(p.id, nd.dataset.nd); return; }
+    if (t.id === 'xDbl') { X.dbl = t.checked; X.sel = []; pintaXList(); return; }
+    if (t.dataset && t.dataset.xsel) { const id = t.dataset.xsel; X.sel = t.checked ? X.sel.filter(x => x !== id).concat(id).slice(-2) : X.sel.filter(x => x !== id); pintaXList(); return; }
+    const xd = t.closest('[data-xdbl]'); if (xd) { const par = X.sel.map(id => (X.pac.docs || []).find(x => x.id === id)).filter(Boolean).sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)); if (par.length === 2) emitir(X.pac, par, xd.dataset.xdbl); return; }
+    if (await accionRegistro(t, X.pac, false)) return;
+  };
+  $('#dlgExp').oncancel = null;
+};
+function xContrTxt() { const b = $('#expRoot [data-xcontr]'); if (!b) return; const ks = $$('#xList .xg').map(s => s.dataset.g); b.hidden = !ks.length; b.textContent = ks.length && ks.every(k => X.cerr.has(k)) ? 'Expandir todo' : 'Contraer todo'; }
+pintaXList = function () {
+  const p = X.pac, w = norm(X.q).split(' ').filter(Boolean), cuenta = $('#xCount');
+  if (X.f === 'arch') { if (cuenta) cuenta.textContent = ''; $('#xList').innerHTML = '<div id="xArch"></div>'; pintaArchivos($('#xArch'), p, pac => { X.pac = clone(pac); }); xContrTxt(); return; }
+  let l = (p.docs || []).filter(d => (X.f === 'todo' || d.tipo === X.f) && d.est !== 'nuevo').map(d => ({ k: 'doc', d, f: d.fecha || '', o: (d.fecha || '') + (d.hora || '') }));
+  if (X.f === 'todo') l = l.concat((p.archivos || []).filter(a => !a.borrado).map(a => ({ k: 'arch', a, f: a.fecha || '', o: (a.fecha || '') + ' ' + String(a.ts || 0).padStart(14, '0') })));
+  if (w.length) l = l.filter(x => { const t = x.k === 'doc' ? norm(tituloDoc(x.d) + ' ' + dmy(x.d.fecha) + ' ' + camposDoc(x.d).map(y => y[1]).join(' ')) : norm([x.a.desc, x.a.nombre, catDe(x.a.cat)[1], dmy(x.a.fecha), x.a.trans, x.a.ocr].join(' ')); return w.every(y => t.includes(y)); });
+  l.sort((a, b) => a.o.localeCompare(b.o) * (X.orden === 'asc' ? 1 : -1));
+  if (cuenta) cuenta.textContent = l.length ? l.length + (l.length === 1 ? ' documento' : ' documentos') : '';
+  const dblOk = d => X.dbl && d.tipo === 'indic' && d.est === 'firmado';
+  const fila = x => {
+    if (x.k === 'arch') {
+      const a = x.a, c = catDe(a.cat), pv = xPlano(a.trans || a.ocr || '').slice(0, 220);
+      return `<div class="xdoc xr g-arch"><span class="ti">${a.url ? ic('link') : ic('file')}</span><div class="xd-t" data-xav="${a.id}"><b><span class="xr-n">${esc(a.desc || a.nombre || 'Archivo')}</span><em class="xtag" style="--c:${c[2]}">${esc(c[1])}</em></b><small><b>${dmy(a.fecha)}</b>${a.url ? ' · enlace' : a.size ? ' · ' + tam(a.size) : ''}</small>${pv ? `<p class="xprev">${esc(pv)}</p>` : ''}</div>
+        <div class="rec-a xacts"><button type="button" class="xb xb-view" data-xav="${a.id}" title="Ver" aria-label="Ver">${ic('eye')}<span>Ver</span></button></div></div>`;
+    }
+    const d = x.d, gt = xGrupoTipo(d.tipo), pv = d.est === 'anulado' ? '' : xPrevia(d);
+    const lugar = sedeNom(d.sede) || (d.amb === 'hosp' ? 'Hospitalización' : 'Consulta externa');
+    return `<div class="xdoc xr g-${gt}${d.est === 'anulado' ? ' anul' : ''}${dblOk(d) && X.sel.includes(d.id) ? ' dbl-on' : ''}">${dblOk(d) ? `<label class="dbl-chk" title="Marcar para indicaciones dobles"><input type="checkbox" data-xsel="${d.id}"${X.sel.includes(d.id) ? ' checked' : ''}></label>` : ''}<span class="ti">${ic(TIPOS[d.tipo].ic)}</span>
+      <div class="xd-t"><b><span class="xr-n">${esc(tituloDoc(d))}</span>${X_NOTAS.includes(d.tipo) && d.tipo !== 'hc' && tituloDoc(d) !== 'Nota médica' ? '<em class="xtag">Nota médica</em>' : ''}</b><small><b>${dmy(d.fecha)}</b>${d.hora ? ' · ' + esc(d.hora) + ' h' : ''} · ${esc(lugar)}${d.cama ? ' · cama ' + esc(d.cama) : ''}${d.est === 'anulado' ? ' · <b class="bad-t">CANCELADO</b>: ' + esc((d.anul || {}).motivo || '') : ''}</small>${pv ? `<p class="xprev">${esc(pv)}</p>` : ''}</div>
+      <div class="rec-a xacts">${accionesX(d)}</div></div>`;
+  };
+  let grupos = [];
+  if (X.vista === 'tipo') {
+    X_FILT.slice(1).forEach(([k, lab]) => { const g = l.filter(x => k === 'arch' ? x.k === 'arch' : x.k === 'doc' && x.d.tipo === k); if (g.length) grupos.push({ k: 't-' + k, t: k === 'arch' ? 'Archivos subidos' : lab, l: g }); });
+  } else {
+    const m = new Map();
+    l.forEach(x => { const key = (x.f || '').slice(0, 7) || 'sf'; if (!m.has(key)) m.set(key, []); m.get(key).push(x); });
+    m.forEach((g, key) => { const [y, mm] = key.split('-'); grupos.push({ k: 'm-' + key, t: key === 'sf' ? 'Sin fecha' : X_MES[(+mm || 1) - 1] + ' ' + y, tag: g.some(x => x.k === 'doc' && x.d.amb === 'hosp') ? 'Hospitalización' : '', l: g }); });
+  }
+  const nInd = (p.docs || []).filter(d => d.tipo === 'indic' && d.est === 'firmado').length;
+  const dblBar = (X.f === 'indic' || X.f === 'todo') && nInd >= 2 ? `<div class="dbl-bar"><label><input type="checkbox" id="xDbl"${X.dbl ? ' checked' : ''}>Indicaciones dobles</label><small>${X.dbl ? (X.sel.length < 2 ? 'Marca dos indicaciones (' + X.sel.length + ' de 2)' : 'Listas: van en una hoja carta, una en cada mitad') : 'Imprime dos indicaciones en una sola hoja'}</small>${X.dbl && X.sel.length === 2 ? `<span class="rec-a">${RB('view', 'Ver', 'data-xdbl="ver"')}${RB('print', 'Imprimir', 'data-xdbl="imprimir"')}${RB('drive', 'Drive', 'data-xdbl="drive"')}${RB('dl', 'Descargar', 'data-xdbl="pdf"')}</span>` : ''}</div>` : '';
+  const html = !l.length ? `<div class="empty"><b>Sin documentos ${X.q ? 'que coincidan' : 'todavía'}</b>Los documentos se crean desde la Hoja de datos del paciente; los estudios, con «Agregar a Expediente».</div>`
+    : grupos.map(g => `<section class="xg${X.cerr.has(g.k) ? ' cerr' : ''}" data-g="${g.k}"><button type="button" class="xg-h" data-xg="${g.k}" aria-label="Contraer o expandir ${esc(g.t)}"><svg class="ic xg-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span class="xg-t">${esc(g.t)}</span>${g.tag ? `<em class="xg-tag">${g.tag}</em>` : ''}<span class="xg-n">${g.l.length}</span></button><div class="xg-b">${g.l.map(fila).join('')}</div></section>`).join('');
+  $('#xList').innerHTML = dblBar + html;
+  xContrTxt();
+};
+(function () {
+  const st = document.createElement('style');
+  st.textContent = `
+#expRoot>.dlg-h.xh2{padding:14px 18px 12px;align-items:center;gap:10px;border-bottom:1px solid #E6EAF0}
+#expRoot>.xh2 .t{min-width:0;flex:1}
+#expRoot>.xh2 .t>b{display:block;font:700 19px/1.2 var(--sans);color:#16263D;letter-spacing:-.01em}
+#expRoot>.xh2 .t>small{display:block;margin-top:3px;font-size:13px;color:#5B6878;text-transform:none;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#expRoot>.xh2 .x{border-radius:50%;background:#EEF2F7;border:0}
+#expRoot>.dlg-b{padding:14px 18px 18px}
+#expRoot .xal{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:7px 11px;border-radius:10px;background:#FDECEA;color:#8C1D18;font-size:13px}
+#expRoot .xal .ic{width:16px;height:16px;flex:none}
+#expRoot .xtop{display:block;margin:0 0 12px}
+#expRoot .xtop-dx{flex:1;min-width:0}
+#expRoot .xtop-r{display:flex;align-items:center;gap:10px;flex:none}
+#expRoot>.xh2 .acts .xadd,#expRoot .xadd{flex:none;height:40px;min-height:40px;padding:0 16px;border-radius:11px;background:#157A55;border-color:#157A55;color:#fff;font-weight:700;font-size:14px;gap:8px}
+#expRoot .xadd:hover{background:#106344;border-color:#106344}
+#expRoot .xadd .ic{width:18px;height:18px}
+#expRoot .tools .seg{padding:3px!important;border-radius:11px;flex:none}
+#expRoot .tools .seg button{padding:8px 14px;font-size:13.5px;border-radius:8px}
+#expRoot .xtop .xdx{margin:0;padding:0;border:0;background:transparent;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;column-gap:10px}
+#expRoot .xtop .xdx-h{position:static;grid-column:2;grid-row:1;margin:0;display:flex;align-items:center;gap:8px}
+#expRoot .xtop .xdx-h>b{display:none}
+#expRoot .xtop .xdx-h small{display:none}
+#expRoot .xtop .xdx-g{grid-column:1;grid-row:1;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.3fr);gap:14px}
+#expRoot .xtop .xdx-por{grid-column:1/-1}
+#expRoot .xtop .xdx-f>span{font-size:12.5px;font-weight:600;color:#5B6878;min-height:20px}
+#expRoot .xtop .xdx-f textarea,#expRoot .xtop .xdx-f input{border:1px solid transparent;background:transparent;border-radius:8px;padding:3px 6px;margin-left:-6px;width:calc(100% + 6px);min-height:30px;font:700 15px/1.3 var(--sans);color:#16263D;box-shadow:none}
+#expRoot .xtop .xdx-f textarea:hover,#expRoot .xtop .xdx-f input:hover{background:#F4F7FB}
+#expRoot .xtop .xdx-f textarea:focus,#expRoot .xtop .xdx-f input:focus{background:#fff;border-color:#C9D3E0;outline:none}
+#expRoot .xtop .xdx-f textarea::placeholder,#expRoot .xtop .xdx-f input::placeholder{font-weight:500;font-size:13px;color:#98A3B3}
+#expRoot .tools{gap:10px;margin:0 0 10px;flex-wrap:nowrap}
+#expRoot .tools .search{flex:1 1 240px;min-width:0}
+#expRoot .tools .search input{height:42px;min-height:42px;border-radius:11px;font-size:14px}
+#expRoot .tools .sel{height:42px;border-radius:11px}
+#expRoot .xcontr{height:42px;min-height:42px;padding:0 16px;border-radius:11px;font-size:13.5px;flex:none}
+#expRoot .filters{gap:8px;margin:0 0 6px}
+#expRoot .filters button{padding:6px 14px;font-size:13.5px;border-radius:999px}
+#expRoot .xcount{font-size:12.5px;color:#6B7686;margin:0 2px 8px;min-height:4px}
+#expRoot .xg{border:1px solid #E1E6EE;border-radius:14px;background:#fff;margin:0 0 12px;overflow:hidden}
+#expRoot .xg-h{display:flex;align-items:center;gap:10px;width:100%;padding:11px 16px;border:0;background:#FAFBFD;cursor:pointer;text-align:left;border-bottom:1px solid #E6EAF0;font:inherit;color:#16263D}
+#expRoot .xg-h:hover{background:#F3F6FA}
+#expRoot .xg-ch{width:18px;height:18px;flex:none;transition:transform .15s;color:#4B5A6C}
+#expRoot .xg.cerr .xg-ch{transform:rotate(-90deg)}
+#expRoot .xg.cerr .xg-h{border-bottom:0}
+#expRoot .xg.cerr .xg-b{display:none}
+#expRoot .xg-t{font-weight:700;font-size:15px}
+#expRoot .xg-tag{font-style:normal;font-size:11.5px;font-weight:700;color:#2D5B9A;background:#E8F0FB;border-radius:999px;padding:2px 9px}
+#expRoot .xg-n{margin-left:auto;font-weight:700;font-size:13px;color:#4B5A6C}
+#expRoot .xg-b{padding:0}
+#expRoot .xg .xdoc.xr{border:0!important;border-bottom:1px solid #EEF1F5!important;border-radius:0!important;margin:0!important;padding:12px 14px 12px 16px!important;gap:14px!important;align-items:center;background:#fff}
+#expRoot .xg .xdoc.xr:last-child{border-bottom:0!important}
+#expRoot .xg .xdoc.xr:hover{background:#FAFCFE}
+#expRoot .xg .xdoc.xr.anul{background:#FBF7F7}
+#expRoot .xr .ti{width:40px!important;height:40px!important;border-radius:11px!important;border:0!important;background:#EEF2F7;color:#4B5A6C}
+#expRoot .xr .ti .ic{width:20px!important;height:20px!important}
+#expRoot .xr.g-nota .ti{background:#E8F0FB;color:#2D5B9A}
+#expRoot .xr.g-indic .ti{background:#E6F5EE;color:#1E7A4C}
+#expRoot .xr.g-cons .ti{background:#FDF3E2;color:#9A6212}
+#expRoot .xr.g-sol .ti{background:#F1EEFA;color:#5B4A9E}
+#expRoot .xr .xd-t>b{display:flex!important;align-items:baseline;gap:8px;min-width:0;font-size:15px!important;color:#16263D;white-space:nowrap}
+#expRoot .xr .xr-n{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#expRoot .xr .xtag{flex:none;font-style:normal;font-size:12px;font-weight:700;color:var(--c,#2D5B9A)}
+#expRoot .xr .xd-t small{font-size:12.5px!important;color:#6B7686;margin-top:2px}
+#expRoot .xr .xd-t small>b{color:#16263D;font-weight:700}
+#expRoot .xr .xprev{margin:3px 0 0;font-size:13px;color:#4B5A6C;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#expRoot .xr .xb{height:36px;min-width:36px}
+#expRoot .xr .xb-view{padding:0 14px;border-radius:10px}
+@media (max-width:900px){
+  #expRoot .xtop .xdx-g{grid-template-columns:1fr 1fr}
+  #expRoot .xtop .xdx-dx{grid-column:1/-1}
+  #expRoot .tools{flex-wrap:wrap}
+  #expRoot .tools .search{flex:1 1 100%}
+  #expRoot .tools .sel{flex:1 1 auto}
+}
+@media (max-width:640px){
+  #expRoot>.dlg-h.xh2{padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top))}
+  #expRoot>.xh2 .t>b{font-size:17px}
+  #expRoot>.xh2 .t>small{white-space:normal;font-size:12px}
+  #expRoot>.dlg-b{padding:10px 10px 14px}
+  #expRoot .xtop .xdx{grid-template-columns:1fr}
+  #expRoot .xtop .xdx-h{grid-column:1;grid-row:2;margin-top:4px;justify-content:flex-end}
+  #expRoot .xtop .xdx-g{gap:6px 12px}
+  #expRoot .xtop .xdx-f textarea,#expRoot .xtop .xdx-f input{font-size:14px;min-height:28px}
+  #expRoot .tools .seg button{padding:7px 10px}
+  #expRoot .tools .search input,#expRoot .tools .sel,#expRoot .xcontr{height:38px;min-height:38px}
+  #expRoot .xcontr{padding:0 12px}
+  #expRoot .xg-h{padding:10px 12px}
+  #expRoot .xg .xdoc.xr{padding:10px 8px 10px 10px!important;gap:10px!important}
+  #expRoot .xr .ti{width:34px!important;height:34px!important;border-radius:10px!important}
+  #expRoot .xr .ti .ic{width:18px!important;height:18px!important}
+  #expRoot .xr .xd-t>b{font-size:14px!important}
+  #expRoot .xr .xtag{display:none}
+  #expRoot .xr .xprev{font-size:12.5px}
+  #expRoot .xr .xb{height:32px;min-width:32px}
+  #expRoot .xr .xb-view{padding:0 9px}
+}
+@media (max-width:420px){
+  #expRoot .xr .xb-view span{display:none}
+  #expRoot .xr .xb-view{padding:0 7px}
+  #expRoot .xr .xb-sh{display:none}
+  #expRoot>.xh2 .acts .xadd{flex:1 1 100%}
+  #expRoot .tools .seg{flex:1 1 100%;display:flex}
+  #expRoot .tools .seg button{flex:1}
+}`;
+  document.head.appendChild(st);
+})();
 </script>
 </body>
 </html>
