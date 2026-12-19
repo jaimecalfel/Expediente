@@ -274,6 +274,8 @@ legend small{font-weight:500;color:var(--mute);font-size:12px}
 .ptabs button{border:1px solid transparent;background:none;border-radius:10px;padding:8px 14px;font-weight:600;color:#3c4a5e}
 .ptabs button.on{background:#E3E8EF;border-color:#C9D3E0;color:var(--navy)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.dl-arch{display:flex;gap:10px;align-items:flex-start;margin:0 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#F8FAFD;cursor:pointer}.dl-arch input{margin-top:3px}.dl-arch span{display:flex;flex-direction:column;gap:2px;font-size:13.5px}.dl-arch small{color:var(--mute);font-size:12px}
+.dl-tam{margin:0 0 14px}
 .pn-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media (max-width:760px){.pn-2{grid-template-columns:1fr}}
 .pn-mes{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;align-items:end;height:150px;padding-top:16px}
 .pn-m{display:flex;flex-direction:column;align-items:stretch;height:100%;min-width:0}.pn-m>span{text-align:center;font-size:11px;color:var(--mute);margin-top:4px;text-transform:capitalize}
@@ -851,7 +853,7 @@ header.top .brand .pinza{margin-left:auto!important;margin-right:auto!important;
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.26', APP_FECHA = '19.12.26';
+const APP_VERSION = '1.27', APP_FECHA = '19.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth (proyecto Expediente JCF)
 
@@ -3397,7 +3399,7 @@ function pintaArchivos(cont, pac, onSave) {
   };
   cargarMinis(vis.filter(a => a.fid && /image|pdf/.test(a.mime || '')).map(a => a.fid));
 }
-const tam = b => b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+const tam = b => !b ? '0 KB' : b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
 async function cargarMinis(fids) {
   const falta = fids.filter(f => !ARQ.mini[f]).slice(0, 24);
   if (falta.length) { try { Object.assign(ARQ.mini, await call('dcArchivoMini', ARQ.pac.id, falta)); } catch (_) { } }
@@ -3731,10 +3733,12 @@ async function pnErr() {
 async function pnDl() {
   const B = $('#pnBody');
   B.innerHTML = `<div class="panel-sec"><h5>Descargar todas las bases de datos</h5><p class="muted" style="margin:0 0 12px;font-size:13px">Genera un archivo ZIP con todos los expedientes (JSON), la agenda de consulta, la programación quirúrgica, la configuración y los índices en CSV.</p>
+    <label class="dl-arch"><input type="checkbox" id="dlArch" checked><span><b>Incluir todo el Archivo clínico</b><small>PDFs, fotos y documentos subidos, más los links y el texto leído de cada estudio, en la carpeta de cada paciente</small></span></label>
+    <div id="dlTam" class="dl-tam"></div>
     <button class="btn pri" id="dlZip">${ic('dl')}Descargar todo (ZIP)</button> <span id="dlProg" class="muted" style="margin-left:8px"></span></div>
   <div class="panel-sec"><h5>Exportar a hoja de cálculo (CSV)</h5><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-csv="pac">${ic('dl')}Índice de pacientes</button><button class="btn" data-csv="consulta">${ic('dl')}Agenda de consulta</button><button class="btn" data-csv="quirofano">${ic('dl')}Programación quirúrgica</button></div></div>
   <div class="panel-sec"><div style="display:flex;align-items:center;margin-bottom:10px"><h5 style="margin:0;flex:1">Respaldos en Google Drive</h5><button class="btn sm" id="rbNew">Crear respaldo ahora</button></div><div id="rbList"><p class="muted">Cargando…</p></div></div>`;
-  $('#dlZip').onclick = descargarTodo;
+  $('#dlZip').onclick = descargarTodo; tamPinta(true);
   $$('[data-csv]', B).forEach(b => b.onclick = () => bajar(b.dataset.csv === 'pac' ? 'pacientes.csv' : b.dataset.csv + '.csv', csvDe(b.dataset.csv), 'text/csv'));
   $('#rbNew').onclick = async () => { $('#rbNew').disabled = true; try { await call('dcRespaldoCrear'); toast('Respaldo creado en Drive', 'ok'); pnDl(); } catch (e) { toast(e.message, 'bad'); } };
   try {
@@ -3758,16 +3762,60 @@ function bajar(nombre, data, tipo) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type: tipo || 'application/octet-stream' })); a.download = nombre;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
 }
+/* v1.27 · Tamaño de cada expediente = su JSON (notas, links, textos) + PDFs, fotos y documentos del Archivo clínico */
+const TAM = (() => { try { return JSON.parse(localStorage.getItem('jcf-tam') || '{}') || {}; } catch (_) { return {}; } })();
+function tamAnota(id, content) {
+  let pac; try { pac = typeof content === 'string' ? JSON.parse(content) : content; } catch (_) { return; }
+  const l = (pac.archivos || []).filter(a => !a.borrado), js = typeof content === 'string' ? content.length : JSON.stringify(pac).length;
+  const m = (S.lista.find(p => p.id === id) || {}).mod || '';
+  TAM[id] = { mod: m, js, ar: l.reduce((t, a) => t + (+a.size || 0), 0), n: l.filter(a => a.fid).length, lk: l.filter(a => a.url).length };
+  try { localStorage.setItem('jcf-tam', JSON.stringify(TAM)); } catch (_) { }
+}
+let TAM_LEE = null;
+async function tamPinta(leer) {
+  const box = $('#dlTam'); if (!box) return;
+  const vivos = S.lista.map(p => p.id), falta = S.lista.filter(p => !TAM[p.id] || TAM[p.id].mod !== (p.mod || '')).map(p => p.id);
+  Object.keys(TAM).forEach(k => { if (!vivos.includes(k)) delete TAM[k]; });
+  const ok = vivos.filter(id => TAM[id]), sum = k => ok.reduce((t, id) => t + (TAM[id][k] || 0), 0), tot = sum('js') + sum('ar');
+  const kpi = (v, l, s) => `<div class="kpi"><b>${v}</b><span>${l}</span>${s ? `<small>${s}</small>` : ''}</div>`;
+  box.innerHTML = `<div class="kpis">${kpi(tam(tot || 0), 'Tamaño total en Drive', 'JSON + PDFs, fotos y documentos')}${kpi(ok.length ? tam(tot / ok.length) : '—', 'Promedio por expediente', ok.length + ' de ' + vivos.length + ' expedientes medidos')}${kpi(tam(sum('ar') || 0), 'Archivo clínico', sum('n') + ' archivos · ' + sum('lk') + ' links')}${kpi(tam(sum('js') || 0), 'Notas y datos (JSON)', 'incluye links y textos leídos')}</div>${falta.length ? `<p class="muted" style="margin:8px 0 0;font-size:12.5px">${TAM_LEE ? 'Midiendo ' + falta.length + ' expedientes…' : falta.length + ' expedientes sin medir todavía.'}</p>` : ''}`;
+  if (!leer || !falta.length || TAM_LEE) return;
+  TAM_LEE = (async () => { for (let i = 0; i < falta.length; i += 15) { try { (await call('dcLeerVarios', falta.slice(i, i + 15))).forEach(x => { if (x.content) tamAnota(x.id, x.content); }); } catch (_) { break; } if (!$('#dlTam')) break; tamPinta(); } })();
+  try { await TAM_LEE; } finally { TAM_LEE = null; tamPinta(); }
+}
 async function descargarTodo() {
   const btn = $('#dlZip'), pr = $('#dlProg'); btn.disabled = true;
   try {
     await recargarLista();
     for (const t of ['quirofano', 'consulta']) { const r = await call('dcAgendaLeer', t, -1); if (r && !r.igual) S.ag[t] = r; }
-    const files = [], ids = S.lista.map(p => p.id), enc = new TextEncoder();
+    const files = [], ids = S.lista.map(p => p.id), enc = new TextEncoder(), PJ = [], conArch = !$('#dlArch') || $('#dlArch').checked;
     for (let i = 0; i < ids.length; i += 15) {
       pr.textContent = 'Expedientes ' + Math.min(i + 15, ids.length) + ' de ' + ids.length + '…';
       const r = await call('dcLeerVarios', ids.slice(i, i + 15));
-      r.forEach(x => { if (x.content) { const m = (S.lista.find(p => p.id === x.id) || {}).m || {}; files.push(['pacientes/' + (m.n || 'PACIENTE').replace(/[^A-Z0-9Ñ ]/gi, '').replace(/\s+/g, '_').slice(0, 60) + '_' + x.id + '.json', enc.encode(x.content)]); } });
+      r.forEach(x => { if (x.content) { const m = (S.lista.find(p => p.id === x.id) || {}).m || {}, base = (m.n || 'PACIENTE').replace(/[^A-Z0-9Ñ ]/gi, '').replace(/\s+/g, '_').slice(0, 60) + '_' + x.id; files.push(['pacientes/' + base + '.json', enc.encode(x.content)]); try { PJ.push({ id: x.id, base, pac: JSON.parse(x.content) }); } catch (_) { } tamAnota(x.id, x.content); } });
+    }
+    /* v1.27 · el Archivo clínico completo: cada archivo subido (de Drive), los links y el texto leído o transcrito */
+    let nA = 0, fallo = 0;
+    if (conArch) {
+      const tot = PJ.reduce((t, x) => t + (x.pac.archivos || []).filter(a => !a.borrado && a.fid).length, 0);
+      const nom = (a, i) => [a.fecha || 'sin-fecha', catDe(a.cat)[1], a.desc || a.nombre || 'archivo'].join(' ').replace(/[^A-Z0-9ÁÉÍÓÚÑáéíóúñ .-]+/gi, ' ').replace(/\s+/g, '_').slice(0, 80) + '_' + (i + 1);
+      for (const x of PJ) {
+        const l = (x.pac.archivos || []).filter(a => !a.borrado), lk = [], tx = [];
+        for (let i = 0; i < l.length; i++) {
+          const a = l[i], n = nom(a, i);
+          if (a.url) lk.push(dmy(a.fecha) + ' · ' + catDe(a.cat)[1] + ' · ' + (a.desc || '') + '\r\n' + a.url);
+          if (a.trans || a.ocr) tx.push('===== ' + dmy(a.fecha) + ' · ' + catDe(a.cat)[1] + ' · ' + (a.desc || a.nombre || '') + (a.trans ? '' : ' (lectura automática)') + ' =====\r\n' + (a.trans || a.ocr));
+          if (!a.fid) continue;
+          nA++; pr.textContent = 'Archivo clínico ' + nA + ' de ' + tot + '…';
+          try { let s = '', k = 0, t = 1, mime = a.mime || ''; do { const r = await call('dcArchivoLeer', x.id, a.fid, k); s += r.b64; t = r.total; mime = r.mime || mime; k++; } while (k < t);
+            const bin = atob(s), u8 = new Uint8Array(bin.length); for (let j = 0; j < bin.length; j++) u8[j] = bin.charCodeAt(j);
+            const ext = (/\.([a-z0-9]{2,5})$/i.exec(a.nombre || '') || [])[1] || ({ 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' })[mime] || 'bin';
+            files.push(['pacientes/' + x.base + '/archivo_clinico/' + n + '.' + ext, u8]);
+          } catch (_) { fallo++; }
+        }
+        if (lk.length) files.push(['pacientes/' + x.base + '/archivo_clinico/LINKS.txt', enc.encode(lk.join('\r\n\r\n'))]);
+        if (tx.length) files.push(['pacientes/' + x.base + '/archivo_clinico/TEXTO_DE_LOS_ESTUDIOS.txt', enc.encode(tx.join('\r\n\r\n'))]);
+      }
     }
     files.push(['agenda/CONSULTA.json', enc.encode(JSON.stringify(S.ag.consulta, null, 1))], ['agenda/QUIROFANO.json', enc.encode(JSON.stringify(S.ag.quirofano, null, 1))]);
     files.push(['configuracion.json', enc.encode(JSON.stringify({ perfil: S.ses.perfil, sedes: S.ses.sedes, presets: S.ses.presets, prefs: S.ses.prefs }, null, 1))]);
@@ -3775,7 +3823,7 @@ async function descargarTodo() {
     pr.textContent = 'Generando ZIP…';
     bajar('EXPEDIENTES_' + hoyISO().replace(/-/g, '') + '.zip', zipStore(files));
     call('dcBitacoraEvento', 'descarga completa', '', String(ids.length)).catch(() => { });
-    pr.textContent = 'Listo: ' + ids.length + ' expedientes.';
+    pr.textContent = 'Listo: ' + ids.length + ' expedientes' + (conArch ? ' y ' + nA + ' archivos del Archivo clínico' + (fallo ? ' (' + fallo + ' no se pudieron bajar)' : '') : '') + '.'; tamPinta();
   } catch (e) { pr.textContent = ''; toast(e.message, 'bad'); }
   btn.disabled = false;
 }
