@@ -274,6 +274,13 @@ legend small{font-weight:500;color:var(--mute);font-size:12px}
 .ptabs button{border:1px solid transparent;background:none;border-radius:10px;padding:8px 14px;font-weight:600;color:#3c4a5e}
 .ptabs button.on{background:#E3E8EF;border-color:#C9D3E0;color:var(--navy)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.pn-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media (max-width:760px){.pn-2{grid-template-columns:1fr}}
+.pn-mes{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;align-items:end;height:150px;padding-top:16px}
+.pn-m{display:flex;flex-direction:column;align-items:stretch;height:100%;min-width:0}.pn-m>span{text-align:center;font-size:11px;color:var(--mute);margin-top:4px;text-transform:capitalize}
+.pn-c{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:2px;border-bottom:1px solid var(--line2)}
+.pn-c i{position:relative;flex:1;max-width:16px;min-height:0;border-radius:4px 4px 0 0}.pn-c i.q,.pn-lg.q{background:#142B4A}.pn-c i.c,.pn-lg.c{background:#5B9BD5}
+.pn-c i b{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:10px;color:#3E4B5C;padding-bottom:1px}
+.pn-lg{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 4px 0 6px;vertical-align:baseline}
 .kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px 14px}
 .kpi b{display:block;font-size:24px;color:var(--navy)}
 .kpi span{display:block;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;margin-top:4px;color:#334155}
@@ -838,7 +845,7 @@ header.top .brand .pinza{margin-left:auto!important;margin-right:auto!important;
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.23', APP_FECHA = '19.12.26';
+const APP_VERSION = '1.24', APP_FECHA = '19.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth (proyecto Expediente JCF)
 
@@ -3644,15 +3651,28 @@ async function pnEst() {
   const porSede = l => { const o = {}; l.forEach(e => { const k = sedeNom(e.sede) || 'Sin lugar'; o[k] = (o[k] || 0) + 1; }); return Object.entries(o).sort((x, y) => y[1] - x[1]); };
   const bars = (l, t) => { const mx = Math.max(1, ...l.map(x => x[1])); return `<div class="panel-sec"><h5>${t}</h5>${l.length ? `<div class="bars">${l.map(([k, v]) => `<div class="b"><span class="lb" title="${esc(k)}">${esc(k)}</span><span class="tr"><i style="width:${v * 100 / mx}%"></i></span><b>${v}</b></div>`).join('')}</div>` : '<p class="muted" style="margin:0">Sin datos en el periodo.</p>'}</div>`; };
   const kpi = (v, l, s) => `<div class="kpi"><b>${v}</b><span>${l}</span>${s ? `<small>${s}</small>` : ''}</div>`;
-  let docs = null; try { docs = await call('dcEstadisticas', a, b); } catch (_) { }
+  /* v1.24 · ya no espera a la bitácora del servidor: pinta al instante lo local y los documentos firmados llegan después (guardados 10 min y el último conocido en este equipo) */
+  const ck = a + '|' + b, DC = PN.docsC || (PN.docsC = (() => { try { return JSON.parse(localStorage.getItem('jcf-est-docs') || '{}') || {}; } catch (_) { return {}; } })());
+  const docs = DC[ck] ? DC[ck].v : null, fresco = DC[ck] && Date.now() - DC[ck].t < 600000;
   const DL = { nota: 'Notas médicas', indic: 'Indicaciones', postqx: 'Notas postoperatorias', alta: 'Notas de alta', receta: 'Recetas', lab: 'Solicitudes de laboratorio', gab: 'Solicitudes de gabinete', hc: 'Historias clínicas' };
   if (!$('#pnE')) return;
   $('#pnE').innerHTML = `<div class="panel-sec"><h5>Consulta externa</h5><div class="kpis">${kpi(cTot, 'Consultas agendadas')}${kpi(cAt, 'Atendidas', pct(cAt, cTot) + ' de las agendadas')}${kpi(cnt(C, e => e.tc === 'PRIMERA VEZ' && e.est !== 'cancelada'), 'Primera vez')}${kpi(cnt(C, e => e.tc === 'SUBSECUENTE' && e.est !== 'cancelada'), 'Subsecuentes')}${kpi(cNa, 'No asistieron', pct(cNa, cTot))}${kpi(cCa, 'Canceladas')}</div></div>
   <div class="panel-sec"><h5>Quirófano</h5><div class="kpis">${kpi(qPr, 'Cirugías programadas')}${kpi(qRe, 'Realizadas', pct(qRe, qPr))}${kpi(cnt(Q, e => e.tcx === 'URGENCIA' && e.est !== 'cancelada'), 'Urgencias')}${kpi(cnt(Q, e => e.tcx === 'ELECTIVA' && e.est !== 'cancelada'), 'Electivas')}${kpi(qCa, 'Canceladas')}${kpi(cnt(Object.values(S.ag.quirofano.items), e => !e.fecha && !['cancelada', 'realizada'].includes(e.est)), 'Pendientes de fecha', 'al día de hoy')}</div></div>
   <div class="panel-sec"><h5>Pacientes y hospitalización</h5><div class="kpis">${kpi(S.lista.length, 'Pacientes en archivo')}${kpi(nuevos, 'Pacientes nuevos')}${kpi(cnt(L, m => m.h), 'Hospitalizados ahora')}${kpi(ing, 'Ingresos')}${kpi(egr, 'Egresos')}${kpi(est.length ? (est.reduce((x, y) => x + y, 0) / est.length).toFixed(1) : '—', 'Estancia media (días)')}</div></div>
-  <div class="panel-sec"><h5>Documentos firmados</h5>${docs ? `<div class="kpis">${Object.keys(DL).map(k => kpi((docs.docs || {})[k] || 0, DL[k])).join('')}${kpi(docs.impresiones || 0, 'Impresiones')}</div>` : '<p class="muted">No se pudo leer la bitácora.</p>'}</div>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">${bars(porSede(C.filter(e => e.est !== 'cancelada')), 'Consultas por lugar')}${bars(porSede(Q.filter(e => e.est !== 'cancelada')), 'Cirugías por hospital')}
+  ${(() => { const qr = Q.filter(e => e.est === 'realizada'), lap = cnt(qr, e => /LAPAROSC|ROB[OÓ]TIC|ENDOSC|TORACOSC|ARTROSC/i.test(e.cx || '')); return `<div class="panel-sec"><h5>Mi práctica quirúrgica</h5><div class="kpis">${kpi(qr.length, 'Cirugías realizadas')}${kpi(lap, 'Mínima invasión', pct(lap, qr.length) + ' de las realizadas')}${kpi(qr.length - lap, 'Abiertas u otras')}${kpi(cnt(qr, e => e.postqx), 'Con nota postoperatoria', pct(cnt(qr, e => e.postqx), qr.length))}${kpi(cnt(C, e => e.est === 'atendida' && e.nota), 'Consultas con nota', pct(cnt(C, e => e.est === 'atendida' && e.nota), cAt) + ' de las atendidas')}</div></div>`; })()}
+  ${(() => { const fin = dISO(b > hoyISO() ? hoyISO() : b), ms = []; for (let i = 11; i >= 0; i--) { const d = new Date(fin.getFullYear(), fin.getMonth() - i, 1, 12); ms.push(isoOf(d).slice(0, 7)); }
+    const qa = Object.values(S.ag.quirofano.items || {}), ca = Object.values(S.ag.consulta.items || {}), por = (l, f) => ms.map(m => l.filter(e => (e.fecha || '').slice(0, 7) === m && f(e)).length);
+    const qx = por(qa, e => e.est === 'realizada'), co = por(ca, e => e.est === 'atendida'), mx = Math.max(1, ...qx, ...co);
+    return `<div class="panel-sec"><h5>Últimos 12 meses <small class="muted" style="font-weight:600">· <i class="pn-lg q"></i>cirugías realizadas · <i class="pn-lg c"></i>consultas atendidas</small></h5><div class="pn-mes">${ms.map((m, i) => `<div class="pn-m" title="${MESES[+m.slice(5) - 1]} ${m.slice(0, 4)}: ${qx[i]} cirugías · ${co[i]} consultas"><div class="pn-c"><i class="q" style="height:${qx[i] * 100 / mx}%"><b>${qx[i] || ''}</b></i><i class="c" style="height:${co[i] * 100 / mx}%"><b>${co[i] || ''}</b></i></div><span>${MESES[+m.slice(5) - 1].slice(0, 3)}</span></div>`).join('')}</div></div>`; })()}
+  <div class="panel-sec" id="pnDocs"><h5>Documentos firmados${docs && !fresco ? ' <small class="muted" style="font-weight:600">· actualizando…</small>' : ''}</h5>${docs ? `<div class="kpis">${Object.keys(DL).map(k => kpi((docs.docs || {})[k] || 0, DL[k])).join('')}${kpi(docs.impresiones || 0, 'Impresiones')}</div>` : '<p class="muted" style="margin:0">Leyendo la bitácora en segundo plano…</p>'}</div>
+  <div class="pn-2">${bars(porSede(C.filter(e => e.est !== 'cancelada')), 'Consultas por lugar')}${bars(porSede(Q.filter(e => e.est !== 'cancelada')), 'Cirugías por hospital')}
   ${bars(top(Q.filter(e => e.est === 'realizada'), 'cx'), 'Cirugías realizadas más frecuentes')}${bars(top(C.concat(Q).filter(e => e.est !== 'cancelada'), 'dx'), 'Diagnósticos más frecuentes en agenda')}</div>`;
+  if (fresco) return;
+  let nv = null; try { nv = await call('dcEstadisticas', a, b); } catch (_) { }
+  const box = $('#pnDocs'); if (!box || rangoPer().join('|') !== ck) return;
+  if (nv) { DC[ck] = { t: Date.now(), v: nv }; try { const ks = Object.keys(DC).sort((x, y) => DC[y].t - DC[x].t).slice(0, 12), o = {}; ks.forEach(k => o[k] = DC[k]); localStorage.setItem('jcf-est-docs', JSON.stringify(o)); } catch (_) { } }
+  const v = nv || docs;
+  box.innerHTML = `<h5>Documentos firmados</h5>${v ? `<div class="kpis">${Object.keys(DL).map(k => kpi((v.docs || {})[k] || 0, DL[k])).join('')}${kpi(v.impresiones || 0, 'Impresiones')}</div>${nv ? '' : '<p class="muted" style="margin:8px 0 0;font-size:12px">No se pudo actualizar; son los últimos datos guardados en este equipo.</p>'}` : '<p class="muted" style="margin:0">No se pudo leer la bitácora.</p>'}`;
 }
 
 /* ---------- Errores ---------- */
