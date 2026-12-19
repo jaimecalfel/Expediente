@@ -5615,6 +5615,170 @@ const MED = (() => {
   { const _rf = refrescaForm; refrescaForm = function () { const r = _rf.apply(this, arguments); tras(); return r; }; }
   let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(ajusta, 200); });
 })();
+
+/* =====================================================================
+   v1.21 · Guardar dinámico (como HJM 15.27): el botón dice en qué va el guardado
+   (Guardar · Cambios sin guardar · Guardando… · Guardado a las HH:MM · Pendiente de subir · Sin conexión),
+   botón «Nueva» con texto y aviso «Hay cambios sin guardar» rediseñado. En notas, indicaciones, recetas,
+   solicitudes, consentimientos, alta y en la hoja de datos. No hace llamadas extra al servidor.
+   ===================================================================== */
+(function () {
+  const IC = {
+    ok: '<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',
+    busy: '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/></svg>',
+    dirty: '<svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg>',
+    warn: '<svg viewBox="0 0 24 24"><path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><path d="M12 12v9m-3-3 3 3 3-3"/></svg>',
+    conn: '<svg viewBox="0 0 24 24"><path d="m2 2 20 20M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.7M19 12.9a10 10 0 0 0-2-1.5M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 10.7 5M12 20h.01"/></svg>',
+    nueva: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M12 11v6M9 14h6"/></svg>'
+  };
+  IC.new = IC.dirty;
+  const css = document.createElement('style'); css.id = 'v121-svd';
+  css.textContent = `
+.svd{display:inline-flex;align-items:center;gap:9px;min-height:40px;padding:0 16px 0 12px;margin-left:6px;border-radius:999px;border:1px solid transparent;font:600 13px/1.15 var(--ui,system-ui);cursor:pointer;flex:none;text-align:left;transition:background .15s,border-color .15s,color .15s}
+.svd .sv-i{display:inline-flex;width:18px;height:18px;flex:0 0 18px}.svd .sv-i svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.svd .sv-t{display:flex;flex-direction:column;min-width:0}.svd b{font:700 13px/1.15 var(--ui,system-ui);white-space:nowrap}.svd small{font-size:11px;font-weight:600;opacity:.8;white-space:nowrap}
+.svd.ok{background:#E3F4EA;border-color:#BFE3CD;color:#17603C}
+.svd.busy{background:#E6EEFB;border-color:#C7D7F3;color:#1D4ED8;cursor:progress}.svd.busy .sv-i svg{animation:svdGira 1s linear infinite}
+.svd.dirty,.svd.warn{background:#FFF3DB;border-color:#F2D597;color:#8A5A0B}.svd.dirty{box-shadow:0 4px 12px -6px rgba(138,90,11,.45)}
+.svd.conn,.svd.err{background:#FDE7E7;border-color:#F3C1C1;color:#A3222B}
+.svd.new{background:#EAF1F8;border-color:#C9D9EA;color:#24527C}
+.svd.ok.est{cursor:default}.svd.flash{animation:svdFlash .9s ease}
+.svd:focus-visible{outline:3px solid #3075AF;outline-offset:2px}
+@keyframes svdGira{to{transform:rotate(360deg)}}@keyframes svdFlash{0%{transform:scale(.96)}40%{transform:scale(1.03)}100%{transform:scale(1)}}
+.eb-new.nv{padding:0 12px 0 10px;border-color:#DCE3EC;border-radius:999px;color:#24527C}.eb-new.nv span{font-size:13px}
+#dlgPac .dlg-h .svd{margin-left:auto}
+@media (max-width:640px){#docRoot>.ed-h .svd{flex:1.7 1 0;min-width:0;min-height:36px;padding:0 9px 0 8px;gap:6px}#docRoot>.ed-h .svd b{font-size:12px;white-space:normal}#docRoot>.ed-h .svd .sv-t{min-width:0}#docRoot>.ed-h .svd small{font-size:10px}
+  .eb-new.nv span{display:none}.eb-new.nv{padding:0;width:38px}}
+@media (max-width:420px){.svd small{display:none}}
+@media print{.svd{display:none!important}}
+dialog.uns-dlg{width:min(94vw,560px);padding:22px 22px 0;border:1px solid #E1E8F0;border-radius:20px;background:#fff;color:#1d2a39;box-shadow:0 30px 70px -24px rgba(10,30,60,.5);text-align:left;display:grid;grid-template-columns:44px 1fr;column-gap:14px;align-items:start;overflow:hidden}
+dialog.uns-dlg:not([open]){display:none}
+dialog.uns-dlg::backdrop{background:rgba(15,25,40,.5)}
+dialog.uns-dlg .uns-ic{grid-row:1/3;width:44px;height:44px;border-radius:14px;background:#FFF1DE;position:relative}
+dialog.uns-dlg .uns-ic::after{content:"";position:absolute;inset:11px;background:#D9822B;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2 1 21h22zm-1 7h2v6h-2zm0 8h2v2h-2z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2 1 21h22zm-1 7h2v6h-2zm0 8h2v2h-2z'/%3E%3C/svg%3E") center/contain no-repeat}
+dialog.uns-dlg h3{grid-column:2;margin:2px 0 4px;font:700 17px/1.3 var(--ui,system-ui)}
+dialog.uns-dlg p{grid-column:2;margin:0;font-size:13.5px;line-height:1.5;opacity:.8}
+dialog.uns-dlg .uns-b{grid-column:1/-1;display:flex;flex-direction:row-reverse;gap:8px;margin:20px -22px 0;padding:14px 18px;background:#F6F8FB;border-top:1px solid #E6ECF2}
+dialog.uns-dlg .uns-b button{font:600 13.5px/1 var(--ui,system-ui);padding:11px 16px;border-radius:11px;cursor:pointer;border:1px solid transparent}
+dialog.uns-dlg .uns-b .ok{background:#2F6FA7;border-color:#2F6FA7;color:#fff;box-shadow:0 6px 14px -8px rgba(47,111,167,.8)}.uns-dlg .uns-b .ok:hover{background:#285F90}
+dialog.uns-dlg .uns-b .danger{background:#FDECEC;border-color:#F4CACA;color:#B4382C}.uns-dlg .uns-b .danger:hover{background:#FADDDD}
+dialog.uns-dlg .uns-b .ghost{background:transparent;color:#5A6B7D;margin-right:auto}.uns-dlg .uns-b .ghost:hover{background:#EBEFF4}
+dialog.uns-dlg .uns-b button:focus-visible{outline:3px solid #3075AF;outline-offset:2px}
+@media (max-width:520px){dialog.uns-dlg .uns-b{flex-direction:column;align-items:stretch}dialog.uns-dlg .uns-b button{width:100%;padding:13px 14px}dialog.uns-dlg .uns-b .ghost{margin-right:0}}`;
+  document.head.appendChild(css);
+
+  /* ---- estado de la subida a Drive por paciente (solo memoria del equipo) ---- */
+  const SV = { t: {}, err: new Set(), flash: {} };
+  window.__svd = SV;
+  { const _gp = guardarPac; guardarPac = function (pac) { try { SV.t[pac.id] = Date.now(); SV.err.delete(pac.id); } catch (_) { } const r = _gp.apply(this, arguments); setTimeout(svdPinta, 0); return r; }; }
+  { const _en = enviarPac; enviarPac = async function (id) {
+      try { const r = await _en.apply(this, arguments); SV.err.delete(id); return r; }
+      catch (e) { SV.err.add(id); throw e; } finally { setTimeout(svdPinta, 0); } }; }
+  const sinRed = () => navigator.onLine === false;
+  const sync = id => COLA.has(id) ? (sinRed() ? 'conn' : 'busy') : SV.err.has(id) ? (sinRed() ? 'conn' : 'warn') : 'ok';
+  const hm = t => new Date(t).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false });
+  const cuando = t => { if (!t) return 'Al día'; const d = new Date(t); return d.toDateString() === new Date().toDateString() ? 'a las ' + hm(t) : 'el ' + dmy(d.toISOString().slice(0, 10)) + ' ' + hm(t); };
+  const html = () => '<span class="sv-i" aria-hidden="true"></span><span class="sv-t"><b>Guardar</b><small></small></span>';
+  function pon(b, s, t, sub) {
+    const fl = s === 'ok' && b.dataset.st && b.dataset.st !== 'ok' && b.dataset.st !== 'new';
+    const sig = s + '|' + t + '|' + sub; if (b.dataset.sig === sig) return;
+    b.dataset.sig = sig; b.dataset.st = s;
+    b.className = b.className.replace(/\b(ok|busy|dirty|warn|conn|err|new|flash)\b/g, '').replace(/\s+/g, ' ').trim() + ' ' + s + (fl ? ' flash' : '');
+    b.querySelector('.sv-i').innerHTML = IC[s] || IC.ok; b.querySelector('b').textContent = t; b.querySelector('small').textContent = sub;
+    b.title = t + (sub ? ' · ' + sub : ''); b.setAttribute('aria-label', (b.dataset.svd === 'est' ? 'Estado: ' : 'Guardar. Estado: ') + t + (sub ? ', ' + sub : ''));
+  }
+  function estSync(b, id, tGuard) {
+    const s = sync(id);
+    if (s === 'busy') pon(b, 'busy', 'Guardando…', 'Subiendo a Drive');
+    else if (s === 'conn') pon(b, 'conn', 'Sin conexión', 'Guardado en este equipo');
+    else if (s === 'warn') pon(b, 'warn', 'Pendiente de subir', 'Presiona para reintentar');
+    else pon(b, 'ok', 'Guardado', cuando(SV.t[id] || tGuard));
+  }
+  function svdPinta() {
+    const dd = $('#dlgDoc');
+    if (dd && dd.open && D.doc) $$('#docRoot .svd').forEach(b => {
+      const d = D.doc, id = D.pac && D.pac.id;
+      if (b.dataset.svd === 'est') { estSync(b, id, d.mod || d.firmadoTs); return; }
+      if (D.dirty) pon(b, 'dirty', 'Cambios sin guardar', 'Presiona para guardar');
+      else if (d.est === 'nuevo') pon(b, 'new', 'Guardar', 'Presiona para guardar');
+      else { const s = sync(id); if (s !== 'ok') estSync(b, id); else pon(b, 'ok', 'Sin cambios', 'Guardado ' + cuando(d.mod || d.firmadoTs)); }
+    });
+    const dp = $('#dlgPac'), b = $('#hjSave');
+    if (dp && dp.open && b && b.classList.contains('svd') && H.pac) {
+      if (H.nuevo) pon(b, 'new', 'Guardar paciente', nombreDe(H.pac.datos) ? 'Presiona para guardar' : 'Escribe el nombre');
+      else if (H.dirty) pon(b, 'dirty', 'Cambios sin guardar', 'Se guarda sola en un momento');
+      else estSync(b, H.pac.id, H.pac.mod);
+    }
+  }
+  window.svdPinta = svdPinta;
+  function reintenta(id) { const c = PAC.get(id); if (!c) return; SV.err.delete(id); guardarPac(clone(c.pac), { accion: 'reintentar subida' }).catch(() => { }); toast('Reintentando subir a Drive…', 'ok'); }
+
+  /* ---- editor de documentos ---- */
+  { const _pe = pintaEditor; pintaEditor = function () {
+      const r = _pe.apply(this, arguments);
+      try {
+        const acts = $('#docRoot .ed-acts'), d = D.doc; if (!acts) return r;
+        const sv = acts.querySelector('.eb-save');
+        if (sv) { const b = document.createElement('button'); b.type = 'button'; b.className = 'svd new'; b.dataset.a = 'save'; b.dataset.svd = 'doc'; b.setAttribute('aria-live', 'polite'); b.innerHTML = html(); sv.replaceWith(b); }
+        const ed = acts.querySelector('.eb-main[data-a="editar"]');
+        if (ed && d.est !== 'anulado') { const b = document.createElement('button'); b.type = 'button'; b.className = 'svd ok est'; b.dataset.a = 'svdsync'; b.dataset.svd = 'est'; b.setAttribute('aria-live', 'polite'); b.innerHTML = html(); ed.before(b); }
+        const nv = acts.querySelector('.eb-new');
+        if (nv) { nv.classList.add('nv'); const w = { indic: 'unas indicaciones nuevas', receta: 'una receta nueva', consent: 'un consentimiento nuevo', lab: 'una solicitud nueva', gab: 'una solicitud nueva' }[d.tipo] || 'una nota nueva';
+          nv.title = 'Nueva: empezar ' + w + ' desde cero'; nv.setAttribute('aria-label', nv.title); nv.innerHTML = IC.nueva + '<span>Nueva</span>'; }
+        const st = $('#dcSt'); if (st && d.est !== 'anulado') st.hidden = true;
+      } catch (e) { console.error(e); }
+      svdPinta(); return r;
+    }; }
+  { const _mc = marcar; marcar = function () { const r = _mc.apply(this, arguments); svdPinta(); return r; }; }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('#docRoot [data-a="svdsync"], #dlgPac #hjSave.svd'); if (!b) return;
+    const s = b.dataset.st, id = b.id === 'hjSave' ? H.pac && H.pac.id : D.pac && D.pac.id;
+    if (b.dataset.svd === 'est') { e.stopPropagation(); if ((s === 'warn' || s === 'conn') && id) reintenta(id); return; }
+    if (s === 'busy' || ((s === 'warn' || s === 'conn') && !H.dirty && !H.nuevo)) { e.stopPropagation(); if (s !== 'busy' && id) reintenta(id); }
+  }, true);
+
+  /* ---- aviso «Hay cambios sin guardar» ---- */
+  const QUE = { nota: 'la nota', indic: 'las indicaciones', postqx: 'la nota postoperatoria', alta: 'la nota de alta', receta: 'la receta', lab: 'la solicitud de laboratorio', gab: 'la solicitud de gabinete', consent: 'el consentimiento', hc: 'la historia clínica' };
+  const NUEVO = { indic: 'unas indicaciones nuevas', receta: 'una receta nueva', consent: 'un consentimiento nuevo', lab: 'una solicitud nueva', gab: 'una solicitud nueva', alta: 'una nota de alta nueva' };
+  window.unsAsk = (tipo, modo) => new Promise(res => {
+    let d = $('#dlgUnsaved'); if (!d) { d = document.createElement('dialog'); d.id = 'dlgUnsaved'; d.className = 'uns-dlg'; document.body.appendChild(d); }
+    const nueva = modo === 'nueva', w = QUE[tipo] || 'este documento', nw = NUEVO[tipo] || 'una nota nueva';
+    d.setAttribute('aria-labelledby', 'dlgUnsavedT'); d.setAttribute('aria-describedby', 'dlgUnsavedP');
+    d.innerHTML = `<div class="uns-ic" aria-hidden="true"></div><h3 id="dlgUnsavedT">Hay cambios sin guardar</h3><p id="dlgUnsavedP">${nueva ? `Antes de empezar ${nw}, elige qué hacer con lo que escribiste en ${w}.` : `Si sales ahora se pierde lo que escribiste en ${w}.`}</p><div class="uns-b"><button type="button" data-u="save" class="ok">${nueva ? 'Guardar y empezar nueva' : 'Guardar y cerrar'}</button><button type="button" data-u="discard" class="danger">${nueva ? 'Descartar cambios' : 'Salir sin guardar'}</button><button type="button" data-u="stay" class="ghost">Cancelar</button></div>`;
+    let fin = false; const ok = v => { if (fin) return; fin = true; try { d.close(); } catch (_) { } res(v); };
+    d.onclick = e => { const b = e.target.closest('[data-u]'); if (b) ok(b.dataset.u); else if (e.target === d) ok('stay'); };
+    d.oncancel = e => { e.preventDefault(); ok('stay'); };
+    d.showModal(); setTimeout(() => { try { d.querySelector('[data-u=save]').focus(); } catch (_) { } }, 30);
+  });
+  docNuevoBoton = async function () {
+    const d = D.doc; if (!D.ro) leerForm();
+    if (D.dirty && !D.ro) { const ch = await unsAsk(d.tipo, 'nueva'); if (ch === 'stay') return; if (ch === 'save' && !guardarDoc()) return; }
+    D.doc = docNuevo(d.tipo, { pre: { sede: d.sede }, sub: d.tipo === 'nota' ? d.sub : '', ctipo: d.tipo === 'consent' && d.c ? d.c.ctipo : '' }, D.pac);
+    D.ro = false; D.dirty = false; D.opt = {}; pintaEditor();
+    const b = $('#docRoot .dlg-b'); if (b) b.scrollTop = 0;
+    const f = $('#dcTxt') || $('#dcForm textarea:not([disabled])'); if (f && !matchMedia('(pointer:coarse)').matches) f.focus();
+    toast('Listo: ' + (NUEVO[d.tipo] || 'una nota nueva') + ' en blanco', 'ok');
+  };
+  salirSinGuardar = async function () {
+    if (!D.dirty || D.ro) return true;
+    const ch = await unsAsk(D.doc.tipo, 'salir');
+    if (ch === 'stay') return false;
+    if (ch === 'save') { leerForm(); return guardarDoc(); }
+    D.dirty = false; return true;
+  };
+
+  /* ---- hoja de datos: el mismo botón en lugar de «Guardar» + píldora ---- */
+  { const _ab = abrirHoja; abrirHoja = function () {
+      const r = _ab.apply(this, arguments);
+      const fix = () => { try { const b = $('#hjSave'), p = $('#hjSt'); if (b && !b.classList.contains('svd')) { b.className = 'svd new'; b.innerHTML = html(); b.setAttribute('aria-live', 'polite'); } if (p) p.hidden = true; svdPinta(); } catch (e) { console.error(e); } };
+      if (r && typeof r.then === 'function') r.then(fix, () => { }); else fix(); return r;
+    }; }
+  { const _he = hjEstado; hjEstado = function () { const r = _he.apply(this, arguments); svdPinta(); return r; }; }
+
+  /* revisa el estado cada 700 ms solo mientras una ventana está abierta (no llama al servidor) */
+  setInterval(() => { try { if (($('#dlgDoc') || {}).open || ($('#dlgPac') || {}).open) svdPinta(); } catch (_) { } }, 700);
+  addEventListener('online', () => setTimeout(svdPinta, 50)); addEventListener('offline', () => setTimeout(svdPinta, 50));
+})();
 </script>
 </body>
 </html>
