@@ -845,7 +845,7 @@ header.top .brand .pinza{margin-left:auto!important;margin-right:auto!important;
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.24', APP_FECHA = '19.12.26';
+const APP_VERSION = '1.25', APP_FECHA = '19.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth (proyecto Expediente JCF)
 
@@ -5677,10 +5677,10 @@ const MED = (() => {
 .svd.ok.est{cursor:default}.svd.flash{animation:svdFlash .9s ease}
 .svd:focus-visible{outline:3px solid #3075AF;outline-offset:2px}
 @keyframes svdGira{to{transform:rotate(360deg)}}@keyframes svdFlash{0%{transform:scale(.96)}40%{transform:scale(1.03)}100%{transform:scale(1)}}
-.eb-new.nv{padding:0 12px 0 10px;border-color:#DCE3EC;border-radius:999px;color:#24527C}.eb-new.nv span{font-size:13px}
+.eb-new.nv{padding:0 9px}
 #dlgPac .dlg-h .svd{margin-left:auto}
 @media (max-width:640px){#docRoot>.ed-h .svd{flex:1.7 1 0;min-width:0;min-height:36px;padding:0 9px 0 8px;gap:6px}#docRoot>.ed-h .svd b{font-size:12px;white-space:normal}#docRoot>.ed-h .svd .sv-t{min-width:0}#docRoot>.ed-h .svd small{font-size:10px}
-  .eb-new.nv span{display:none}.eb-new.nv{padding:0;width:38px}}
+}
 @media (max-width:420px){.svd small{display:none}}
 @media print{.svd{display:none!important}}
 dialog.uns-dlg{width:min(94vw,560px);padding:22px 22px 0;border:1px solid #E1E8F0;border-radius:20px;background:#fff;color:#1d2a39;box-shadow:0 30px 70px -24px rgba(10,30,60,.5);text-align:left;display:grid;grid-template-columns:44px 1fr;column-gap:14px;align-items:start;overflow:hidden}
@@ -5756,7 +5756,7 @@ dialog.uns-dlg .uns-b button:focus-visible{outline:3px solid #3075AF;outline-off
         if (ed && d.est !== 'anulado') { const b = document.createElement('button'); b.type = 'button'; b.className = 'svd ok est'; b.dataset.a = 'svdsync'; b.dataset.svd = 'est'; b.setAttribute('aria-live', 'polite'); b.innerHTML = html(); ed.before(b); }
         const nv = acts.querySelector('.eb-new');
         if (nv) { nv.classList.add('nv'); const w = { indic: 'unas indicaciones nuevas', receta: 'una receta nueva', consent: 'un consentimiento nuevo', lab: 'una solicitud nueva', gab: 'una solicitud nueva' }[d.tipo] || 'una nota nueva';
-          nv.title = 'Nueva: empezar ' + w + ' desde cero'; nv.setAttribute('aria-label', nv.title); nv.innerHTML = IC.nueva + '<span>Nueva</span>'; }
+          nv.title = 'Nueva: empezar ' + w + ' desde cero'; nv.setAttribute('aria-label', nv.title); nv.innerHTML = IC.nueva; }
         const st = $('#dcSt'); if (st && d.est !== 'anulado') st.hidden = true;
       } catch (e) { console.error(e); }
       svdPinta(); return r;
