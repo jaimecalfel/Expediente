@@ -357,7 +357,7 @@ table.tb td{padding:8px;border-bottom:1px solid #EEF1F5;vertical-align:top}
 .chips-sel button{border:1px solid var(--line2);background:#fff;border-radius:99px;padding:7px 13px;font-weight:600;font-size:13px;color:var(--ink)}
 .chips-sel button.on{background:var(--navy);border-color:var(--navy);color:#fff}
 .big-txt{width:100%;font-size:14.5px;line-height:1.55;padding:14px 16px;border:1px solid var(--line2);border-radius:12px;resize:vertical;font-family:inherit}
-textarea.grow{overflow:hidden;resize:none}
+textarea.grow{overflow-y:auto;resize:none}.f textarea.grow{flex:none}
 .grid.svg{grid-template-columns:repeat(8,minmax(0,1fr))}
 .sub-f{display:flex;align-items:center;gap:8px}.sub-h{text-transform:none;font-weight:500;color:var(--mute);letter-spacing:0}
 .ro-box textarea:disabled,.ro-box input:disabled,.ro-box select:disabled{background:#fafafe;color:#222;opacity:1;-webkit-text-fill-color:#222}
@@ -2358,7 +2358,7 @@ function formDoc(d) {
       <div class="sub">Información proporcionada</div><div class="grid">${fld('benef', 'Beneficios esperados', c.benef, 2)}${fld('riesgos', 'Riesgos y posibles complicaciones (generales y específicos)', c.riesgos, 5)}${fld('riesgosP', 'Riesgos relacionados con su condición (edad, enfermedades, hábitos) · opcional', c.riesgosP, 2)}${fld('alt', 'Alternativas de tratamiento', c.alt, 2)}${fld('noHacer', 'Consecuencias de no realizarlo · opcional', c.noHacer, 2)}</div>
       <div class="sub">Autorizaciones adicionales</div><div class="grid">
       ${sel('transf', 'Transfusión de sangre si se requiere', [['SI', 'Acepta'], ['NO', 'No acepta'], ['NA', 'No aplica (no se imprime)']], 2)}
-      ${sel('pato', 'Estudio histopatológico de tejidos', [['SI', 'Autoriza'], ['NA', 'No aplica (no se imprime)']], 2)}
+      ${sel('pato', 'Estudio histopatológico de tejidos', [['SI', 'Autoriza'], ['NO', 'No autoriza'], ['NA', 'No aplica (no se imprime)']], 2)}
       ${sel('foto', 'Fotografía o video clínico', [['NO', 'No se imprime'], ['SI', 'Autoriza'], ['NEG', 'No autoriza']], 2)}</div>
       <div class="sub">Firmas <span class="sub-h">· salen con nombre en la hoja impresa; el paciente y el médico que informa van siempre</span></div><div class="grid">
       <div class="f s3"><label>Representante legal / familiar (si el paciente no firma)</label><input data-c="rep" class="up" value="${esc(c.rep || '')}"></div><div class="f s3"><label>Parentesco</label><input data-c="parent" class="up" value="${esc(c.parent || '')}"></div></div>
@@ -4509,7 +4509,9 @@ function consCuerpo(pac, d) {
   const decl = ['se me explicó que la práctica médica constituye una obligación de medios y no de resultados, por lo que no se me ha garantizado un resultado determinado',
     'he proporcionado información veraz y completa sobre mi estado de salud, alergias y medicamentos, y me comprometo a seguir las indicaciones médicas, sabiendo que no hacerlo puede aumentar los riesgos'];
   if (an && an !== 'LOCAL') decl.push('la anestesia será valorada, explicada y consentida por separado con el médico anestesiólogo');
-  if (c.pato !== 'NA') decl.push('autorizo que los tejidos, órganos o muestras que se obtengan se envíen a estudio histopatológico y que, concluido éste, se dispongan conforme a la normatividad sanitaria');
+  if (c.pato !== 'NA' && c.pato !== 'NO') decl.push('autorizo que los tejidos, órganos o muestras que se obtengan se envíen a estudio histopatológico y que, concluido éste, se dispongan conforme a la normatividad sanitaria');
+  /* v1.21 · «No autoriza» estudio histopatológico: queda por escrito que se le explicó lo que implica */
+  if (c.pato === 'NO') decl.push('NO autorizo que los tejidos, órganos o muestras que se obtengan se envíen a estudio histopatológico; se me explicó que sin ese estudio puede no confirmarse el diagnóstico ni definirse el tratamiento o el seguimiento, y asumo esa decisión');
   decl.push('puedo revocar este consentimiento en cualquier momento antes del procedimiento, sin que ello afecte mi derecho a seguir recibiendo atención médica');
   const chk = (si, txt) => `<p class="chk">${si === 'SI' ? '☒' : '☐'} Acepto &nbsp; ${si === 'SI' ? '☐' : '☒'} No acepto &nbsp; ${txt}</p>`;
   const fir = [firma(c.rep ? 'Representante legal o familiar' + (c.parent ? ' (' + c.parent + ')' : '') + ' · nombre y firma' : 'Paciente · nombre y firma', quien),
@@ -4619,7 +4621,7 @@ async function consIA(b) {
     if (/^(MAYOR|MENOR)$/.test(t('clase').toUpperCase())) c.clase = t('clase').toUpperCase();
     if (!c.anest && t('anest')) c.anest = t('anest').toUpperCase();
     if (t('transf').toUpperCase() === 'NA') c.transf = 'NA'; else if (c.transf === 'NA') c.transf = 'SI';
-    if (t('pato').toUpperCase() === 'NA') c.pato = 'NA'; else if (t('pato')) c.pato = 'SI';
+    if (c.pato !== 'NO') { if (t('pato').toUpperCase() === 'NA') c.pato = 'NA'; else if (t('pato')) c.pato = 'SI'; }
     refrescaForm(); leerForm(); marcar();
     toast('Consentimiento completado con Gemini · revísalo antes de guardar', 'ok');
   } catch (er) { toast(er.message, 'bad'); b.disabled = false; b.classList.remove('busy'); b.innerHTML = lbl; }
@@ -5601,6 +5603,18 @@ const MED = (() => {
   document.head.appendChild(st);
 })();
 
+
+/* =====================================================================
+   v1.21 · Cuadros de texto que crecen (consentimiento y formatos): se recalcula su alto cuando la ventana ya está
+   abierta y visible; antes se medían al pintarse y el texto largo quedaba oculto sin poder moverse.
+   ===================================================================== */
+(function () {
+  const ajusta = () => { try { const l = $$('#dcForm textarea.grow').filter(x => x.offsetParent); if (l.length) autoAltoTodos(l); } catch (_) { } };
+  const tras = () => { requestAnimationFrame(() => { ajusta(); setTimeout(ajusta, 250); }); };
+  { const _pe = pintaEditor; pintaEditor = function () { const r = _pe.apply(this, arguments); tras(); return r; }; }
+  { const _rf = refrescaForm; refrescaForm = function () { const r = _rf.apply(this, arguments); tras(); return r; }; }
+  let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(ajusta, 200); });
+})();
 </script>
 </body>
 </html>
