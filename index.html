@@ -420,6 +420,12 @@ textarea.grow{overflow-y:auto;resize:none}.f textarea.grow{flex:none}
 .arq-cats button{border:1.5px solid color-mix(in srgb,var(--c) 35%,#fff);background:#fff;color:var(--c);border-radius:99px;padding:7px 12px;font-weight:600;font-size:13px}
 .arq-cats button.on{background:var(--c);color:#fff;border-color:var(--c)}
 .arq-prev{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.su-lk{display:flex;align-items:center;gap:8px;border:1.5px solid #D5DEEA;border-radius:12px;padding:4px 4px 4px 10px;margin-bottom:12px;background:#fff}.su-lk:focus-within{border-color:#3B6FB6;box-shadow:0 0 0 3px #3B6FB622}
+.su-lki{display:grid;place-items:center;color:#5A6B82;flex:none}.su-lki svg{width:18px;height:18px}
+.su-lk input{flex:1;min-width:0;border:0;outline:0;font:inherit;font-size:14px;padding:8px 0;background:transparent}
+.su-lkgo{display:inline-flex;align-items:center;gap:6px;flex:none;border:0;border-radius:9px;background:#14223C;color:#fff;font:inherit;font-weight:700;font-size:13px;padding:8px 12px;cursor:pointer}.su-lkgo svg{width:16px;height:16px}
+.su-drop{display:flex;align-items:center;gap:12px;border:2px dashed #C9D4E3;border-radius:14px;padding:18px 16px;color:#5A6B82;font-size:13.5px;margin-bottom:10px;background:#F8FAFD}.su-drop svg{width:22px;height:22px;flex:none}.su-drop b{color:#22324A}
+dialog.su-dnd .dlg{outline:3px dashed #3B6FB6;outline-offset:-8px}dialog.su-dnd .su-drop{border-color:#3B6FB6;background:#EEF4FD}
 .arq-prev div{display:flex;gap:10px;align-items:center;background:#F5F7FA;border-radius:10px;padding:8px 10px;font-size:13px}
 .arq-prev b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.arq-prev small{color:var(--mute)}
 /* v1.19 · subida: miniaturas, orden, juntar en PDF y aviso de duplicado */
@@ -845,7 +851,7 @@ header.top .brand .pinza{margin-left:auto!important;margin-right:auto!important;
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.25', APP_FECHA = '19.12.26';
+const APP_VERSION = '1.26', APP_FECHA = '19.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth (proyecto Expediente JCF)
 
@@ -2539,6 +2545,14 @@ function modDoc(pacId, id, fn, accion) {
 /* ---------- Archivo clínico del paciente ---------- */
 const X = { pac: null, f: 'todo', q: '', orden: 'desc', vista: 'fecha' };
 const X_FILT = [['todo', 'Todo'], ['hc', 'Historia clínica'], ['nota', 'Notas'], ['indic', 'Indicaciones'], ['postqx', 'Postoperatorias'], ['alta', 'Altas'], ['receta', 'Recetas'], ['lab', 'Laboratorio'], ['gab', 'Gabinete'], ['consent', 'Consentimientos informados'], ['arch', 'Archivos subidos']];
+/* v1.26 · «+»: la ventana Agregar del archivo clínico sin abrir el expediente (como «Agregar» de HJM) */
+async function agregarDirecto(id) {
+  if (!esMedico()) return;
+  let pac; try { pac = PAC.has(id) ? PAC.get(id).pac : (cargando(true, 'Abriendo…'), await leerPac(id)); } catch (e) { toast(e.message, 'bad'); return; } finally { cargando(false); }
+  const abierto = ARQ.cont && ARQ.cont.isConnected && ARQ.pac && ARQ.pac.id === id;
+  if (!abierto) { ARQ.pac = clone(pac); ARQ.cont = document.createElement('div'); ARQ.onSave = null; }
+  dlgSubir([], false, false);
+}
 async function expArchivos(id) { await abrirExpediente(id); if (X.pac && X.pac.id === id) { X.f = 'arch'; pintaExp(true); } }
 document.addEventListener('click', async e => { if (!e.target.closest('[data-addarch]') || !H.pac) return; if (H.nuevo && !await hjAsegurar()) return; expArchivos(H.pac.id); });
 async function abrirExpediente(id) {
@@ -3398,8 +3412,9 @@ function dlgSubir(files, esFoto, esLink) {
   let unir = true;
   $('#askRoot').innerHTML = `<div class="dlg-h"><div class="t"><b id="suTit"></b><small>${esc(nombreDe(ARQ.pac.datos))}</small></div><button class="x" data-a="0">✕</button></div>
   <div class="dlg-b" style="background:#fff">
-    ${esLink ? `<div class="f s6" style="margin-bottom:12px"><label>Enlace (URL)</label><input id="suUrl" type="url" inputmode="url" placeholder="https://…"></div>` :
-      `<div class="arq-prev" id="suL"></div><div class="su-mas"><label class="btn sm"><input type="file" accept="image/*" capture="environment" id="suOtra" hidden>${ic('camera')}Otra página</label><label class="btn sm"><input type="file" accept="image/*,application/pdf,.pdf,.doc,.docx,.xls,.xlsx" multiple id="suOtro" hidden>${ic('clip')}Agregar archivo</label></div>
+    <div class="su-lk"><span class="su-lki">${ic('link')}</span><input id="suUrl" type="url" inputmode="url" autocomplete="off" placeholder="Pega un link (portal del laboratorio, Drive, nube…)"><button type="button" class="su-lkgo" id="suLkGo" data-a="lk" hidden>${ic('link')}<span>Guardar link</span></button></div>
+    ${esLink ? '' :
+      `<div class="arq-prev" id="suL"></div><div class="su-drop" id="suDrop">${ic('clip')}<span><b>Arrastra aquí los archivos</b> o pégalos con Ctrl+V · PDF o fotos</span></div><div class="su-mas"><label class="btn sm"><input type="file" accept="image/*" capture="environment" id="suOtra" hidden>${ic('camera')}<span id="suOtraT">Otra página</span></label><label class="btn sm"><input type="file" accept="image/*,application/pdf,.pdf,.doc,.docx,.xls,.xlsx" multiple id="suOtro" hidden>${ic('clip')}Agregar archivo</label></div>
       <label class="su-unir" id="suJ" hidden><input type="checkbox" id="suUnir" checked><span>Juntar las fotos en un solo PDF <small id="suJn"></small></span></label>`}
     <label style="font-size:12.5px;font-weight:600;display:block;margin:6px 0">¿Qué es?</label>
     <div class="arq-cats">${ARQ_CAT.map(c => `<button type="button" data-c="${c[0]}" class="${c[0] === guess ? 'on' : ''}" style="--c:${c[2]}">${esc(c[1])}</button>`).join('')}</div>
@@ -3420,7 +3435,7 @@ function dlgSubir(files, esFoto, esLink) {
     leido = true; const sg = $('#suSug'); if (!sg) return;
     sg.hidden = false; sg.textContent = 'Leyendo el documento para sugerir categoría y fecha (sin IA)…';
     try {
-      const r = await window.__hjmOcr.leer(x.f, { paginas: 3, aviso: t => { if (sg.isConnected) sg.textContent = t + ' (lectura propia, sin IA)'; } });
+      const r = await leeTexto(x); if (!r) throw new Error('sin lectura');
       const dd = window.__hjmScan.detectaDoc(r.texto, { fuente: r.fuente, conf: r.conf }), hecho = [];
       if (!sg.isConnected) return;
       const k = COD_CAT[dd.cod];
@@ -3436,12 +3451,27 @@ function dlgSubir(files, esFoto, esLink) {
     try { const r = await window.__hjmScan.revisar(f, { i, n }); return { f: r.file || f, scan: !!r.scan }; } catch (_) { return { f }; } };
   const imgs = () => IT.filter(x => x.listo && /^image\//.test(x.mime));
   const prog = t => { const e = $('#suProg'); if (e) e.textContent = t || ''; };
+  /* v1.26 · el link es válido aunque no traiga https:// */
+  const linkUrl = () => { let u = ($('#suUrl') && $('#suUrl').value || '').trim(); if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u; return u; };
+  const lkNuevo2 = () => { const url = linkUrl(), desc = $('#suD').value.trim().toUpperCase(); return { id: uid('a'), cat, fecha: parseDMY($('#suF').value) || hoyISO(), desc: desc || url.replace(/^https?:\/\//, '').slice(0, 60).toUpperCase(), url, ts: Date.now(), por: S.ses.email }; };
+  const linkOk = () => /^https?:\/\/[^\s.]+\.[^\s]+$/i.test(linkUrl());
+  /* v1.26 · lectura local (sin IA) de cada PDF o foto: se guarda en el archivo (a.ocr, hasta 12 000 caracteres) para el Resumen con IA */
+  const leeTexto = x => x.ocrP || (x.ocrP = (async () => {
+    if (!window.__hjmOcr || !/^(image\/|application\/pdf)/.test(x.mime || '')) return null;
+    if (IT.indexOf(x) > 7) return null;
+    try { const r = await window.__hjmOcr.leer(x.f, { paginas: 8 }); x.ocr = String(r.texto || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 12000); x.ocrConf = r.conf; return r; } catch (_) { return null; }
+  })());
   const yaEsta = h => h && previos.find(a => a.h === h || (a.hs || []).includes(h));
   const pinta = () => {
     const t = $('#suTit'), ni = imgs().length; if (!t) return;
     unir = !!($('#suUnir') && $('#suUnir').checked);
-    t.textContent = esLink ? 'Agregar enlace' : IT.length > 1 ? (ni >= 2 && unir && ni === IT.length ? 'Guardar ' + ni + ' páginas en un PDF' : 'Subir ' + IT.length + ' archivos') : esFoto ? 'Guardar foto' : 'Subir archivo';
-    if (esLink) return;
+    const lk = linkOk(), go = $('#askRoot [data-a="1"]');
+    if (go && !go.disabled) go.innerHTML = lk && !IT.length ? ic('link') + 'Guardar link' : ic('save') + 'Guardar en el expediente';
+    if ($('#suLkGo')) $('#suLkGo').hidden = !lk || !IT.length;
+    if ($('#suDrop')) $('#suDrop').hidden = IT.length > 0;
+    if ($('#suOtraT')) $('#suOtraT').textContent = IT.length ? 'Otra página' : 'Tomar foto';
+    t.textContent = esLink || (lk && !IT.length) ? 'Agregar link' : !IT.length ? 'Agregar al archivo clínico' : IT.length > 1 ? (ni >= 2 && unir && ni === IT.length ? 'Guardar ' + ni + ' páginas en un PDF' : 'Subir ' + IT.length + ' archivos') : esFoto ? 'Guardar foto' : 'Subir archivo';
+    if (esLink || !$('#suL')) return;
     const mov = ni >= 2;
     $('#suL').innerHTML = IT.map((x, i) => `<div class="${x.dup ? 'su-dupr' : ''}"><span class="su-th">${x.url ? `<img src="${x.url}" alt="">` : /pdf/.test(x.mime || '') ? '<b class="arq-pdf">PDF</b>' : x.listo ? ic('file') : '<i class="su-sp"></i>'}</span>
       <span class="su-tx"><b>${esc(x.f.name || 'archivo')}</b><small>${x.listo ? tam(x.f.size) + (x.nota ? ' · ' + esc(x.nota) : '') : 'Preparando…'}${x.dup ? ` · <em>ya está en el expediente (${esc(catDe(x.dup.cat)[1])} · ${dmy(x.dup.fecha)})</em>` : ''}</small></span>
@@ -3458,7 +3488,7 @@ function dlgSubir(files, esFoto, esLink) {
   const agrega = (fs, camara) => { fs.forEach((f, i) => { const x = { f, mime: '', listo: false, orig: f }; IT.push(x);
       cola = cola.then(async () => { let g = f, sc = false; if (camara) { const r = await escanea(f, i + 1, fs.length); g = r.f; sc = r.scan; }
         try { const r = await MED.preparar(g, prog); Object.assign(x, r, { listo: true }); if (sc) x.nota = ['escaneada', x.nota].filter(Boolean).join(' · '); } catch (e) { Object.assign(x, { f: g, mime: g.type || '', nota: '', listo: true }); }
-        if (!leido) sugiere(x);
+        if (!leido) sugiere(x); else leeTexto(x);
         if (/^image\//.test(x.mime)) try { x.url = URL.createObjectURL(x.f); } catch (_) { }
         x.dup = yaEsta(x.h) || IT.find(y => y !== x && y.h && y.h === x.h) && { cat, fecha: hoyISO() };
         prog(''); pinta(); }); });
@@ -3468,7 +3498,15 @@ function dlgSubir(files, esFoto, esLink) {
     if (e.target.id === 'suUnir') { pinta(); return; }
     if ((e.target.id === 'suOtra' || e.target.id === 'suOtro') && e.target.files.length) { const fs = [...e.target.files]; e.target.value = ''; agrega(fs, e.target.id === 'suOtra'); }
   };
-  $('#askRoot').oninput = e => { if (e.target.id === 'suF') { TOC.f = true; pinta(); } if (e.target.id === 'suD') TOC.d = true; };
+  $('#askRoot').oninput = e => { if (e.target.id === 'suF') { TOC.f = true; pinta(); } if (e.target.id === 'suD') TOC.d = true; if (e.target.id === 'suUrl') pinta(); };
+  $('#askRoot').onkeydown = e => { if (e.target.id === 'suUrl' && e.key === 'Enter') { e.preventDefault(); if (linkOk()) $('#askRoot [data-a="1"]').click(); } };
+  d.onpaste = e => { if (esLink) return; const fs = [...((e.clipboardData && e.clipboardData.files) || [])].filter(f => /^image\/|pdf/.test(f.type || ''));
+    if (fs.length) { e.preventDefault(); agrega(fs.map((f, i) => f.name && f.name !== 'image.png' ? f : new File([f], 'imagen-pegada-' + (IT.length + i + 1) + '.' + ((f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')), { type: f.type })), false); return; }
+    const tx = e.clipboardData && e.clipboardData.getData('text') || ''; if (e.target.id !== 'suUrl' && /^\s*(https?:\/\/|www\.)\S+\s*$/i.test(tx)) { e.preventDefault(); $('#suUrl').value = tx.trim(); pinta(); } };
+  const conArch = e => [...((e.dataTransfer && e.dataTransfer.types) || [])].includes('Files');
+  d.ondragover = e => { if (!conArch(e) || esLink) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; d.classList.add('su-dnd'); };
+  d.ondragleave = e => { if (!e.relatedTarget || !d.contains(e.relatedTarget)) d.classList.remove('su-dnd'); };
+  d.ondrop = e => { d.classList.remove('su-dnd'); if (!conArch(e) || esLink) return; e.preventDefault(); e.stopPropagation(); const fs = [...(e.dataTransfer.files || [])]; if (fs.length) agrega(fs, false); };
   $('#askRoot').onclick = async e => {
     const c = e.target.closest('[data-c]'); if (c) { TOC.cat = true; cat = c.dataset.c; $$('#askRoot [data-c]').forEach(b => b.classList.toggle('on', b === c)); pinta(); return; }
     if (e.target.closest('[data-hoy2]')) { TOC.f = true; $('#suF').value = dmy(hoyISO()); pinta(); return; }
@@ -3483,13 +3521,16 @@ function dlgSubir(files, esFoto, esLink) {
       pinta(); return; }
     const a = e.target.closest('[data-a]'); if (!a) return;
     if (a.dataset.a === '0') { limpia(); d.close(); return; }
+    if (a.dataset.a === 'lk') { a.disabled = true; try { if (!linkOk()) return; await agregarArchivos([lkNuevo2()]); $('#suUrl').value = ''; toast('Link guardado en el expediente', 'ok'); pinta(); } finally { a.disabled = false; } return; }
     const fecha = parseDMY($('#suF').value) || hoyISO(), desc = $('#suD').value.trim().toUpperCase();
     a.disabled = true;
     try {
-      if (esLink) {
-        let url = $('#suUrl').value.trim(); if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
-        if (!/^https?:\/\/[^\s.]+\.[^\s]+$/i.test(url)) { toast('Escribe un enlace válido', 'warn'); a.disabled = false; return; }
-        await agregarArchivos([{ id: uid('a'), cat, fecha, desc: desc || url.replace(/^https?:\/\//, '').slice(0, 60).toUpperCase(), url, ts: Date.now(), por: S.ses.email }]);
+      const lkNuevo = () => { const url = linkUrl(); return { id: uid('a'), cat, fecha, desc: desc || url.replace(/^https?:\/\//, '').slice(0, 60).toUpperCase(), url, ts: Date.now(), por: S.ses.email }; };
+      if (esLink || !IT.length) {
+        if (!linkOk()) { toast(IT.length || esLink ? 'Escribe un enlace válido' : 'Agrega un archivo o pega un link', 'warn'); a.disabled = false; return; }
+        const url = linkUrl(), rep = previos.find(x => x.url === url);
+        if (rep && !await askLibre({ title: 'Link repetido', text: 'Este link ya está guardado en el expediente (' + catDe(rep.cat)[1] + ' · ' + dmy(rep.fecha) + '). ¿Guardarlo de todos modos?', ok: 'Guardar de todos modos', cancel: 'Revisar', icon: 'warn' })) { a.disabled = false; return; }
+        await agregarArchivos([lkNuevo()]);
       } else {
         if (IT.some(x => !x.listo)) { prog('Terminando de preparar los archivos…'); await cola; }
         if (!IT.length) { toast('Agrega al menos un archivo', 'warn'); a.disabled = false; return; }
@@ -3497,17 +3538,19 @@ function dlgSubir(files, esFoto, esLink) {
         if (nd && !await askLibre({ title: 'Archivo repetido', text: (nd === 1 ? 'Uno de los archivos ya está' : nd + ' archivos ya están') + ' en el expediente de este paciente. ¿Guardarlo de todos modos?', ok: 'Guardar de todos modos', cancel: 'Revisar', icon: 'warn' })) { a.disabled = false; return; }
         /* Lo que se sube: las fotos juntas en un PDF (si se eligió) y lo demás por separado */
         const ims = imgs(), juntas = unir && ims.length >= 2, sube = [];
-        if (juntas) { prog('Juntando ' + ims.length + ' fotos en un PDF…'); sube.push({ f: await MED.fotosAPdf(ims.map(x => x.f), (desc || catDe(cat)[1]).replace(/[^\wÁÉÍÓÚÑáéíóúñ .-]+/g, ' ').trim().slice(0, 60) || 'FOTOS'), hs: ims.map(x => x.h).filter(Boolean), nota: ims.length + ' páginas' }); }
-        IT.filter(x => !(juntas && ims.includes(x))).forEach(x => sube.push({ f: x.f, h: x.h }));
+        await Promise.race([Promise.all(IT.map(x => x.ocrP).filter(Boolean)), new Promise(r => setTimeout(r, 1500))]);
+        if (juntas) { prog('Juntando ' + ims.length + ' fotos en un PDF…'); sube.push({ ocr: ims.map(x => x.ocr || '').filter(Boolean).join('\n\n').slice(0, 12000), f: await MED.fotosAPdf(ims.map(x => x.f), (desc || catDe(cat)[1]).replace(/[^\wÁÉÍÓÚÑáéíóúñ .-]+/g, ' ').trim().slice(0, 60) || 'FOTOS'), hs: ims.map(x => x.h).filter(Boolean), nota: ims.length + ' páginas' }); }
+        IT.filter(x => !(juntas && ims.includes(x))).forEach(x => sube.push({ f: x.f, h: x.h, ocr: x.ocr || '' }));
         const nuevos = [];
         for (let i = 0; i < sube.length; i++) {
           prog(`Subiendo ${i + 1} de ${sube.length}…`);
           const r = await subirUno(sube[i].f, p => prog(`Subiendo ${i + 1} de ${sube.length}… ${p}%`));
           const nu = { id: uid('a'), cat, fecha, desc: desc || '', nombre: r.name, fid: r.fid, mime: r.mime, size: r.size, ts: Date.now(), por: S.ses.email };
-          if (sube[i].h) nu.h = sube[i].h; if (sube[i].hs && sube[i].hs.length) nu.hs = sube[i].hs;
+          if (sube[i].h) nu.h = sube[i].h; if (sube[i].hs && sube[i].hs.length) nu.hs = sube[i].hs; if (sube[i].ocr) nu.ocr = sube[i].ocr;
           if ($('#suF').value === dmy(hoyISO())) nu.fechaAuto = true;
           nuevos.push(nu); if (r._b64) TR_VIS[nu.id] = { b64: r._b64, mime: r._mime };
         }
+        if (linkOk()) nuevos.push(lkNuevo());
         await agregarArchivos(nuevos);
         const tr = $('#suIA') && $('#suIA').checked, pac0 = ARQ.pac;
         if (tr) { if (!iaAsegurar()) { } else { const l = nuevos.filter(x => TR_VIS[x.id] && TR_OK(TR_VIS[x.id].mime)); if (l.length) { toast(`Transcribiendo ${l.length === 1 ? 'el archivo' : l.length + ' archivos'} con Gemini…`, 'ok'); (async () => { for (const x of l) await arqTranscribir(pac0.id, x.id, TR_VIS[x.id].b64, TR_VIS[x.id].mime, x.cat, pac0); })(); } } }
@@ -3515,8 +3558,8 @@ function dlgSubir(files, esFoto, esLink) {
       limpia(); d.close(); toast('Guardado en el expediente', 'ok');
     } catch (er) { toast(er.message, 'bad'); a.disabled = false; prog(''); }
   };
-  d.oncancel = () => limpia(); d.showModal();
-  if (esLink) { pinta(); setTimeout(() => $('#suUrl').focus(), 60); } else agrega(files, !!esFoto);
+  d.oncancel = () => limpia(); d.addEventListener('close', () => { d.onpaste = d.ondragover = d.ondrop = d.ondragleave = null; d.classList.remove('su-dnd'); }, { once: true }); d.showModal();
+  if (esLink || !files.length) { pinta(); setTimeout(() => $('#suUrl').focus(), 60); } else agrega(files, !!esFoto);
 }
 /* Reduce fotos (2400 px, JPEG) y sube en partes de 3 MB */
 async function prepararArchivo(f) {
@@ -4258,7 +4301,7 @@ function accesoRapido(pid, trig) {
     const k = t.closest('[data-qa-k]'); if (k) { const [gi, ii] = k.dataset.qaK.split('.').map(Number), x = FMT_RAPIDO[gi][1][ii]; qaCerrar(); abrirDoc(id, x[0], x[1] ? { sub: x[1] } : {}); return; }
     if (t.closest('[data-qa-hoja]')) { qaCerrar(); abrirHoja(id); return; }
     if (t.closest('[data-qa-arch]')) { qaCerrar(); abrirExpediente(id); return; }
-    if (t.closest('[data-qa-files]')) { qaCerrar(); expArchivos(id); return; }
+    if (t.closest('[data-qa-files]')) { qaCerrar(); agregarDirecto(id); return; }
     if (t.closest('[data-qa-res]')) { qaCerrar(); resumenIA(id); return; }
     if (t.closest('[data-qa-ia]')) { qaCerrar(); iaNotaRapida(id); return; }
   };
@@ -4316,7 +4359,7 @@ function iaContexto(pac, opt = {}) {
   const docs = (pac.docs || []).filter(x => x.est !== 'nuevo' && x.est !== 'anulado' && x.id !== opt.sin)
     .sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)).slice(-(opt.maxDocs || 40))
     .map(x => ({ tipo: tituloDoc(x), fecha: dmy(x.fecha), hora: x.hora || '', ambito: x.amb === 'hosp' ? 'hospitalización' : 'consulta externa', signos: x.sv && Object.keys(x.sv).length ? svTxt(x.sv) : '', contenido: Object.fromEntries(camposDoc(x)) }));
-  const arch = (pac.archivos || []).filter(a => !a.borrado).map(a => ({ tipo: catDe(a.cat)[1], fecha: dmy(a.fecha), descripcion: a.desc || '', transcripcion: a.trans || '' }));
+  const arch = (pac.archivos || []).filter(a => !a.borrado).map(a => ({ tipo: catDe(a.cat)[1], fecha: dmy(a.fecha), descripcion: a.desc || '', enlace: a.url ? 'sí' : undefined, transcripcion: a.trans || (a.ocr ? '(lectura automática, puede traer errores) ' + a.ocr.slice(0, 8000) : '') }));
   const o = { paciente: { sexo: SEXO[d.sexo] || '', edad: d.fnac ? edad(d.fnac) : '', diagnostico: d.dx || '', alergias: d.alergias || '', grupoRh: d.sangre || '', peso: d.peso || '', talla: d.talla || '' },
     hospitalizacion: h.activo ? { fechaIngreso: dmy(h.fIngreso), motivo: h.motivo || '', pendientes: h.pend || '' } : undefined,
     historiaClinica: hc, cirugia: pac.cx || {}, documentos: docs, archivosSubidos: arch };
@@ -4363,13 +4406,14 @@ async function resumenIA(pid) {
       <div class="dlg-f">${edit ? `<button class="btn" data-r="cancel">Cancelar</button><button class="btn pri" data-r="save">${ic('save')}Guardar</button>`
         : `<button class="btn" data-r="files" style="margin-right:auto">${ic('clip')}Archivos y estudios</button>${r.txt ? `<button class="btn" data-r="copy">${ic('copy')}Copiar</button><button class="btn" data-r="edit">${ic('edit')}Editar</button>` : ''}<button class="btn ia" data-r="gen">${IA_ICO}${r.txt ? 'Actualizar con IA' : 'Generar con IA'}</button>`}</div>`;
   };
-  const guardar = (txt, modelo) => { pac.resIA = { txt, ts: Date.now(), modelo: modelo || '' }; const v = clone(pac.resIA); const nv = mutarPac(pac.id, x => { x.resIA = v; }, { accion: 'resumen IA' }, pac); if (nv) pac = clone(nv); };
+  const huella = () => { const t = iaContexto(pac); let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + t.length.toString(36); };
+  const guardar = (txt, modelo) => { pac.resIA = { txt, ts: Date.now(), modelo: modelo || '', h: huella() }; const v = clone(pac.resIA); const nv = mutarPac(pac.id, x => { x.resIA = v; }, { accion: 'resumen IA' }, pac); if (nv) pac = clone(nv); };
   R.onclick = async e => {
     const b = e.target.closest('[data-r]'); if (!b) return; const a = b.dataset.r;
     if (a === 'x') { d.close(); return; }
     if (a === 'edit') { edit = true; pinta(); return; }
     if (a === 'cancel') { edit = false; pinta(); return; }
-    if (a === 'save') { guardar($('#resTa').value.trim()); edit = false; pinta(); toast('Resumen guardado', 'ok'); return; }
+    if (a === 'save') { guardar($('#resTa').value.trim(), (pac.resIA || {}).modelo); edit = false; pinta(); toast('Resumen guardado', 'ok'); return; }
     if (a === 'copy') { try { await navigator.clipboard.writeText(String(pac.resIA.txt).replace(/==(?:am|az|mo|na|ve|gr|ro|ca):([\s\S]+?)==/g, '$1').replace(/\*\*/g, '')); toast('Resumen copiado', 'ok'); } catch (_) { toast('No se pudo copiar', 'bad'); } return; }
     if (a === 'files') { d.close(); expArchivos(pac.id); return; }
     if (a === 'gen') {
@@ -4384,6 +4428,10 @@ async function resumenIA(pid) {
     }
   };
   pinta(); openDlg(d);
+  /* v1.26 · como HJM: si no hay resumen o el expediente cambió desde el último, se arma solo (una llamada); si nada cambió no se llama a Gemini */
+  const r0 = pac.resIA || {}, hay = (pac.docs || []).some(x => x.est !== 'nuevo' && x.est !== 'anulado') || (pac.archivos || []).some(a => !a.borrado);
+  if (r0.txt && !r0.h) { const v = Object.assign({}, r0, { h: huella() }); pac.resIA = v; const nv = mutarPac(pac.id, x => { x.resIA = clone(v); }, { accion: 'resumen IA', silencio: true }, pac); if (nv) pac = clone(nv); return; }
+  if (iaLista() && hay && (!r0.txt || r0.h !== huella())) { const g = R.querySelector('[data-r="gen"]'); if (g) { const m = R.querySelector('.res-meta'); if (m) m.textContent = 'El expediente cambió desde el último resumen: actualizando…'; g.click(); } }
 }
 
 /* =====================================================================
