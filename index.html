@@ -854,7 +854,7 @@ header.top .brand .pinza{margin-left:auto!important;margin-right:auto!important;
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.29', APP_FECHA = '19.12.26';
+const APP_VERSION = '1.30', APP_FECHA = '19.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth (proyecto Expediente JCF)
 
@@ -1081,7 +1081,7 @@ async function enter() {
     aplicarSesion(d.sesion); sesGuardar(d.sesion); S.ini = false;
     S.lista = listaMezcla(sinBorrados(d.lista || [])); setTimeout(reintentarBorrados, 3000);
     ['quirofano', 'consulta'].forEach(t => { if (d.ag && d.ag[t] && !AG_PEND[t]) S.ag[t] = d.ag[t]; });
-    listaCacheGuardar(true);
+    listaCacheGuardar(true); firmaSync(d.firma);
     if (yaDentro) { updCounts(); repintaTrasCarga(); } else { hideGate(); buildTabs(); go(S.tab); }
     setInterval(refrescarAgendas, 60000);
     setTimeout(() => recuperarPendientes(false), 1200);
@@ -2757,7 +2757,17 @@ function membrete(sedeId, variante) {
     <div class="x-rl"></div><div class="x-addr">${esc(dir)}${dir && tel ? '<i>•</i>' : ''}${tel ? 'Tel. ' + esc(tel) : ''}</div>`;
 }
 /* v1.17 · Firma digital: se guarda SOLO en este dispositivo (localStorage) y sale impresa únicamente al usar «Compartir»; Imprimir y Descargar dejan la línea en blanco */
-const FIRMA_K = 'jcf-firma';
+const FIRMA_K = 'jcf-firma', FIRMA_V = 'jcf-firma-v';
+/* v1.30 · la firma vive en tu carpeta privada de Drive (servidor 11); cada equipo la baja una sola vez cuando cambia (dcInit trae su fecha) */
+async function firmaSync(mod) {
+  if (mod == null) return;
+  let v = ''; try { v = localStorage.getItem(FIRMA_V) || ''; } catch (_) { }
+  if (String(mod) === v) return;
+  try {
+    if (!mod) { localStorage.removeItem(FIRMA_K); localStorage.setItem(FIRMA_V, '0'); return; }
+    const r = await call('dcFirmaLeer'); if (r && /^data:image\/png;base64,/.test(r.png || '')) { localStorage.setItem(FIRMA_K, r.png); localStorage.setItem(FIRMA_V, String(r.mod)); }
+  } catch (_) { }
+}
 let CON_FIRMA = false;
 const firmaLee = () => { try { return localStorage.getItem(FIRMA_K) || ''; } catch (_) { return ''; } };
 function firmaImg() { const f = CON_FIRMA ? firmaLee() : ''; return /^data:image\/png;base64,/.test(f) ? `<img class="fi-img" src="${f}" alt="">` : ''; }
@@ -2792,15 +2802,17 @@ function firmaProcesar(file) {
 function firmaCfg(C) {
   const f = firmaLee();
   C.innerHTML = `<div class="panel-sec"><h5>Firma digital</h5>
-    <p class="muted" style="font-size:12.5px;margin:-4px 0 12px">Se guarda <b>solo en este dispositivo</b> (no va al servidor, a GitHub ni a Gemini); en cada equipo la subes una vez. Sale impresa sobre «Firma del médico» <b>solo al usar Compartir</b> (receta y solicitudes de laboratorio y gabinete). Al Imprimir o Descargar la línea queda en blanco para firmar a mano.</p>
+    <p class="muted" style="font-size:12.5px;margin:-4px 0 12px">Se guarda en <b>tu carpeta privada de Google Drive</b> y aparece sola en todos tus equipos (no va a GitHub ni a Gemini). Sale impresa sobre «Firma del médico» <b>solo al usar Compartir</b> (receta y solicitudes de laboratorio y gabinete). Al Imprimir o Descargar la línea queda en blanco para firmar a mano.</p>
     <div id="fmPrev" style="border:1px dashed var(--line2);border-radius:10px;background:#fff;min-height:110px;display:flex;align-items:center;justify-content:center;padding:12px;margin-bottom:12px">${f ? `<img src="${f}" alt="Firma guardada" style="max-width:100%;max-height:140px">` : '<span class="muted" style="font-size:12.5px">Sin firma en este equipo.</span>'}</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="btn pri" style="cursor:pointer">${ic('camera')}${f ? 'Cambiar firma' : 'Subir firma'}<input type="file" id="fmFile" accept="image/png,image/jpeg,image/webp" hidden></label>${f ? '<button class="btn danger" id="fmDel">Quitar firma de este equipo</button>' : ''}<span class="muted" style="font-size:12px">PNG transparente o foto sobre fondo claro: se quitan el fondo y los renglones.</span></div></div>`;
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="btn pri" style="cursor:pointer">${ic('camera')}${f ? 'Cambiar firma' : 'Subir firma'}<input type="file" id="fmFile" accept="image/png,image/jpeg,image/webp" hidden></label>${f ? '<button class="btn danger" id="fmDel">Quitar firma</button>' : ''}<span class="muted" style="font-size:12px">PNG transparente o foto sobre fondo claro: se quitan el fondo y los renglones.</span></div></div>`;
   $('#fmFile').onchange = async e => {
     const fl = e.target.files && e.target.files[0]; if (!fl) return;
-    try { const u = await firmaProcesar(fl); localStorage.setItem(FIRMA_K, u); toast('Firma guardada en este equipo', 'ok'); firmaCfg(C); }
+    try { const u = await firmaProcesar(fl); localStorage.setItem(FIRMA_K, u);
+      try { const r = await call('dcFirmaGuardar', u); localStorage.setItem(FIRMA_V, String(r.mod)); toast('Firma guardada en tu Drive: ya sale en todos tus equipos', 'ok'); } catch (_) { toast('Firma guardada en este equipo; no se pudo subir a Drive', 'warn'); }
+      firmaCfg(C); }
     catch (er) { toast(er.message || String(er), 'bad'); }
   };
-  if ($('#fmDel')) $('#fmDel').onclick = async () => { if (!await ask({ title: 'Quitar firma', text: 'Se borra la firma de este equipo. Al compartir, la línea de firma saldrá en blanco.', ok: 'Quitar', danger: true })) return; try { localStorage.removeItem(FIRMA_K); } catch (_) { } toast('Firma quitada', 'ok'); firmaCfg(C); };
+  if ($('#fmDel')) $('#fmDel').onclick = async () => { if (!await ask({ title: 'Quitar firma', text: 'Se borra la firma de tu Drive y de todos tus equipos. Al compartir, la línea de firma saldrá en blanco.', ok: 'Quitar', danger: true })) return; try { await call('dcFirmaBorrar'); localStorage.removeItem(FIRMA_K); localStorage.setItem(FIRMA_V, '0'); toast('Firma quitada', 'ok'); } catch (e) { toast(e.message, 'bad'); } firmaCfg(C); };
 }
 function piePagina(variante) {
   const p = perfil(), larga = variante !== 'media';
