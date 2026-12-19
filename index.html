@@ -276,6 +276,7 @@ legend small{font-weight:500;color:var(--mute);font-size:12px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
 .dl-arch{display:flex;gap:10px;align-items:flex-start;margin:0 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#F8FAFD;cursor:pointer}.dl-arch input{margin-top:3px}.dl-arch span{display:flex;flex-direction:column;gap:2px;font-size:13.5px}.dl-arch small{color:var(--mute);font-size:12px}
 .dl-tam{margin:0 0 14px}
+.rb-arch{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:0 0 10px;padding:8px 12px;border-radius:10px;background:#F1F8F3;color:#24452F}.rb-arch svg{width:16px;height:16px;flex:none;margin-top:2px}.rb-arch .muted{color:var(--mute)}
 .pn-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media (max-width:760px){.pn-2{grid-template-columns:1fr}}
 .pn-mes{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;align-items:end;height:150px;padding-top:16px}
 .pn-m{display:flex;flex-direction:column;align-items:stretch;height:100%;min-width:0}.pn-m>span{text-align:center;font-size:11px;color:var(--mute);margin-top:4px;text-transform:capitalize}
@@ -853,7 +854,7 @@ header.top .brand .pinza{margin-left:auto!important;margin-right:auto!important;
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.27', APP_FECHA = '19.12.26';
+const APP_VERSION = '1.28', APP_FECHA = '19.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth (proyecto Expediente JCF)
 
@@ -3737,10 +3738,17 @@ async function pnDl() {
     <div id="dlTam" class="dl-tam"></div>
     <button class="btn pri" id="dlZip">${ic('dl')}Descargar todo (ZIP)</button> <span id="dlProg" class="muted" style="margin-left:8px"></span></div>
   <div class="panel-sec"><h5>Exportar a hoja de cálculo (CSV)</h5><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-csv="pac">${ic('dl')}Índice de pacientes</button><button class="btn" data-csv="consulta">${ic('dl')}Agenda de consulta</button><button class="btn" data-csv="quirofano">${ic('dl')}Programación quirúrgica</button></div></div>
-  <div class="panel-sec"><div style="display:flex;align-items:center;margin-bottom:10px"><h5 style="margin:0;flex:1">Respaldos en Google Drive</h5><button class="btn sm" id="rbNew">Crear respaldo ahora</button></div><div id="rbList"><p class="muted">Cargando…</p></div></div>`;
+  <div class="panel-sec"><div style="display:flex;align-items:center;margin-bottom:10px"><h5 style="margin:0;flex:1">Respaldos en Google Drive</h5><button class="btn sm" id="rbNew">Crear respaldo ahora</button></div><div id="rbArch" class="rb-arch"><span class="muted">Revisando la copia del Archivo clínico…</span></div><div id="rbList"><p class="muted">Cargando…</p></div></div>`;
   $('#dlZip').onclick = descargarTodo; tamPinta(true);
   $$('[data-csv]', B).forEach(b => b.onclick = () => bajar(b.dataset.csv === 'pac' ? 'pacientes.csv' : b.dataset.csv + '.csv', csvDe(b.dataset.csv), 'text/csv'));
-  $('#rbNew').onclick = async () => { $('#rbNew').disabled = true; try { await call('dcRespaldoCrear'); toast('Respaldo creado en Drive', 'ok'); pnDl(); } catch (e) { toast(e.message, 'bad'); } };
+  $('#rbNew').onclick = async () => { $('#rbNew').disabled = true; try { await call('dcRespaldoCrear'); toast('Respaldo creado en Drive', 'ok'); } catch (e) { toast(e.message, 'bad'); $('#rbNew').disabled = false; return; }
+    const ra = $('#rbArch'); if (ra) ra.innerHTML = '<span class="muted">Copiando los archivos nuevos del Archivo clínico…</span>';
+    try { const r = await call('dcRespaldoArchivos'); toast(r.nuevos ? 'Se copiaron ' + r.nuevos + ' archivos del Archivo clínico' : 'El Archivo clínico ya estaba respaldado', 'ok'); } catch (_) { }
+    pnDl(); };
+  /* v1.28 · copia del Archivo clínico en Drive (servidor 10): cada PDF, foto o documento se copia una vez a Respaldos › ARCHIVO-CLINICO */
+  call('dcRespaldoArchivosEstado').then(r => { const ra = $('#rbArch'); if (!ra) return;
+    ra.innerHTML = `${ic('check')}<span><b>Archivo clínico respaldado en Drive:</b> ${r.n} archivos · ${tam(r.bytes)}${r.ult ? ' · última copia ' + new Date(r.ult).toLocaleString('es-MX') : ''}${r.pend ? ' · faltan archivos, se siguen copiando en el próximo respaldo' : ''}<br>Se copian solos con el respaldo diario; los links y textos van en los JSON.</span>`; })
+    .catch(() => { const ra = $('#rbArch'); if (ra) ra.remove(); });
   try {
     const l = await call('dcRespaldos');
     $('#rbList').innerHTML = l.length ? `<table class="tb"><tr><th>Archivo</th><th>Fecha</th><th>Tamaño</th><th></th></tr>${l.map(x => `<tr><td>${esc(x.name)}</td><td>${new Date(x.modified).toLocaleString('es-MX')}</td><td>${(x.size / 1024 / 1024).toFixed(2)} MB</td><td><button class="btn sm" data-rb="${esc(x.id)}" data-n="${esc(x.name)}">${ic('dl')}Descargar</button></td></tr>`).join('')}</table>` : '<p class="muted" style="margin:0">Aún no hay respaldos.</p>';
