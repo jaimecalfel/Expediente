@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="application-version" content="1.68">
+<meta name="application-version" content="1.69">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Expediente clínico</title>
@@ -909,7 +909,7 @@ header.top .brand .pinza{margin-left:auto!important;margin-right:auto!important;
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.68', APP_FECHA = '25.12.26';
+const APP_VERSION = '1.69', APP_FECHA = '25.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth 
 
@@ -1100,14 +1100,18 @@ function tokSet(t, exp) { try { localStorage.setItem(TK, JSON.stringify({ t, exp
 function tokClear() { try { localStorage.removeItem(TK); } catch (_) { } }
 function jwtExp(c) { try { const p = c.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); return JSON.parse(atob(p + '==='.slice((p.length + 3) % 4))).exp * 1000; } catch (_) { return 0; } }
 
+/* v1.69 · revisiones de fondo: no encienden «Actualizando…» ni «Guardando…» */
+const DE_FONDO = /^dc(Novedades|AgendaLeer|Lista|Registro|LeerVarios|SemanalAviso|SemanalHacer|BitacoraEvento|ErrorReportar|ArchivoMini|FirmaLeer|Estadisticas)$/;
+/* v1.69 · una lectura que se queda atorada en la red se vuelve a pedir a los 25 s (antes se esperaba de 1 a 5 minutos); cada reintento espera más */
+const LECTURA = /^dc(Init|Lista|Leer|AgendaLeer|Novedades|Errores|Bitacora|Semanales|SemanalAviso|Respaldos|RespaldoArchivosEstado|FirmaLeer)$/;
 async function call(fn, ...args) {
   const u = apiUrl(); if (!u) throw Object.assign(new Error('Falta configurar el enlace del servidor.'), { code: 'nourl' });
   for (let i = 0; ; i++) {
     let r, j;
-    const esc_ = /^dc(Guardar|AgendaCambiar|ArchivoSubir|ArchivoBorrar|PacienteBorrar|ConfigGuardar|Pdf|Respaldo|Bitacora)/.test(fn);
-    S.busy++; if (esc_) S.busyG = (S.busyG || 0) + 1; renderSync();
+    const fondo = DE_FONDO.test(fn), esc_ = !fondo && /^dc(Guardar|AgendaCambiar|ArchivoSubir|ArchivoBorrar|PacienteBorrar|ConfigGuardar|Pdf|Respaldo|Bitacora)/.test(fn);
+    if (!fondo) S.busy++; if (esc_) S.busyG = (S.busyG || 0) + 1; renderSync();
     try {
-      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), /^(dcGuardar|dcCalendario|dcArchivo|dcRespaldo|dcPdf|dcEstadisticas|dcLeerVarios|dcInit|dcFirmado|dcSemanal|dcRegistro)/.test(fn) ? 300000 : 60000);
+      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), LECTURA.test(fn) ? [25000, 60000, 180000][Math.min(i, 2)] : /^(dcGuardar|dcCalendario|dcArchivo|dcRespaldo|dcPdf|dcEstadisticas|dcLeerVarios|dcInit|dcFirmado|dcSemanal|dcRegistro)/.test(fn) ? 300000 : 60000);
       try { r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t: tokGet(), v: APP_VERSION, fn, args }), redirect: 'follow', credentials: 'omit', signal: ctl.signal }); }
       finally { clearTimeout(tm); }
       j = await r.json();
@@ -1116,7 +1120,7 @@ async function call(fn, ...args) {
       S.net = false;
       if (i < 2 && !/^(dcFirmadoGuardar|dcSemanalHacer)$/.test(fn)) { await sleep(1200 * (i + 1)); continue; }
       throw Object.assign(new Error('Sin conexión con el servidor. Revisa tu internet.'), { code: 'red' });
-    } finally { S.busy--; if (esc_) S.busyG--; renderSync(); }
+    } finally { if (!fondo) S.busy--; if (esc_) S.busyG--; renderSync(); }
     if (j && j.ok) return j.data;
     const er = Object.assign(new Error((j && j.error) || 'Error del servidor'), { code: (j && j.code) || '' });
     if (er.code === 'ocupado' && i < 4) { await sleep(1500 * (i + 1)); continue; }
@@ -1161,15 +1165,16 @@ function hideGate() { $('#gate').hidden = $('#inicio').hidden = true; document.b
 async function enter() {
   gateMsg('Verificando acceso…');
   try {
-    const d = await call('dcInit');
+    let fs = 0; try { fs = FOL.sello || 0; } catch (_) { }
+    const d = await call('dcInit', { fol: fs });
     const yaDentro = !!S.rapida && $('#gate').hidden && $('#inicio').hidden;
     aplicarSesion(d.sesion); sesGuardar(d.sesion); S.ini = false;
-    S.lista = listaMezcla(sinBorrados(d.lista || [])); setTimeout(reintentarBorrados, 3000);
+    S.lista = listaMezcla(sinBorrados(d.lista || [])); S.sl = d.sl || 0; setTimeout(reintentarBorrados, 3000);
     ['quirofano', 'consulta'].forEach(t => { if (d.ag && d.ag[t] && !AG_PEND[t]) S.ag[t] = d.ag[t]; });
     listaCacheGuardar(true); firmaSync(d.firma);
     if (yaDentro) { updCounts(); repintaTrasCarga(); } else { hideGate(); buildTabs(); go(S.tab); }
     if (!enter.iv) enter.iv = setInterval(refrescarAgendas, 60000);
-    setTimeout(() => recuperarPendientes(false).then(() => recuperarPendientes(true)).catch(() => { }), 1200); setTimeout(() => SUB.recupera(), 2500); setTimeout(folSync, 3200); setTimeout(semAviso, 9000);
+    setTimeout(() => recuperarPendientes(false).then(() => recuperarPendientes(true)).catch(() => { }), 1200); setTimeout(() => SUB.recupera(), 2500); if (d.fol) folLlega(d.fol); else setTimeout(folSync, 3200); setTimeout(semAviso, 9000); setTimeout(adelanta, 400);
   } catch (e) {
     if (e.code === 'token' || e.code === 'noautorizado') return;
     showGate(e.message, true);
@@ -1776,18 +1781,51 @@ function cambiarAg(tipo, cambios) {
   AG_COLA[tipo] = p;
   return p;
 }
+const srvRap = () => parseFloat((S.ses || {}).version || 0) >= 17;
+/* v1.69 · una sola llamada por minuto para agendas, lista y folios (antes tres). Con un servidor anterior sigue como estaba */
 async function refrescarAgendas() {
-  if (!S.ses || document.hidden || PENDIENTES) return;
+  if (!S.ses || document.hidden || PENDIENTES || refrescarAgendas.b) return; refrescarAgendas.b = true;
+  try { await (srvRap() ? novedades() : refrescaAntes()); } finally { refrescarAgendas.b = false; }
+}
+async function novedades() {
+  let r; try { r = await call('dcNovedades', { quirofano: S.ag.quirofano.sello, consulta: S.ag.consulta.sello, sl: S.sl || 0, fol: FOL.sello || 0 }); } catch (_) { return; }
+  if (!r) return;
+  for (const t of ['quirofano', 'consulta']) if (r[t] && !AG_PEND[t]) { S.ag[t] = r[t]; if (r[t].items) AG_DIFERIDO.forEach(x => delete r[t].items[x]); listaCacheGuardar(); if (S.tab === t && !ocupado()) pintaAgenda(t); }
+  if (r.fol) folLlega(r.fol);
+  if (r.lista && !PENDIENTES) { S.sl = r.sl || 0; listaLlega(r.lista); }
+}
+function listaLlega(l) {
+  const viejo = new Map(S.lista.map(x => [x.id, x.mod])), cambio = l.length !== S.lista.length || l.some(x => viejo.get(x.id) !== x.mod);
+  if (!cambio) return;
+  l.forEach(x => { const c = PAC.get(x.id); if (c && c.mod && c.mod !== x.mod && !COLA.has(x.id)) c.viejo = true; });
+  S.lista = sinBorrados(l); updCounts(); if ((S.tab === 'archivo' || S.tab === 'hosp') && !ocupado()) VIEWS[S.tab]();
+  setTimeout(adelanta, 400);
+}
+/* v1.69 · al entrar se leen por detrás los expedientes que seguramente se van a abrir (citas de ayer, hoy y mañana, y los más recientes), solo en memoria:
+   al tocarlos abren al instante. De cinco en cinco, sin bloquear nada, y solo los que falten o hayan cambiado en otro equipo */
+async function adelanta() {
+  if (adelanta.b || !S.ses || !esMedico() || document.hidden || navigator.onLine === false) return;
+  const nc = navigator.connection; if (nc && nc.saveData) return;
+  adelanta.b = true;
+  try {
+    const dia = n => { const f = new Date(); f.setDate(f.getDate() + n); return isoOf(f); }, cerca = [dia(0), dia(1), dia(-1)], vivos = new Set(S.lista.map(x => x.id));
+    const citas = ['consulta', 'quirofano'].flatMap(t => Object.values(S.ag[t].items || {})).filter(e => e.pac && cerca.includes(e.fecha)).map(e => e.pac);
+    const rec = S.lista.slice().sort((a, b) => ((b.m || {}).ud || '').localeCompare((a.m || {}).ud || '') || ((b.m || {}).cr || 0) - ((a.m || {}).cr || 0)).slice(0, 10).map(x => x.id);
+    const falta = [...new Set(citas.concat(rec))].filter(id => vivos.has(id) && !pacVig(id) && !LEYENDO.has(id) && !COLA.has(id)).slice(0, 20);
+    for (let i = 0; i < falta.length; i += 5) {
+      const l = await call('dcLeerVarios', falta.slice(i, i + 5).filter(id => !pacVig(id) && !LEYENDO.has(id)));
+      (l || []).forEach(x => { const c = PAC.get(x.id); if (!x.content || !x.mod || COLA.has(x.id) || LEYENDO.has(x.id) || (c && !pacViejo(x.id, c))) return; PAC.set(x.id, { pac: pacLee(x.content), mod: x.mod, t: Date.now(), base: x.content }); });
+      if (document.hidden) break;
+    }
+  } catch (_) { } finally { adelanta.b = false; }
+}
+async function refrescaAntes() {
   for (const t of ['quirofano', 'consulta']) {
     try { const r = await call('dcAgendaLeer', t, S.ag[t].sello); if (r && !r.igual && !AG_PEND[t]) { S.ag[t] = r; if (r.items) AG_DIFERIDO.forEach(x => delete r.items[x]); listaCacheGuardar(); if (S.tab === t && !ocupado()) pintaAgenda(t); } } catch (_) { }
   }
   /* Relee la lista de pacientes en segundo plano (cambios hechos en otro equipo) */
   if (esMedico() && !PENDIENTES) {
-    try { const l = await call('dcLista'); if (PENDIENTES) return;
-      const viejo = new Map(S.lista.map(x => [x.id, x.mod])), cambio = l.length !== S.lista.length || l.some(x => viejo.get(x.id) !== x.mod);
-      if (!cambio) return;
-      l.forEach(x => { const c = PAC.get(x.id); if (c && c.mod && c.mod !== x.mod && !COLA.has(x.id)) c.viejo = true; });
-      S.lista = sinBorrados(l); updCounts(); if ((S.tab === 'archivo' || S.tab === 'hosp') && !ocupado()) VIEWS[S.tab](); } catch (_) { }
+    try { const l = await call('dcLista'); if (PENDIENTES) return; listaLlega(l); } catch (_) { }
   }
 }
 /* No repintar mientras se escribe o hay una ventana abierta */
@@ -4180,11 +4218,23 @@ function arqEditar(a) {
   });
 }
 /* v1.49 · leer, descargar, corregir y quitar: los usan el visor y el menú «⋯» de la fila */
+const ARQ_MEM = new Map();
+/* v1.69 · un archivo de varias partes baja hasta tres a la vez (son las mismas llamadas) */
+async function bajaPartes(pid, fid, mime, prog) {
+  const r0 = await call('dcArchivoLeer', pid, fid, 0), tot = r0.total || 1, p = [r0.b64]; let n = 1, sig = 1;
+  if (tot > 1 && prog) prog(Math.round(100 / tot));
+  const uno = async () => { while (sig < tot) { const i = sig++, r = await call('dcArchivoLeer', pid, fid, i); p[i] = r.b64; n++; if (prog) prog(Math.round(n * 100 / tot)); } };
+  await Promise.all([uno(), uno(), uno()].slice(0, tot - 1));
+  return { s: p.join(''), mime: r0.mime || mime };
+}
 async function arqLee(a, prog) {
-  let s = '', i = 0, tot = 1, mime = a.mime; const pid = ARQ.pac.id;
-  do { const r = await call('dcArchivoLeer', pid, a.fid, i); s += r.b64; tot = r.total; mime = r.mime || mime; i++; if (tot > 1 && prog) prog(Math.round(i * 100 / tot)); } while (i < tot);
+  const ya = ARQ_MEM.get(a.fid); if (ya) { ARQ_MEM.delete(a.fid); ARQ_MEM.set(a.fid, ya); return ya; }
+  const pid = ARQ.pac.id, { s, mime } = await bajaPartes(pid, a.fid, a.mime, prog);
   const bin = atob(s), u8 = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
-  return { b64: s, mime, blob: new Blob([u8], { type: mime }) };
+  const o = { b64: s, mime, blob: new Blob([u8], { type: mime }) };
+  /* hasta 40 MB en memoria; sale primero lo que hace más que no se ve */
+  if (s.length < 20e6) { ARQ_MEM.set(a.fid, o); let t = 0; [...ARQ_MEM.entries()].reverse().forEach(([k, v]) => { t += v.b64.length; if (t > 40e6) ARQ_MEM.delete(k); }); }
+  return o;
 }
 async function arqBaja(a) {
   try { cargando(true, 'Descargando…'); const r = await arqLee(a), u = URL.createObjectURL(r.blob), l = document.createElement('a'); l.href = u; l.download = a.nombre || 'archivo'; l.click(); setTimeout(() => URL.revokeObjectURL(u), 30000); }
@@ -4286,7 +4336,8 @@ async function pnEst() {
   const kpi = (v, l, s) => `<div class="kpi"><b>${v}</b><span>${l}</span>${s ? `<small>${s}</small>` : ''}</div>`;
   /* v1.24 · ya no espera a la bitácora del servidor: pinta al instante lo local y los documentos firmados llegan después (guardados 10 min y el último conocido en este equipo) */
   const ck = a + '|' + b, DC = PN.docsC || (PN.docsC = (() => { try { return JSON.parse(localStorage.getItem('jcf-est-docs') || '{}') || {}; } catch (_) { return {}; } })());
-  const docs = DC[ck] ? DC[ck].v : null, fresco = DC[ck] && Date.now() - DC[ck].t < 600000;
+  const local = (() => { if (!srv14() || !FOL.sello) return null; const o = {}; Object.values(FOL.d).forEach(x => { if (x.x || !x.fe || x.fe < a || x.fe > b) return; const t = x.k === 'R' ? 'receta' : x.k === 'C' ? 'consent' : x.ty === 'nota' && x.s === 'postqx' ? 'postqx' : x.ty; o[t] = (o[t] || 0) + 1; }); return { docs: o, impresiones: DC[ck] ? DC[ck].v.impresiones : '…' }; })();
+  const docs = local || (DC[ck] ? DC[ck].v : null), fresco = DC[ck] && Date.now() - DC[ck].t < 600000;
   const DL = { nota: 'Notas médicas', indic: 'Indicaciones', postqx: 'Notas postoperatorias', alta: 'Notas de alta', receta: 'Recetas', lab: 'Solicitudes de laboratorio', gab: 'Solicitudes de gabinete', hc: 'Historias clínicas' };
   if (!$('#pnE')) return;
   $('#pnE').innerHTML = `<div class="panel-sec"><h5>Consulta externa</h5><div class="kpis">${kpi(cTot, 'Consultas agendadas')}${kpi(cAt, 'Atendidas', pct(cAt, cTot) + ' de las agendadas')}${kpi(cnt(C, e => e.tc === 'PRIMERA VEZ' && e.est !== 'cancelada'), 'Primera vez')}${kpi(cnt(C, e => e.tc === 'SUBSECUENTE' && e.est !== 'cancelada'), 'Subsecuentes')}${kpi(cNa, 'No asistieron', pct(cNa, cTot))}${kpi(cCa, 'Canceladas')}</div></div>
@@ -4310,11 +4361,15 @@ async function pnEst() {
 
 /* ---------- Errores ---------- */
 async function pnErr() {
-  const B = $('#pnBody'); B.innerHTML = '<p class="muted">Cargando…</p>';
-  let l = []; try { l = await call('dcErrores'); } catch (e) { B.innerHTML = `<p>${esc(e.message)}</p>`; return; }
+  const B = $('#pnBody'); if (PN.errL) pnErrPinta(PN.errL); else B.innerHTML = '<p class="muted">Cargando…</p>';
+  let l = []; try { l = await call('dcErrores'); } catch (e) { if (PN.tab === 'err' && !PN.errL) B.innerHTML = `<p>${esc(e.message)}</p>`; return; }
+  PN.errL = l; if (PN.tab === 'err') pnErrPinta(l);
+}
+function pnErrPinta(l) {
+  const B = $('#pnBody');
   B.innerHTML = `<div class="panel-sec"><div style="display:flex;align-items:center;margin-bottom:10px"><h5 style="margin:0;flex:1">Errores registrados (${l.length})</h5>${l.length ? '<button class="btn sm danger" id="erClr">Borrar registro</button>' : ''}</div>
     ${l.length ? `<table class="tb"><tr><th>Fecha</th><th>Origen</th><th>Mensaje</th><th>Detalle</th></tr>${l.slice().reverse().map(x => `<tr><td style="white-space:nowrap">${new Date(x.ts).toLocaleString('es-MX')}</td><td>${esc(x.origen || '')}<br><small class="muted">${esc(x.por || '')}</small></td><td>${esc(x.msg)}</td><td><small class="muted" style="word-break:break-all">${esc((x.extra || '').slice(0, 300))}</small></td></tr>`).join('')}</table>` : '<p class="muted" style="margin:0">Sin errores registrados. 👍</p>'}</div>`;
-  const c = $('#erClr'); if (c) c.onclick = async () => { if (!await ask({ title: 'Borrar registro de errores', text: '¿Borrar todos los errores registrados?', ok: 'Borrar', danger: true })) return; await call('dcErroresBorrar'); pnErr(); };
+  const c = $('#erClr'); if (c) c.onclick = async () => { if (!await ask({ title: 'Borrar registro de errores', text: '¿Borrar todos los errores registrados?', ok: 'Borrar', danger: true })) return; await call('dcErroresBorrar'); PN.errL = null; pnErr(); };
 }
 
 /* ---------- Descargas ---------- */
@@ -4337,11 +4392,14 @@ async function pnDl() {
   call('dcRespaldoArchivosEstado').then(r => { const ra = $('#rbArch'); if (!ra) return;
     ra.innerHTML = `${ic('check')}<span><b>Archivo clínico respaldado en Drive:</b> ${r.n} archivos · ${tam(r.bytes)}${r.ult ? ' · última copia ' + new Date(r.ult).toLocaleString('es-MX') : ''}${r.pend ? ' · faltan archivos, se siguen copiando en el próximo respaldo' : ''}<br>Se copian solos con el respaldo diario; los links y textos van en los JSON.</span>`; })
     .catch(() => { const ra = $('#rbArch'); if (ra) ra.remove(); });
-  try {
-    const l = await call('dcRespaldos');
+  const pinta = l => {
+    if (!$('#rbList')) return;
     $('#rbList').innerHTML = l.length ? `<table class="tb"><tr><th>Archivo</th><th>Fecha</th><th>Tamaño</th><th></th></tr>${l.map(x => `<tr><td>${esc(x.name)}</td><td>${new Date(x.modified).toLocaleString('es-MX')}</td><td>${(x.size / 1024 / 1024).toFixed(2)} MB</td><td><button class="btn sm" data-rb="${esc(x.id)}" data-n="${esc(x.name)}">${ic('dl')}Descargar</button></td></tr>`).join('')}</table>` : '<p class="muted" style="margin:0">Aún no hay respaldos.</p>';
     $$('[data-rb]', B).forEach(b => b.onclick = () => bajarRespaldo(b.dataset.rb, b.dataset.n, b));
-  } catch (e) { $('#rbList').innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+  };
+  if (PN.rbL) pinta(PN.rbL);
+  try { const l = await call('dcRespaldos'), igual = JSON.stringify(l) === JSON.stringify(PN.rbL); PN.rbL = l; if (!igual) pinta(l); }
+  catch (e) { if ($('#rbList') && !PN.rbL) $('#rbList').innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
 }
 const csvCel = v => { v = String(v == null ? '' : v); return /[",\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
 function csvDe(k) {
@@ -7577,6 +7635,11 @@ function folToma(pac, folios) {
   if (cambio) { folGuarda(); if (S.tab === 'registro' && $('#rgList')) pintaRegistro(); if (folios && D.doc && $('#dlgDoc').open && D.ro && folios[D.doc.id] && conFolio(D.doc)) { const b = $('#docRoot .dlg-h .t b'); if (b) { const v = b.querySelector('.fol'); if (v) v.remove(); b.insertAdjacentHTML('beforeend', folPill(D.doc)); } } }
 }
 { const _m = mutarPac; mutarPac = function () { const p = _m.apply(this, arguments); try { if (p) folToma(p); } catch (e) { console.error(e); } return p; }; }
+function folLlega(r) {
+  if (!r || !r.d) return;
+  FOL.d = r.d; FOL.sello = r.sello; FOL.err = ''; PAC.forEach(c => { if (c.pend) folToma(c.pac); }); folGuarda();
+  if (S.tab === 'registro' && $('#rgList') && !folSync.b) pintaRegistro();
+}
 async function folSync() {
   if (!S.ses || !esMedico() || !srv12() || folSync.b) return; folSync.b = true;
   try {
@@ -7584,7 +7647,7 @@ async function folSync() {
       const r = await call('dcRegistro', FOL.sello);
       if (r && r.pend) { FOL.pend = r.pend; if (S.tab === 'registro') pintaRegistro(); continue; }
       delete FOL.pend;
-      if (r && r.d) { FOL.d = r.d; FOL.sello = r.sello; PAC.forEach(c => { if (c.pend) folToma(c.pac); }); folGuarda(); }
+      folLlega(r);
       break;
     }
     FOL.err = ''; if (S.tab === 'registro' && $('#rgList')) pintaRegistro();
@@ -8092,7 +8155,7 @@ async function eFirmar(pid, id) {
 const EFM = new Map();
 async function efOriginal(pid, ef) {
   let u = EFM.get(ef.fid);
-  if (!u) { let s = '', i = 0, tot = 1; do { const r = await call('dcArchivoLeer', pid, ef.fid, i); s += r.b64; tot = r.total; i++; } while (i < tot); const b = atob(s); u = new Uint8Array(b.length); for (let k = 0; k < b.length; k++) u[k] = b.charCodeAt(k); }
+  if (!u) { const b = atob((await bajaPartes(pid, ef.fid)).s); u = new Uint8Array(b.length); for (let k = 0; k < b.length; k++) u[k] = b.charCodeAt(k); }
   const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', u))].map(x => x.toString(16).padStart(2, '0')).join('');
   if (h !== ef.sha) throw new Error('El archivo de Drive no es idéntico al que firmaste. Revisa «Datos perdidos» en Panel › Descargas.');
   if (EFM.size > 12) EFM.clear(); EFM.set(ef.fid, u); return new Blob([u], { type: 'application/pdf' });
@@ -8202,11 +8265,11 @@ async function expPdf(pac, on, res, K) {
 const semF = k => k.slice(0, 2) + '.' + k.slice(2, 4) + '.' + k.slice(4), DPQ = { r: null };
 { const _d = pnDl; pnDl = async function () {
   const p = _d(), B = $('#pnBody'); if (B) B.insertAdjacentHTML('afterbegin', '<div class="panel-sec" id="dpBox"></div><div class="panel-sec" id="smBox"><h5>Copias semanales</h5><p class="muted" style="margin:0">Cargando…</p></div>');
-  semPinta(); return p; }; }
+  if (DPQ.r) semPinta(DPQ.r); semPinta(); return p; }; }
 async function semPinta(r) {
   const box = $('#smBox'), dp = $('#dpBox'); if (!box) return;
   if (!srv12()) { dp.remove(); box.innerHTML = '<h5>Copias semanales y datos perdidos</h5><p class="muted" style="margin:0">Se activan cuando se actualice el servidor a la versión 12.</p>'; return; }
-  try { r = r || await call('dcSemanales'); } catch (e) { dp.hidden = true; box.innerHTML = `<h5>Copias semanales</h5><p class="muted" style="margin:0">${esc(e.message)}</p>`; return; }
+  try { r = r || await call('dcSemanales'); } catch (e) { if (DPQ.r) return; dp.hidden = true; box.innerHTML = `<h5>Copias semanales</h5><p class="muted" style="margin:0">${esc(e.message)}</p>`; return; }
   if (!box.isConnected) return; DPQ.r = r; const dif = ((r.rev || {}).dif || []), hoy = dif.filter(x => !x.res), ya = dif.filter(x => x.res);
   const fila = (x, id) => `<div class="dp-r"><span class="dp-t"><b>${esc(x.tipo)}</b>${esc(x.n || '')}<small>${esc(x.det || '')}</small></span>${x.res ? `<em class="rg-p ok">${x.res === 'restaurado' ? 'Restaurado' : 'Descartado'}</em>` : `<button class="btn sm pri" data-dpr="${esc(x.clave)}" data-c="${esc(id || x.copia || '')}">Restaurar</button>${id ? '' : `<button class="btn sm" data-dpx="${esc(x.clave)}">Descartar</button>`}`}</div>`;
   dp.className = 'panel-sec' + (hoy.length ? ' dp-mal' : ''); dp.innerHTML = `<h5>Datos perdidos</h5>${hoy.length ? `<p class="muted dp-p">Esto estaba en la copia del ${semF(r.rev.previo)} y ya no aparece. Restaurar solo regresa lo que falta: no toca lo demás.</p>` + hoy.map(x => fila(x)).join('') : `<p class="muted" style="margin:0">${r.rev ? 'No falta nada. Última revisión: ' + new Date(r.rev.ts).toLocaleString('es-MX') + '.' : 'Se revisa cada semana, al comparar la copia nueva con la anterior.'}</p>`}${ya.length ? `<details class="dp-d"><summary>Ya atendidos (${ya.length})</summary>${ya.map(x => fila(x)).join('')}</details>` : ''}`;
