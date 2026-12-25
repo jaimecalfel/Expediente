@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="application-version" content="1.74">
+<meta name="application-version" content="1.75">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Expediente clínico</title>
@@ -374,6 +374,7 @@ html:has(#inicio:not([hidden]),#gate:not([hidden])){background:#fff!important;sc
 .halfopt{display:flex;flex-direction:column;gap:6px}
 .halfopt button{display:flex;gap:10px;align-items:center;text-align:left;border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 10px;color:var(--ink)}
 .halfopt button.on{border-color:var(--navy);background:#ECF0F5;box-shadow:inset 0 0 0 1px var(--navy)}
+.halfopt.rx-def{display:grid;gap:8px}@media (min-width:560px){.halfopt.rx-def{grid-template-columns:1fr 1fr}}@media (min-width:1100px){.halfopt.rx-def{grid-template-columns:repeat(4,1fr)}}.halfopt.rx-def button:disabled{opacity:.6;cursor:default}
 .halfopt b{display:block;font-size:13px}.halfopt small{color:var(--mute);font-size:11.5px}
 .hico{width:26px;height:32px;flex:none;color:#7B879A}
 .chips-sel{display:flex;flex-wrap:wrap;gap:6px}
@@ -934,7 +935,7 @@ header.top .av{width:50px!important;height:50px!important;box-shadow:0 0 0 3px #
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.74', APP_FECHA = '25.12.26';
+const APP_VERSION = '1.75', APP_FECHA = '25.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth 
 
@@ -2423,7 +2424,7 @@ function docNuevo(tipo, opt, pac) {
   if (tipo === 'postqx') { const cx = cxDe(pac); let t = POSTQX_T; const put = (k, v) => { if (v) t = t.replace(k + ':\n', k + ': ' + v + '\n'); };
     put('DIAGNÓSTICO PREOPERATORIO', dx); put('CIRUGÍA PROGRAMADA', pre.cx || cx.planeada || ''); put('CIRUJANO', perfil().nombre || ''); put('TIPO DE ANESTESIA', pre.anest || ''); put('AYUDANTES', pre.ayud || ''); d.c.txt = t; }
   if (tipo === 'alta') Object.assign(d.c, { fIng: h.fIngreso || '', fEgr: hoyISO(), trat: [], motEgr: 'MEJORÍA', dxIng: h.motivo || dx, dxEgr: dx, resumen: '', indic: '', cita: '' });
-  if (tipo === 'receta') Object.assign(d.c, { modo: 'copia', r1: '• ', r2: '• ' });
+  if (tipo === 'receta') Object.assign(d.c, { modo: rxDef(), r1: '• ', r2: '• ' });
   if (tipo === 'lab' || tipo === 'gab') Object.assign(d.c, { txt: '', dx, obs: tipo === 'lab' ? 'AYUNO DE 8 HORAS' : '' });
   if (tipo === 'consent') { const cx = cxDe(pac); Object.assign(d.c, { proc: pre.cx || cx.planeada || '', dx, clase: 'MAYOR', anest: pre.anest || cx.anest || '', desc: '', benef: CONS_BEN, riesgos: CONS_RIESGOS, riesgosP: '', alt: '', noHacer: '', transf: 'SI', pato: 'SI', foto: 'NO', rep: '', parent: '', firm: consTest(pac) }); d.c.t1 = d.c.firm[0].n; d.c.t2 = d.c.firm[1].n;
     d.c.ctipo = 'CX'; d.c.nube = consExpHay(pac) ? 'NA' : 'SI'; d.c.mutil = 'NO'; if (opt.ctipo && opt.ctipo !== 'CX') consTipo(d, opt.ctipo, pac); }
@@ -2505,6 +2506,9 @@ function ultimosHTML(tipo) {
   return l.length ? l.map(x => `<div class="rec${x.id === D.doc.id ? ' cur' : ''}${x.est === 'anulado' ? ' anul' : ''}"><div class="rec-t"><b>${esc(tituloDoc(x))}</b><small>${dmy(x.fecha)} · ${esc(x.hora || '')}${x.est === 'anulado' ? ' · CANCELADO' : ''}</small></div><div class="rec-a">${accionesDoc(x)}</div></div>`).join('')
     : '<p class="muted" style="text-align:center;font-size:13px;padding:14px 0;margin:0">Todavía no hay registros de este tipo.</p>';
 }
+/* v1.75 · formatos de receta; el predeterminado se elige en Panel › Configuración › Preferencias */
+const RX_FMT = [['larga', 'Receta larga', 'Hoja carta completa'], ['solo', 'Receta corta', 'Media carta'], ['copia', 'Receta doble copia', 'La misma arriba y abajo, un solo folio'], ['otro', 'Receta doble distintas', 'Una en cada mitad, cada una con su folio']];
+const rxDef = () => { const v = prefsJ().rxDef; return RX_FMT.some(f => f[0] === v) ? v : 'copia'; };
 const HALF_IC = {
   solo: '<svg viewBox="0 0 18 22" class="hico"><rect x=".75" y=".75" width="16.5" height="20.5" rx="2" fill="#fff" stroke="currentColor" stroke-width="1.2"/><rect x="2" y="2" width="14" height="8" rx="1" fill="#142B4A"/><rect x="2.5" y="12.5" width="13" height="7" rx="1" fill="none" stroke="currentColor" stroke-dasharray="2 1.5" opacity=".55"/></svg>',
   copia: '<svg viewBox="0 0 18 22" class="hico"><rect x=".75" y=".75" width="16.5" height="20.5" rx="2" fill="#fff" stroke="currentColor" stroke-width="1.2"/><rect x="2" y="2" width="14" height="8" rx="1" fill="#142B4A"/><rect x="2" y="12" width="14" height="8" rx="1" fill="#142B4A" opacity=".35"/><rect x="6.5" y="13.6" width="5" height="4.6" rx=".7" fill="#142B4A" stroke="#fff" stroke-width="1"/></svg>',
@@ -2521,7 +2525,7 @@ function ladoDoc(d) {
   }
   if (d.tipo === 'receta') {
     const c = d.c;
-    h += `<div class="card side-card"><h4>${ic('print')} Formato de receta</h4><div class="halfopt">${[['larga', 'Receta larga', 'Hoja carta completa'], ['solo', 'Receta corta', 'Media carta'], ['copia', 'Receta doble copia', 'La misma arriba y abajo, un solo folio'], ['otro', 'Receta doble distintas', 'Una en cada mitad, cada una con su folio']].map(([v, l, s]) => `<button type="button" data-modo="${v}" class="${c.modo === v ? 'on' : ''}"${D.ro ? ' disabled' : ''}>${HALF_IC[v]}<span><b>${l}</b><small>${s}</small></span></button>`).join('')}</div></div>
+    h += `<div class="card side-card"><h4>${ic('print')} Formato de receta</h4><div class="halfopt">${RX_FMT.map(([v, l, s]) => `<button type="button" data-modo="${v}" class="${c.modo === v ? 'on' : ''}"${D.ro ? ' disabled' : ''}>${HALF_IC[v]}<span><b>${l}</b><small>${s}</small></span></button>`).join('')}</div></div>
     <div class="card side-card"><h4>${ic('list')} Recetas predeterminadas</h4><p class="muted sm-t">La 1.ª va arriba y la 2.ª abajo. Se configuran en Panel › Recetas.</p><div class="presets" id="rxPre">${presetsHTML()}</div></div>`;
   }
   h += ladoFirma(d);
@@ -4614,9 +4618,13 @@ function pnCfg() {
   if (PN.cfg === 'pref') {
     const pr = s.prefs || {};
     C.innerHTML = `<div class="panel-sec"><h5>Lugar de trabajo por defecto</h5><p class="muted" style="font-size:12.5px;margin:-4px 0 10px">Si eliges uno, todos los documentos y citas nuevos lo usan. Si no, salen «Sin sede» y lo eliges en cada uno.</p><select id="sdDef" class="cfg-sel">${sedeOpts(pr.sedeDef || '', null, '— Sin sede por defecto —')}</select></div>
+      <div class="panel-sec"><h5>Formato de receta predeterminado</h5><p class="muted" style="font-size:12.5px;margin:-4px 0 10px">Las recetas nuevas abren con este formato. Puedes cambiarlo en cada receta.</p><div class="halfopt rx-def" role="group" aria-label="Formato de receta predeterminado">${RX_FMT.map(([v, l, t]) => `<button type="button" data-rxdef="${v}" class="${rxDef() === v ? 'on' : ''}" aria-pressed="${rxDef() === v}">${HALF_IC[v]}<span><b>${l}</b><small>${t}</small></span></button>`).join('')}</div></div>
       <div class="panel-sec"><h5>Google Calendar</h5><p class="muted" style="font-size:12.5px;margin:0 0 12px">Elige en qué calendario de tu cuenta se copia cada agenda. Cada cambio se refleja al instante; las citas canceladas o sin fecha se quitan del calendario.</p><div class="grid" id="calSel" style="margin-bottom:12px"><p class="muted" style="margin:0">Cargando tus calendarios…</p></div><button class="btn" id="calSync">${ic('cal')}Sincronizar todo con Google Calendar</button></div><div class="panel-sec"><h5>Acceso</h5><p class="muted" style="font-size:12.5px;margin:0">Uso personal: el servidor verifica con Google cada inicio de sesión y solo acepta tu cuenta (la dueña del script). Después entrega un pase firmado de 30 días.</p></div>
       <div class="panel-sec"><h5>Acerca de</h5><p class="muted" style="font-size:12.5px;margin:0">Versión de la página ${APP_VERSION} · Servidor ${esc(s.version || '')}</p></div>`;
-    $('#sdDef').onchange = e => cfgGuardar({ prefs: Object.assign({}, pr, { sedeDef: e.target.value }) });
+    $('#sdDef').onchange = e => cfgGuardar({ prefs: Object.assign({}, prefsJ(), { sedeDef: e.target.value }) });
+    $$('[data-rxdef]', C).forEach(b => b.onclick = async () => { if (b.dataset.rxdef === rxDef()) return; const ant = prefsJ(), l = $$('[data-rxdef]', C), pon = () => l.forEach(x => { const on = x.dataset.rxdef === rxDef(); x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+      /* se aplica al instante; si el servidor no lo guarda, regresa al anterior */
+      S.ses.prefs = Object.assign({}, ant, { rxDef: b.dataset.rxdef }); pon(); l.forEach(x => x.disabled = true); if (!await cfgGuardar({ prefs: S.ses.prefs })) { S.ses.prefs = ant; pon(); } l.forEach(x => x.disabled = false); });
     $('#calSync').onclick = async () => { $('#calSync').disabled = true; try { const r = await call('dcCalendarioSincronizar'); toast(r.n + ' citas sincronizadas con Google Calendar', 'ok'); await refrescarAgendas(); } catch (e) { toast(e.message, 'bad'); } $('#calSync').disabled = false; };
     (async () => { const B = $('#calSel'); try { const r = await call('dcCalendarios');
       const sel = (t, l) => `<div class="f s3"><label>${l}</label><select data-cal="${t}" style="width:100%;border:1px solid var(--line2);border-radius:9px;padding:8px"><option value="nuevo"${!r[t] ? ' selected' : ''}>Crear uno nuevo («${t === 'quirofano' ? 'Quirófano' : 'Consulta externa'} · JCF»)</option><option value="off"${r[t] === 'off' ? ' selected' : ''}>No sincronizar</option>${r.lista.map(c => `<option value="${esc(c.id)}"${r[t] === c.id ? ' selected' : ''}>${esc(c.nombre)}${c.mio ? '' : ' (compartido)'}</option>`).join('')}</select></div>`;
@@ -4637,7 +4645,7 @@ function pnCfg() {
   }
 }
 async function cfgGuardar(o) {
-  try { aplicarSesion(await call('dcConfigGuardar', o)); toast('Configuración guardada', 'ok'); pnCfg(); if (S.tab) go(S.tab); } catch (e) { toast(e.message, 'bad'); }
+  try { aplicarSesion(await call('dcConfigGuardar', o)); toast('Configuración guardada', 'ok'); pnCfg(); if (S.tab) go(S.tab); return true; } catch (e) { toast(e.message, 'bad'); return false; }
 }
 function sedeForm(i) {
   const l = clone(sedes()), x = i == null ? { id: uid('s'), tipo: 'hospital', color: '#2A4066', activa: true, consultorios: [], quirofanos: [] } : l[i];
