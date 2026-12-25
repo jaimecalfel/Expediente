@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="application-version" content="1.70">
+<meta name="application-version" content="1.71">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Expediente clínico</title>
@@ -384,6 +384,11 @@ textarea.grow{overflow-y:auto;resize:none}.f textarea.grow{flex:none}
 .grid.svg{grid-template-columns:repeat(8,minmax(0,1fr))}
 .sub-f{display:flex;align-items:center;gap:8px}.sub-h{text-transform:none;font-weight:500;color:var(--mute);letter-spacing:0}
 .ro-box textarea:disabled,.ro-box input:disabled,.ro-box select:disabled{background:#fafafe;color:#222;opacity:1;-webkit-text-fill-color:#222}
+.ro-box .mini{display:none}
+#dcForm textarea.fm-on:disabled{color:transparent!important;-webkit-text-fill-color:transparent!important}#dcForm.fijo-box .fm-ver{color:#4A5563}
+#dcForm.fijo-box textarea{background:#E7EAEE!important}#dcForm.fijo-box .rx-half{background:#F3F5F7!important}
+#dcForm.fijo-box{background:#F3F5F7}#dcForm.fijo-box :is(textarea,input,select):disabled{background:#E7EAEE;border-color:#D3D9E0;color:#4A5563;-webkit-text-fill-color:#4A5563;cursor:default;box-shadow:none}
+.side :is(.halfopt,.presets) button:disabled{cursor:default;opacity:.62}.side .halfopt button:disabled:not(.on){background:#F3F5F7}
 .ro{justify-content:space-between}.ro.bad-ro{background:#FDECEA;border-color:#efc6c1;color:#8c1d18}
 .fmt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin:14px 0 16px}
 .fmt-b{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:#F7F9FC;border-radius:12px;padding:10px 12px;text-align:left;font-weight:600;font-size:13px;color:#1F2D42}
@@ -909,7 +914,7 @@ header.top .brand .pinza{margin-left:auto!important;margin-right:auto!important;
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.70', APP_FECHA = '25.12.26';
+const APP_VERSION = '1.71', APP_FECHA = '25.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth 
 
@@ -1124,7 +1129,7 @@ async function call(fn, ...args) {
     if (j && j.ok) return j.data;
     const er = Object.assign(new Error((j && j.error) || 'Error del servidor'), { code: (j && j.code) || '' });
     if (er.code === 'ocupado' && i < 4) { await sleep(1500 * (i + 1)); continue; }
-    if (j && j.cerrada) { limpiaEquipo(); location.reload(); throw er; }
+    if (j && j.cerrada) { limpiaEquipo(); await EFC.clear(); location.reload(); throw er; }
     if (er.code === 'token' || er.code === 'noautorizado') { tokClear(); showGate(er.message, true); }
     throw er;
   }
@@ -1208,7 +1213,7 @@ async function salir(todos) {
   if (pend.length && !await ask({ title: 'Cambios sin subir', text: (pend.length === 1 ? 'Un expediente tiene cambios' : pend.length + ' expedientes tienen cambios') + ' que aún no llegan a Drive (falta conexión). Si cierras sesión se pierden. ¿Cerrar sesión de todos modos?', ok: 'Cerrar sesión', cancel: 'Esperar', danger: true })) return;
   if (todos) { try { await call('dcCerrarTodas'); } catch (e) { toast('No se cerraron las demás sesiones: ' + e.message, 'bad'); return; } }
   else try { await call('dcCerrarSesion'); } catch (_) { }
-  limpiaEquipo(); await OFF.clear(); await SUB.limpia();
+  limpiaEquipo(); await OFF.clear(); await SUB.limpia(); await EFC.clear();
   location.reload();
 }
 
@@ -1300,6 +1305,13 @@ const LEYENDO = new Map();
   const id = (el.closest('.rg-r') || el).dataset.p || el.dataset.row || el.dataset.hoja || el.dataset.exp || el.dataset.fmtp || el.dataset.fp || el.dataset.cbp || el.dataset.nota;
   if (!id || pacVig(id) || LEYENDO.has(id) || !S.ses) return;
   leerPac(id).catch(() => { });
+}, { capture: true, passive: true }));
+/* v1.71 · igual con el original firmado: al tocar «Ver» ya empieza a bajar */
+['pointerdown', 'touchstart'].forEach(t => document.addEventListener(t, e => {
+  const b = e.target.closest && e.target.closest('[data-rv],[data-rd],[data-rgv]'); if (!b || !S.ses) return;
+  const row = b.closest('.rg-r'), id = row ? row.dataset.id : b.dataset.rv || b.dataset.rd, pid = row ? row.dataset.p : (($('#dlgDoc').open ? D.pac : X.pac) || {}).id; if (!id || !pid) return;
+  const va = p => { const d = p && (p.docs || []).find(x => x.id === id); if (d && d.ef) efPrecarga(pid, d.ef); };
+  if (pacVig(pid)) va(pacVig(pid)); else if (row && (FOL.d[id] || {}).ef) leerPac(pid).then(va).catch(() => { });
 }, { capture: true, passive: true }));
 async function refrescarPac(id) {
   try { const r = await call('dcLeer', id); if (COLA.has(id)) return; const c = PAC.get(id); if (c && c.pend) return; if (c && c.mod === r.mod) { c.t = Date.now(); c.viejo = false; return; }
@@ -2408,7 +2420,7 @@ async function abrirDoc(pacId, tipo, opt = {}, yaCargando) {
   D.pac = pac; D.opt = opt; D.dirty = false; D.firma = false;
   let doc = opt.docId ? pac.docs.find(x => x.id === opt.docId) : null;
   if (doc && doc.tipo === 'hc') { verDoc(pac, doc); return; }
-  if (doc) { doc = clone(doc); D.ro = opt.editar ? doc.est === 'anulado' || docFijo(pac, doc, 1) : true; } else { doc = docNuevo(tipo || 'nota', opt, pac); D.ro = false; }
+  if (doc) { doc = clone(doc); D.ro = opt.editar ? doc.est === 'anulado' || docFijo(pac, doc, doc.ef ? 0 : 1) : true; if (doc.ef) efPrecarga(pacId, doc.ef); } else { doc = docNuevo(tipo || 'nota', opt, pac); D.ro = false; }
   D.doc = doc;
   pintaEditor(); if (!$('#dlgDoc').open) openDlg($('#dlgDoc'));
 }
@@ -2416,7 +2428,7 @@ function estadoDoc(d) {
   if (d.est === 'anulado') return ['Cancelado', 'bad'];
   if (d.est === 'nuevo') return ['Nuevo · sin guardar', 'warn'];
   if (D.dirty) return ['Editando · sin guardar', 'warn'];
-  return [D.ro ? 'Guardado' : 'Editando', 'ok'];
+  return [d.ef ? 'Firmado' : D.ro ? 'Guardado' : 'Editando', 'ok'];
 }
 function pintaEditor() {
   const d = D.doc, pac = D.pac, T = TIPOS[d.tipo], ro = D.ro, [st, stc] = estadoDoc(d);
@@ -2430,8 +2442,8 @@ function pintaEditor() {
     : ro ? `${NV}${PR}${DL}${SH}<!--f-->${docFijo(pac, d) ? '' : EB('main', 'edit', 'Editar', 'editar', 'Editar')}`
     : `${NV}${PR}${DL}${SH}<!--f-->${EB('save', 'save', 'Guardar', 'save', 'Guardar')}`;
   $('#docRoot').innerHTML = `<div class="dlg-h ed-h"><button type="button" class="eb eb-pac" data-a="hoja" title="Volver a la hoja de datos del paciente" aria-label="Volver a la hoja de datos del paciente">${ic('user')}</button><div class="t"><span class="fcat">${esc(nombreDe(pac.datos))}</span><b>${esc(HOJAS[(d.c || {}).ctipo] ? tituloDoc(d) : T.l)} <span class="rstate ${stc}" id="dcSt">${st}</span>${folPill(d)}</b></div>
-    <div class="acts ed-acts">${btns.replace('<!--f-->', () => firmaSel(D.firma))}</div><button class="x" data-a="close" title="Cerrar y volver a la lista" aria-label="Cerrar">✕</button></div>
-  <div class="dlg-b"><div class="two"><div>${banner(d)}<div class="box${ro ? ' ro-box' : ''}" id="dcForm">${formDoc(d)}</div></div>
+    <div class="acts ed-acts">${btns.replace('<!--f-->', () => d.ef ? '' : firmaSel(D.firma))}</div><button class="x" data-a="close" title="Cerrar y volver a la lista" aria-label="Cerrar">✕</button></div>
+  <div class="dlg-b"><div class="two"><div>${banner(d)}<div class="box${ro ? ' ro-box' : ''}${docFijo(pac, d) ? ' fijo-box' : ''}" id="dcForm">${formDoc(d)}</div></div>
   <aside class="side">${ladoDoc(d)}</aside></div></div>`;
   const root = $('#docRoot');
   if (ro) $$('input,select,textarea', $('#dcForm')).forEach(e => e.disabled = true);
@@ -2759,7 +2771,7 @@ async function abrirExpediente(id) {
   if (!pac) { cargando(true, 'Abriendo archivo clínico…'); try { pac = await leerPac(id); } catch (e) { toast(e.message, 'bad'); return; } finally { cargando(false); } }
   else leerPac(id, true);
   X.pac = clone(pac); X.f = 'todo'; X.fs.clear(); X.q = ''; X.dbl = false; X.sel = [];
-  pintaExp(true); openDlg($('#dlgExp'));
+  pintaExp(true); openDlg($('#dlgExp')); efAdelanta(id);
 }
 async function pintaExp(primera) {
   if (!primera && X.pac && PAC.has(X.pac.id)) X.pac = clone(PAC.get(X.pac.id).pac);
@@ -3208,6 +3220,7 @@ async function emitir(pac, docs, accion, firma) {
   try {
     let m;
     if (docs.length === 1 && d.ef && d.ef.fid) return await emitirOriginal(pac, d, accion, titulo);
+    while (EFPV) await EFPV;
     if (accion !== 'ver') for (const x of docs) await folEspera(pac, x);
     CON_FIRMA = !!firma && firmaHay();
     try { m = await conCarga(accion === 'pdf' || accion === 'compartir' ? 'Generando PDF…' : accion === 'drive' ? 'Guardando en Drive…' : 'Preparando…', () => maquetar(pac, docs)); } finally { CON_FIRMA = false; }
@@ -6034,7 +6047,7 @@ function xMenuAbrir(btn) {
   const it = xMi, an = d.est === 'anulado', cons = d.tipo === 'consent', esc1 = cons && escaneoDe(pac, d.id), fijo = docFijo(pac, d);
   xMenuPon(btn, (an ? it('refresh', 'Restaurar', `data-rr="${d.id}"`) : fijo ? '' : it('edit', 'Editar', `data-re="${d.id}"`))
     + (!an && cons ? it('camera', esc1 ? 'Volver a escanear' : 'Escanear hoja', `data-rsc="${d.id}"`) + (esc1 && !enReg ? it('eye', 'Ver escaneo', `data-rsv="${d.id}"`) : '') : '')
-    + (!an && d.ef ? it('plus', 'Agregar nota', `data-rna="${d.id}"`) : '')
+    + (efAgr(d) ? it('plus', 'Agregar nota', `data-rna="${d.id}"`) : '')
     + (!an && efPuede(d) ? it('sign', 'Firmar con e.firma', `data-rfe="${d.id}"`) : '')
     + (!enEd && puedeCompartir(d) ? it('share', 'Compartir', `data-rs="${d.id}"`) : '') + it('dl', d.ef ? 'Descargar original firmado' : 'Descargar PDF', `data-rd="${d.id}"`)
     + (enReg ? it('arch', 'Archivo clínico', `data-rgx="${pac.id}"`) : '')
@@ -7681,7 +7694,7 @@ async function folEspera(pac, d) {
 /* Lo firmado ya no se edita: con e.firma o con el papel firmado y escaneado */
 function docFijo(pac, d, avisa) {
   const e = d && d.ef ? 1 : d && d.tipo === 'consent' && d.est === 'firmado' && escaneoDe(pac, d.id) ? 2 : 0;
-  if (e && avisa) toast(e === 1 ? 'Ya está firmado con e.firma y no se puede modificar. Para aclarar o completar algo, usa «Agregar nota».' : 'Ya se escaneó la hoja y no se puede modificar. Para corregirlo, cancélalo o úsalo como base para uno nuevo.', 'warn', { ms: 9000 });
+  if (e && avisa) toast(e === 1 ? 'Ya está firmado y no se puede editar.' : 'Ya se escaneó la hoja y no se puede modificar. Para corregirlo, cancélalo o úsalo como base para uno nuevo.', 'warn', { ms: 9000 });
   return !!e;
 }
 function regPill(p, d) {
@@ -7690,9 +7703,9 @@ function regPill(p, d) {
   if (d.tipo === 'consent') return escaneoDe(p, d.id) ? '<em class="rg-p ok">Escaneado</em>' : '<em class="rg-p warn">Falta escanear</em>';
   return '';
 }
-{ const _b = banner; banner = function (d) {
-  if (d.ef && d.est !== 'anulado') return `<div class="ro ef-ro"><span>${ic('lock')}<b>Firmado con e.firma</b> el ${new Date(d.ef.ts).toLocaleString('es-MX')}. Ya no se puede modificar.</span><span class="grow"></span><button class="btn sm pri" data-rna="${d.id}">${ic('plus')}Agregar nota</button><button class="btn sm" data-a="copy">${ic('copy')}Usar como base</button></div>`;
-  return _b(d); }; }
+/* v1.71 · lo firmado se ve en gris y sin avisos. Las notas agregadas son para notas médicas y demás documentos clínicos, no para recetas */
+{ const _b = banner; banner = d => d.ef && d.est !== 'anulado' ? '' : _b(d); }
+const efAgr = d => !!(d && d.ef) && d.est !== 'anulado' && d.tipo !== 'receta';
 /* Tarjeta lateral del editor: firma del documento */
 function ladoFirma(d) {
   if (d.est !== 'firmado') return '';
@@ -7701,8 +7714,8 @@ function ladoFirma(d) {
     return `<div class="card side-card"><h4>${ic('camera')} ${e ? 'Hoja escaneada' : 'Escanear la hoja'}</h4>${e ? `<p class="muted sm-t">Escaneado el ${new Date(e.ts).toLocaleString('es-MX')}.</p><div class="ef-b"><button type="button" class="btn pri" data-rsv="${d.id}">${ic('eye')}Ver escaneo</button><button type="button" class="btn" data-rsc="${d.id}">${ic('camera')}Volver a escanear</button></div>`
       : `<p class="muted sm-t">Imprime la hoja, recaba las firmas a mano y escanéala aquí. El original en papel también se conserva.</p><div class="ef-b"><button type="button" class="btn pri" data-rsc="${d.id}">${ic('camera')}Escanear</button></div>`}</div>`;
   }
-  if (d.ef) return `<div class="card side-card"><h4>${ic('lock')} Firmado con e.firma</h4><p class="muted sm-t">${esc(d.ef.n || '')}<br>Certificado ${esc(d.ef.serie || '')}<br>${new Date(d.ef.ts).toLocaleString('es-MX')}</p><div class="ef-b"><button type="button" class="btn pri" data-rv="${d.id}">${ic('eye')}Ver original</button><button type="button" class="btn" data-rd="${d.id}">${ic('dl')}Descargar</button><button type="button" class="btn" data-rna="${d.id}">${ic('plus')}Agregar nota</button></div>${agregadasDe(D.pac, d.id).map(x => `<button type="button" class="ef-l" data-rv="${x.id}">Nota agregada del ${dmy(x.fecha)}${folioDe(x) ? ' · folio ' + folioDe(x) : ''}</button>`).join('')}</div>`;
-  return efPuede(d) ? `<div class="card side-card"><h4>${ic('sign')} e.firma del SAT</h4><p class="muted sm-t">Es el punto final del documento: guarda el PDF firmado en tu Drive y ya no se puede modificar, solo agregarle notas.${d.tipo === 'receta' ? ' La receta impresa se sigue firmando a mano.' : ''}</p><div class="ef-b"><button type="button" class="btn" data-rfe="${d.id}">${ic('sign')}Firmar con e.firma</button></div></div>` : '';
+  if (d.ef) return `<div class="card side-card"><h4>${ic('lock')} Firmado con e.firma</h4><p class="muted sm-t">${esc(d.ef.n || '')}<br>Certificado ${esc(d.ef.serie || '')}<br>${new Date(d.ef.ts).toLocaleString('es-MX')}</p><div class="ef-b"><button type="button" class="btn pri" data-rv="${d.id}">${ic('eye')}Ver original</button><button type="button" class="btn" data-rd="${d.id}">${ic('dl')}Descargar</button>${efAgr(d) ? `<button type="button" class="btn" data-rna="${d.id}">${ic('plus')}Agregar nota</button>` : ''}<button type="button" class="btn" data-a="copy">${ic('copy')}Usar como base</button></div>${agregadasDe(D.pac, d.id).map(x => `<button type="button" class="ef-l" data-rv="${x.id}">Nota agregada del ${dmy(x.fecha)}${folioDe(x) ? ' · folio ' + folioDe(x) : ''}</button>`).join('')}</div>`;
+  return efPuede(d) ? `<div class="card side-card"><h4>${ic('sign')} e.firma del SAT</h4><p class="muted sm-t">Es el punto final del documento: guarda el PDF firmado en tu Drive y ya no se puede modificar${d.tipo === 'receta' ? '. La receta impresa se sigue firmando a mano.' : ', solo agregarle notas.'}</p><div class="ef-b"><button type="button" class="btn" data-rfe="${d.id}">${ic('sign')}Firmar con e.firma</button></div></div>` : '';
 }
 
 const EF_GR = { nota: ['Notas médicas', 'Nota médica'], hc: ['Historia clínica', 'Historia clínica'], indic: ['Indicaciones', 'Indicaciones'], alta: ['Altas', 'Alta'], sol: ['Solicitudes', 'Solicitud'] }, efGr = t => t === 'postqx' ? 'nota' : t === 'lab' || t === 'gab' ? 'sol' : t;
@@ -8127,6 +8140,7 @@ const efFecha = t => new Date(t).toLocaleString('es-MX', { day: '2-digit', month
 const efBanda = F => `<div class="ef-bn"><p><b>Firmado electrónicamente</b><span>${esc(F.c.nombre)} · e.firma SAT · certificado ${esc(F.c.serie)} · ${efFecha(F.ts)}</span></p>${F.sello ? `<p><b>Cadena original</b><span>${esc(F.cadena)}</span></p><p><b>Sello digital</b><span>${esc(F.sello)}</span></p>` : ''}</div>`;
 /* v1.63 · las recetas se pueden volver a firmar con e.firma, si se quiere. No sustituye la firma a mano de la impresa (Reglamento de Insumos para la Salud, art. 29) */
 async function efMaqueta(pac, d, F, F2) {
+  while (EFPV) await EFPV;
   EF_BAN = efBanda(F); EF_BAN2 = F2 ? efBanda(F2) : ''; CON_FIRMA = firmaHay(); RX_LARGO = false; /* con e.firma sale siempre la firma digitalizada */
   try {
     let m = await maquetar(pac, [d]);
@@ -8142,7 +8156,7 @@ async function eFirmar(pid, id) {
   if (!perfil().cedulas) { toast('Agrega tu cédula profesional en Panel › Configuración antes de firmar.', 'warn', { ms: 8000 }); return; }
   if (rxDos(d) && !srv15()) { toast('Para firmar dos recetas distintas en una hoja, cada una con su folio, hay que actualizar primero el servidor a la versión 15.', 'warn', { ms: 9000 }); return; }
   const av = avisosDoc(d, pac); if (av.length && !await ask({ title: 'Hay datos sin llenar', icon: 'warn', html: `<p style="margin:0 0 10px">Después de firmar ya no se pueden completar en este documento:</p><ul class="falta-l">${av.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`, ok: 'Firmar así', cancel: 'Volver' })) return;
-  const K = await efPide(tituloDoc(d) + (folioDe(d) ? ` · ${folPal(d)} ` + foliosDe(d) : '') + ' · ' + nombreDe(pac.datos), 'Al firmar se guarda el PDF original en tu Drive y el documento ya no se podrá modificar. Para aclarar algo después, se le agrega una nota.'); if (!K) return;
+  const K = await efPide(tituloDoc(d) + (folioDe(d) ? ` · ${folPal(d)} ` + foliosDe(d) : '') + ' · ' + nombreDe(pac.datos), 'Al firmar se guarda el PDF original en tu Drive y el documento ya no se podrá modificar.' + (d.tipo === 'receta' ? '' : ' Para aclarar algo después, se le agrega una nota.')); if (!K) return;
   try {
     await folEspera(pac, d);
     const r = await conCarga('Firmando…', async () => {
@@ -8159,7 +8173,7 @@ async function eFirmar(pid, id) {
       try {
         const g = await call('dcFirmadoGuardar', pid, id, nombreArchivo(pac, [d]) + (folioDe(d) ? ` · ${folPal(d)} ` + foliosDe(d) : ''), b64De(pdf.buffer), K.c.serie);
         if (g.sha !== sha) throw new Error('El archivo no llegó completo a Drive. Vuelve a firmar.');
-        EFM.set(g.fid, pdf);
+        EFM.set(g.fid, pdf); EFC.put({ fid: g.fid, sha, sello: F.sello }, pdf);
         return { fid: g.fid, name: g.name, url: g.url, sha, size: pdf.length, ts, rfc: K.c.rfc, n: K.c.nombre, serie: K.c.serie, vig: K.c.hasta, huella: F.huella, cadena: F.cadena, sello: F.sello, ...(F2 ? { dos: { folio: folio2De(d), huella: F2.huella, cadena: F2.cadena, sello: F2.sello } } : {}) };
       } finally { cargando(false); }
     });
@@ -8169,32 +8183,97 @@ async function eFirmar(pid, id) {
     toast('Firmado. El original quedó en tu Drive.', 'ok', { ms: 9000, actions: [{ label: 'Ver', fn: () => verDoc(p2, d2) }, { label: 'Descargar', fn: () => emitir(p2, [d2], 'pdf') }] });
   } catch (e) { toast(e.message || String(e), 'bad', { ms: 9000 }); }
 }
-/* El original firmado: siempre se usa el archivo de Drive y se comprueba que sea idéntico al que se firmó */
-const EFM = new Map();
-async function efOriginal(pid, ef) {
-  let u = EFM.get(ef.fid);
-  if (!u) { const b = atob((await bajaPartes(pid, ef.fid)).s); u = new Uint8Array(b.length); for (let k = 0; k < b.length; k++) u[k] = b.charCodeAt(k); }
-  const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', u))].map(x => x.toString(16).padStart(2, '0')).join('');
-  if (h !== ef.sha) throw new Error('El archivo de Drive no es idéntico al que firmaste. Revisa «Datos perdidos» en Panel › Descargas.');
-  if (EFM.size > 12) EFM.clear(); EFM.set(ef.fid, u); return new Blob([u], { type: 'application/pdf' });
+/* v1.71 · Copia de los originales firmados en este equipo, para no bajarlos de Drive cada vez. Van cifrados con una clave que sale del propio
+   expediente (huella y sello), que no se guarda aquí; se borran al cerrar sesión. Hasta 80 archivos o 60 MB: sale primero lo que hace más que no se ve */
+const EFC = (() => {
+  let dbP = null; const TOPE = 60 * 1048576;
+  const open = () => dbP || (dbP = new Promise((ok, ko) => { const r = indexedDB.open('dc-originales', 1); r.onupgradeneeded = () => { r.result.createObjectStore('o'); r.result.createObjectStore('m'); }; r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); }).catch(e => { dbP = null; throw e; }));
+  const tx = async (m, f) => { const db = await open(); return new Promise((ok, ko) => { const t = db.transaction(['o', 'm'], m), q = f(t.objectStore('o'), t.objectStore('m')); t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => ko(t.error); }); };
+  const clave = async ef => crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ef.sha + '|' + ef.sello)), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  const del = fid => tx('readwrite', (o, m) => { o.delete(fid); m.delete(fid); }).catch(() => { });
+  return { del, clear: () => tx('readwrite', (o, m) => { o.clear(); m.clear(); }).catch(() => { }),
+    get: async ef => { try { const v = ef.sello && await tx('readonly', o => o.get(ef.fid)); if (!v) return null; const u = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: v.iv }, await clave(ef), v.b)); tx('readwrite', (o, m) => m.put({ f: ef.fid, t: Date.now(), n: u.length }, ef.fid)).catch(() => { }); return u; } catch (_) { del(ef.fid); return null; } },
+    put: async (ef, u) => { try { if (!ef.sello || u.length > TOPE / 5) return; const iv = crypto.getRandomValues(new Uint8Array(12)), b = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await clave(ef), u);
+      await tx('readwrite', (o, m) => { o.put({ iv, b }, ef.fid); m.put({ f: ef.fid, t: Date.now(), n: u.length }, ef.fid); });
+      let n = 0, k = 0; const sale = (await tx('readonly', (o, m) => m.getAll())).sort((a, c) => c.t - a.t).filter(x => (n += x.n) > TOPE || ++k > 80);
+      if (sale.length) await tx('readwrite', (o, m) => { sale.forEach(x => { o.delete(x.f); m.delete(x.f); }); }); } catch (_) { } } };
+})();
+/* El original firmado: de Drive o de la copia de este equipo; siempre se comprueba que sea idéntico al que se firmó */
+const EFM = new Map(), EFP = new Map();
+const efIgual = async (u, ef) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', u))].map(x => x.toString(16).padStart(2, '0')).join('') === ef.sha;
+async function efLee(pid, ef) {
+  let u = EFM.get(ef.fid) || await EFC.get(ef);
+  if (u && !await efIgual(u, ef)) { u = null; EFM.delete(ef.fid); EFC.del(ef.fid); }
+  if (!u) {
+    const b = atob((await bajaPartes(pid, ef.fid)).s); u = new Uint8Array(b.length); for (let k = 0; k < b.length; k++) u[k] = b.charCodeAt(k);
+    if (!await efIgual(u, ef)) throw Object.assign(new Error('El archivo de Drive no es idéntico al que firmaste. Revisa «Datos perdidos» en Panel › Descargas.'), { code: 'distinto' });
+    EFC.put(ef, u);
+  }
+  EFM.delete(ef.fid); EFM.set(ef.fid, u); while (EFM.size > 12) EFM.delete(EFM.keys().next().value);
+  return new Blob([u], { type: 'application/pdf' });
+}
+/* Una sola bajada por archivo, aunque se pida varias veces */
+function efOriginal(pid, ef) { let p = EFP.get(ef.fid); if (!p) { p = efLee(pid, ef); EFP.set(ef.fid, p); const f = () => { EFP.delete(ef.fid); }; p.then(f, f); } return p; }
+function efPrecarga(pid, ef) { if (!ef || !ef.fid || navigator.onLine === false) return Promise.resolve(); MED.pdfjs().catch(() => { }); return EFM.has(ef.fid) ? Promise.resolve() : efOriginal(pid, ef).catch(() => { }); }
+/* Al abrir un archivo clínico se adelantan sus 2 firmados más recientes: a lo mucho 2 lecturas, una sola vez por equipo */
+function efAdelanta(id) {
+  if ((navigator.connection || {}).saveData) return;
+  setTimeout(async () => { const sigue = () => $('#dlgExp').open && X.pac && X.pac.id === id; if (!sigue()) return;
+    for (const d of (X.pac.docs || []).filter(x => x.ef && x.ef.fid && x.est !== 'anulado').sort((a, b) => b.ef.ts - a.ef.ts).slice(0, 2)) { if (!sigue()) return; await efPrecarga(id, d.ef); } }, 900);
+}
+/* Mientras llega el original se ve la misma hoja armada con los datos guardados de la firma; solo es vista previa: imprimir, descargar y compartir usan el original */
+let EFPV = null;
+async function efPrevia(pac, d) {
+  const e = d.ef, c = { nombre: e.n || '', serie: e.serie || '' }; while (EFPV) await EFPV;
+  const p = efMaqueta(pac, d, { c, ts: e.ts, cadena: e.cadena, sello: e.sello }, e.dos ? { c, ts: e.ts, cadena: e.dos.cadena, sello: e.dos.sello } : null);
+  const g = p.then(() => { }, () => { }).then(() => { if (EFPV === g) EFPV = null; }); EFPV = g; return p;
 }
 async function emitirOriginal(pac, d, accion, titulo) {
+  if (accion === 'ver') return verOriginal(pac, d, titulo);
+  if (accion === 'drive') { window.open(d.ef.url, '_blank', 'noopener'); return; }
   const blob = await conCarga('Abriendo el original firmado…', () => efOriginal(pac.id, d.ef)); if (!blob) return;
   const nom = (d.ef.name || titulo + ' · FIRMADO.pdf').replace(/[\\/:*?"<>|]/g, '-');
   if (accion === 'pdf') { bajar(nom, blob); call('dcBitacoraEvento', 'descargar original firmado', pac.id, d.tipo).catch(() => { }); toast('Original firmado descargado', 'ok'); return; }
   if (accion === 'compartir') { compartirPDF(nom, blob, tituloDoc(d)); call('dcBitacoraEvento', 'compartir PDF', pac.id, d.tipo).catch(() => { }); return; }
-  if (accion === 'drive') { window.open(d.ef.url, '_blank', 'noopener'); return; }
   if (accion === 'imprimir') {
     const c = document.createElement('div'); c.style.cssText = 'position:fixed;left:-9999px;top:0;width:1100px'; document.body.appendChild(c);
     try { await conCarga('Preparando…', () => MED.dibujaPdf(blob, c)); imprimirHTML([...c.querySelectorAll('canvas')].map(x => `<div style="page-break-after:always;height:11in;overflow:hidden"><img src="${x.toDataURL('image/jpeg', .92)}" style="display:block;width:8.5in"></div>`).join(''), { page: '@page{size:letter;margin:0}', titulo: nom }); } finally { c.remove(); }
     call('dcBitacoraEvento', 'imprimir', pac.id, d.tipo).catch(() => { }); return;
   }
-  const r = $('#verRoot');
-  r.innerHTML = `<div class="dlg-h"><div class="t"><span class="fcat">${esc(nombreDe(pac.datos))}</span><b>${esc(tituloDoc(d))} <span class="rstate ${d.est === 'anulado' ? 'bad' : 'ok'}">${d.est === 'anulado' ? 'Cancelado' : 'Original firmado'}</span>${folPill(d)}</b></div>
-    <div class="acts ed-acts">${d.est === 'anulado' ? '' : `<button type="button" class="eb" data-ona title="Agregar nota" aria-label="Agregar nota">${ic('plus')}</button>`}<button type="button" class="eb" data-o="pdf" title="Descargar original" aria-label="Descargar original">${ic('dl')}</button>${puedeCompartir(d) ? `<button type="button" class="eb eb-sh" data-o="compartir" title="Compartir" aria-label="Compartir">${ic('share')}</button>` : ''}<button type="button" class="eb eb-save" data-o="imprimir" title="Imprimir">${ic('print')}<span>Imprimir</span></button></div><button class="x" data-vx aria-label="Cerrar">✕</button></div>
-    <div class="dlg-b ver-b"><div class="ef-ver" id="efVer"><p class="muted" style="text-align:center;padding:40px">Abriendo…</p></div></div>`;
-  r.onclick = e => { const b = e.target.closest('[data-o]'); if (b) emitirOriginal(pac, d, b.dataset.o, titulo).catch(er => toast(er.message, 'bad')); if (e.target.closest('[data-vx]')) $('#dlgVer').close(); if (e.target.closest('[data-ona]')) { $('#dlgVer').close(); if ($('#dlgDoc') && $('#dlgDoc').open) $('#dlgDoc').close(); notaAgr(pac, d); } };
-  openDlg($('#dlgVer')); await MED.dibujaPdf(blob, $('#efVer'));
+}
+/* v1.71 · la ventana abre al instante */
+async function verOriginal(pac, d, titulo) {
+  const r = $('#verRoot'), an = d.est === 'anulado', orig = efOriginal(pac.id, d.ef); orig.catch(() => { }); MED.pdfjs().catch(() => { });
+  r.innerHTML = `<div class="dlg-h"><div class="t"><span class="fcat">${esc(nombreDe(pac.datos))}</span><b>${esc(tituloDoc(d))} <span class="rstate${an ? ' bad' : ''}" id="efPil">${an ? 'Cancelado' : 'Abriendo original…'}</span>${folPill(d)}</b></div>
+    <div class="acts ed-acts">${efAgr(d) ? `<button type="button" class="eb" data-ona title="Agregar nota" aria-label="Agregar nota">${ic('plus')}</button>` : ''}<button type="button" class="eb" data-o="pdf" title="Descargar original" aria-label="Descargar original">${ic('dl')}</button>${puedeCompartir(d) ? `<button type="button" class="eb eb-sh" data-o="compartir" title="Compartir" aria-label="Compartir">${ic('share')}</button>` : ''}<button type="button" class="eb eb-save" data-o="imprimir" title="Imprimir">${ic('print')}<span>Imprimir</span></button></div><button class="x" data-vx aria-label="Cerrar">✕</button></div>
+    <div class="dlg-b ver-b"><div id="efErr"></div><div class="ef-ver" id="efVer"><p class="muted" style="text-align:center;padding:40px">Abriendo…</p></div></div>`;
+  r.onclick = e => { const b = e.target.closest('[data-o]'); if (b) emitirOriginal(pac, d, b.dataset.o, titulo).catch(er => toast(er.message, 'bad')); if (e.target.closest('[data-vx]')) $('#dlgVer').close(); if (e.target.closest('[data-orx]')) verOriginal(pac, d, titulo); if (e.target.closest('[data-ona]')) { $('#dlgVer').close(); if ($('#dlgDoc') && $('#dlgDoc').open) $('#dlgDoc').close(); notaAgr(pac, d); } };
+  if (!$('#dlgVer').open) openDlg($('#dlgVer'));
+  const V = $('#efVer'), pil = $('#efPil'), vivo = () => V.isConnected && $('#dlgVer').open; let listo = false, previa = false;
+  const pinta = async () => {
+    if (await Promise.race([orig.then(() => 1, () => 1), sleep(120)]) || !vivo()) return;
+    const m = await efPrevia(pac, d); if (listo || !vivo()) return;
+    const h = document.createElement('div'), sr = h.attachShadow({ mode: 'open' }), W = 816; previa = true;
+    sr.innerHTML = `<style>${PRINT_CSS.replace(/@import[^;]*;/, '')}
+      :host{display:block;width:${W}px;font-family:Manrope,Arial,sans-serif;font-size:16px;line-height:normal;-webkit-text-size-adjust:100%;text-size-adjust:100%;transform-origin:top left}
+      .x-page,.x-sheet{margin:0 0 14px;box-shadow:0 2px 14px rgba(20,43,74,.16)}.x-sheet>.x-page{margin:0;box-shadow:none}</style>${m.html.join('')}`;
+    V.replaceChildren(h); const aj = () => { if (!h.isConnected) return; const k = V.clientWidth / W; h.style.transform = `scale(${k})`; V.style.height = Math.ceil(h.offsetHeight * k) + 'px'; };
+    aj(); setTimeout(aj, 150); window.onresize = aj;
+  };
+  pinta().catch(() => { });
+  try {
+    const blob = await orig; if (!vivo()) return;
+    if (!previa) { listo = true; await MED.dibujaPdf(blob, V); }
+    else { /* se dibuja aparte y se cambia de una vez, sin mover la hoja */
+      const t = document.createElement('div'); t.className = 'ef-ver'; t.style.cssText = `position:absolute;left:-9999px;top:0;visibility:hidden;width:${V.clientWidth}px`; V.parentNode.appendChild(t);
+      try { await MED.dibujaPdf(blob, t); listo = true; if (vivo()) { const B = V.parentNode, y = B.scrollTop; V.style.height = ''; V.replaceChildren(...t.children); B.scrollTop = y; } } finally { t.remove(); } }
+    if (!an) { pil.className = 'rstate ok'; pil.textContent = 'Original firmado'; }
+  } catch (er) {
+    if (!vivo()) return; const mal = er.code === 'distinto'; listo = listo || mal;
+    if (mal || !previa) { V.style.height = ''; V.innerHTML = ''; }
+    if (!an) { pil.className = 'rstate bad'; pil.textContent = mal ? 'Archivo distinto' : 'Original sin abrir'; }
+    $('#efErr').innerHTML = `<div class="ro bad-ro"><span>${esc(er.message || String(er))}${!mal && previa ? ' Lo de abajo es solo una vista previa.' : ''}</span><button type="button" class="btn sm" data-orx>Reintentar</button></div>`;
+  }
 }
 
 /* =====================================================================
@@ -8345,7 +8424,7 @@ async function semAviso() {
 .esc-r p{display:flex;gap:8px;align-items:center;margin:0 0 8px;padding:9px 12px;border-radius:10px;background:#F1F4F8;color:#44546A;font-size:13px;line-height:1.35}.esc-r .ic{width:17px;height:17px;flex:none}.esc-r p.ok{background:#E6F4EB;color:#1B6138}.esc-r p.warn{background:#FFF3D6;color:#6B4A00}.esc-r p.bad{background:#FDECEA;color:#9B1C1C}
 .esc-p figure.pdf div{display:grid;place-content:center;justify-items:center;gap:4px;aspect-ratio:8.5/11;background:#F3F5F8;border:1px solid #DAE3EE;border-radius:8px}.esc-p figure.pdf .ic{width:30px;height:30px}.esc-p figure.pdf small{font-size:12px;color:#667689}.esc-p figure.pdf figcaption{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .esc-l{margin-top:14px;padding-top:12px;border-top:1px solid #E6ECF3;text-align:center}.esc-l h4{margin:0 0 8px;font:650 14px/1.3 var(--sans);text-align:left}.esc-l>button[data-el]{display:flex;width:100%;gap:10px;align-items:center;text-align:left;min-height:48px;padding:8px 12px;margin:0 0 7px;border:1px solid #DAE3EE;border-radius:11px;background:#fff;color:#1D2B3D;cursor:pointer;font-family:var(--sans)}.esc-l button span{min-width:0}.esc-l button b,.esc-l button small{display:block}.esc-l button small{color:#667689;font-size:12.5px}.esc-l .ic{width:20px;height:20px;flex:none}
-.ef-b{display:flex;flex-wrap:wrap;gap:8px}.ef-ro{border-color:#BFE3CC!important;background:#EFF9F2!important}.ef-ro .ic{width:16px;height:16px;vertical-align:-3px;margin-right:6px}
+.ef-b{display:flex;flex-wrap:wrap;gap:8px}
 .esc-w,.ef-w{border:0;padding:0;border-radius:18px;width:min(620px,calc(100% - 24px));max-width:none;max-height:min(760px,calc(100dvh - 24px));margin:auto;background:#fff;color:#1D2B3D;box-shadow:0 24px 70px rgba(16,28,45,.35);overflow:hidden}
 .ef-w{width:min(500px,calc(100% - 24px))}.esc-w[open],.ef-w[open]{display:flex;flex-direction:column}.ef-w form{display:flex;flex-direction:column;min-height:0;flex:1}
 .esc-w::backdrop,.ef-w::backdrop{background:rgba(20,32,48,.5)}
