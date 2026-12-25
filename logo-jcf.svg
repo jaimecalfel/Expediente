@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<defs>
+<linearGradient id="cr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E8423B"/><stop offset="1" stop-color="#F7891F"/></linearGradient>
+<linearGradient id="stb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E4E9EF"/><stop offset="1" stop-color="#AEB8C4"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="116" fill="#FFFFFF"/>
+<g transform="translate(0 22)">
+<!-- bisturí (mango n.º 4 + hoja n.º 10), hoja arriba-izquierda -->
+<g transform="translate(256 245) rotate(45)" fill="#FFFFFF" stroke="#4E5B6B" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+<rect x="-150" y="-5" width="335" height="10" rx="5"/>
+<path d="M-150 -5 L-222 -5 L-254 -2 C-242 20 -206 26 -180 18 L-162 5 L-150 5" fill="#E3E8EE"/>
+</g>
+<g transform="translate(256 245) rotate(135)" fill="none" stroke="#4E5B6B" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+<path d="M-222 0 L120 0"/>
+<path d="M-222 0 L-248 -9 M-222 0 L-248 9"/>
+<rect x="120" y="-8" width="14" height="16" rx="3" fill="#FFFFFF"/>
+<path d="M134 -5 L164 -5 L172 -12 L136 -12" fill="#FFFFFF"/>
+<path d="M142 -12 C138 -30 130 -42 120 -52"/>
+<path d="M162 -12 L164 -48"/>
+<circle cx="114" cy="-60" r="10" fill="#FFFFFF"/>
+<circle cx="165" cy="-60" r="10" fill="#FFFFFF"/>
+</g>
+<!-- cangrejo -->
+<g transform="translate(0 -46)" fill="none" stroke="url(#cr)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
+<path d="M190 304 C190 266 322 266 322 304 C322 342 292 356 256 356 C220 356 190 342 190 304 Z" fill="#FFFFFF"/>
+<path d="M234 274 V256 M278 274 V256"/>
+<path d="M200 288 L170 236 M312 288 L342 236"/>
+<path d="M170 236 C142 226 140 188 162 174 M170 236 C190 218 190 194 176 182"/>
+<path d="M342 236 C370 226 372 188 350 174 M342 236 C322 218 322 194 336 182"/>
+<path d="M192 310 L150 304 L130 278 M196 330 L152 336 L130 320 M206 348 L178 372"/>
+<path d="M320 310 L362 304 L382 278 M316 330 L360 336 L382 320 M306 348 L334 372"/>
+</g>
+<circle cx="234" cy="204" r="8" fill="#E8423B"/><circle cx="278" cy="204" r="8" fill="#E8423B"/>
+</g>
+</svg>
