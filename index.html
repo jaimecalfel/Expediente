@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="application-version" content="1.78">
+<meta name="application-version" content="1.79">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Expediente clínico</title>
@@ -944,7 +944,7 @@ header.top .av{width:50px!important;height:50px!important;box-shadow:0 0 0 3px #
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.78', APP_FECHA = '25.12.26';
+const APP_VERSION = '1.79', APP_FECHA = '25.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth 
 
@@ -2141,6 +2141,25 @@ const FMT_CAT = [
   ['Avisos y constancias', 'cons', 'lock', [['consent', '', 'Privacidad y expediente electrónico', 'lock', { ctipo: 'EXP' }], ['consent', '', 'Egreso voluntario', 'alta', { ctipo: 'EGR' }], ['consent', '', 'Aviso al Ministerio Público', 'mp', { ctipo: 'MP' }], ['consent', '', 'Urgencia sin familiar', 'warn', { ctipo: 'URG' }]]],
   ['Aseguradoras y cobros', 'ase', 'escudo', [['consent', '', 'Informe médico', 'escudo', { ctipo: 'INF' }], ['nota', 'resumen', 'Resumen clínico', 'nota'], ['consent', '', 'Presupuesto quirúrgico', 'dinero', { ctipo: 'PRE' }], ['@cob', 'tr', 'Trámites y reclamaciones', 'arch'], ['@cob', 'co', 'Cobros y recibos', 'dinero'], ['@cob', 'fa', 'Datos para factura', 'factura']]]
 ];
+/* v1.79 · «Formatos» y «Documentos» muestran el índice completo, con buscador; el panel rápido usa el catálogo corto (FMT_CAT) */
+const FMT_IDX = [
+  ['Consulta', 'con', [['nota', 'cons1', 'Primera vez', 'nota'], ['nota', 'cons2', 'Subsecuente', 'nota'], ['nota', 'interc', 'Interconsulta', 'nota'], ['nota', 'urg', 'Valoración de urgencias', 'warn'], ['nota', 'ref', 'Referencia o traslado', 'alta'], ['nota', 'agregada', 'Nota agregada', 'clip']]],
+  ['Recetas y estudios', 'est', [['receta', '', 'Receta corta', 'receta', { rx: 'solo' }], ['receta', '', 'Receta larga', 'receta', { rx: 'larga' }], ['receta', '', 'Receta doble copia', 'receta', { rx: 'copia' }], ['receta', '', 'Receta doble distintas', 'receta', { rx: 'otro' }], ['lab', '', 'Laboratorio', 'lab'], ['gab', '', 'Gabinete', 'gab']]],
+  ['Cirugía', 'cx', [['@cita', '', 'Programar cirugía', 'qx'], ['nota', 'preop', 'Nota preoperatoria', 'nota'], ['consent', '', 'Consentimiento de cirugía', 'sign', { ctipo: 'CX' }], ['postqx', '', 'Nota postoperatoria', 'postqx'], ['nota', 'diferimiento', 'Diferimiento', 'cal']]],
+  ['Hospitalización', 'hosp', [['nota', 'ingreso', 'Nota de ingreso', 'nota'], ['consent', '', 'Consentimiento de ingreso', 'sign', { ctipo: 'HOSP' }], ['nota', 'evol', 'Nota de evolución', 'nota'], ['indic', '', 'Indicaciones médicas', 'indic', { amb: 'hosp' }], ['nota', 'gravedad', 'Nota de gravedad', 'warn'], ['nota', 'reingreso', 'Reingreso a piso', 'bed'], ['alta', '', 'Nota de alta', 'alta'], ['nota', 'defuncion', 'Nota de defunción', 'nota']]],
+  ['Avisos y constancias', 'cons', [['consent', '', 'Privacidad y expediente', 'lock', { ctipo: 'EXP' }], ['consent', '', 'Egreso voluntario', 'alta', { ctipo: 'EGR' }], ['consent', '', 'Aviso al Ministerio Público', 'mp', { ctipo: 'MP' }], ['consent', '', 'Urgencia sin familiar', 'warn', { ctipo: 'URG' }]]],
+  ['Aseguradoras y cobros', 'ase', FMT_CAT.find(g => g[1] === 'ase')[3]]
+];
+const FMT_TODOS = FMT_IDX.flatMap(g => g[2]);
+const idxHTML = () => `<label class="search idx-q">${ic('search')}<input type="search" data-idxq placeholder="Buscar formato…" aria-label="Buscar formato" autocomplete="off"></label>
+  <div class="idx-g">${FMT_IDX.map(([g, k, l]) => `<section class="fmt-g" data-g="${k}"><span>${g}</span>${l.map(f => `<button type="button" class="fmt-i" data-fc="${FMT_TODOS.indexOf(f)}" data-t="${FMT_TONO[k]}"><span class="ti">${ic(f[3])}</span><b>${f[2]}</b></button>`).join('')}</section>`).join('')}</div><p class="idx-0" hidden>Ningún formato con ese nombre.</p>`;
+function idxFiltra(inp) {
+  const R = inp.closest('.hjf,.dlg'), q = norm(inp.value).split(/\s+/).filter(Boolean); let n = 0;
+  R.querySelectorAll('.idx-g .fmt-g').forEach(g => { let v = 0; const tg = norm(g.firstElementChild.textContent); g.querySelectorAll('.fmt-i').forEach(b => { const t = norm(b.textContent) + ' ' + tg, ok = q.every(w => t.includes(w)); b.hidden = !ok; v += ok; }); g.hidden = !v; n += v; });
+  R.querySelector('.idx-0').hidden = !!n;
+}
+document.addEventListener('input', e => { if (e.target.matches && e.target.matches('[data-idxq]')) idxFiltra(e.target); });
+document.addEventListener('keydown', e => { if (e.key !== 'Enter' || !e.target.matches || !e.target.matches('[data-idxq]')) return; e.preventDefault(); const b = e.target.value.trim() && e.target.closest('.hjf,.dlg').querySelector('.idx-g .fmt-g:not([hidden]) .fmt-i:not([hidden])'); if (b) b.click(); });
 P.mp = '<path d="M4 9.3L12 4l8 5.3zM4 20h16M7 12.2v4.9M12 12.2v4.9M17 12.2v4.9"/>';
 const FMT_TONO = { con: 'nota', est: 'lab', cx: 'postqx', hosp: 'indic', cons: 'consent', ase: 'ase' };
 function fmtAbre(pid, f, listo) {
@@ -2149,9 +2168,9 @@ function fmtAbre(pid, f, listo) {
   abrirDoc(pid, f[0], fmtOpt(f), listo);
 }
 const hjFmtHTML = () => `<div class="hjf" id="hjFmt" popover="auto" role="dialog" aria-label="Formatos"><div class="hjf-h"><b>Formatos</b><button type="button" class="x" data-fmtx aria-label="Cerrar formatos">✕</button></div>
-  <div class="hjf-g">${FMT_CAT.map(([g, k, , l], gi) => `<section class="fmt-g" data-g="${k}"><span>${g}</span>${l.map((f, i) => `<button type="button" class="fmt-i" data-fc="${gi}.${i}" data-t="${FMT_TONO[k]}"><span class="ti">${ic(f[3])}</span><b>${f[2]}</b></button>`).join('')}</section>`).join('')}</div>
+  ${idxHTML()}
   <div class="hjf-e"><button type="button" class="fmt-i g" data-addarch><span class="ti">${ic('clip')}</span><b>Agregar archivos</b></button><button type="button" class="fmt-i y" data-verexp><span class="ti">${ic('arch')}</span><b>Archivo clínico</b></button></div></div>`;
-function hjFmt(ver) { const p = $('#hjFmt'); if (!p || !p.showPopover) return; const ya = p.matches(':popover-open'); if (ver && !ya) p.showPopover(); else if (!ver && ya) p.hidePopover(); }
+function hjFmt(ver) { const p = $('#hjFmt'); if (!p || !p.showPopover) return; const ya = p.matches(':popover-open'); if (ver && !ya) { const q = p.querySelector('[data-idxq]'); q.value = ''; idxFiltra(q); p.showPopover(); p.scrollTop = 0; if (matchMedia('(hover:hover) and (pointer:fine)').matches) q.focus(); } else if (!ver && ya) p.hidePopover(); }
 function hjAltos() { autoAltoTodos($$('#pacRoot .hj-ta').filter(t => t.offsetParent)); }
 $('#dlgCita').addEventListener('close', () => { if ($('#dlgPac').open) hjCx(); });
 const H = { pac: null, dirty: false, t: null, nuevo: false };
@@ -2212,7 +2231,7 @@ async function abrirHoja(id, opt = {}) {
       abrirCita('quirofano', null, { desde: { pac: p.id, n: nombreDe(dd), ap: dd.apPaterno, am: dd.apMaterno, no: dd.nombres, fn: dd.fnac, t: dd.tel1, dx: dd.dx, ...(x => x.cita ? {} : { cx: x.planeada || '', tcx: x.tipo || '', fecha: x.fecha || '', sede: x.sede || sedeDef() })(cxDe(p)) } }); return; }
     if (t.closest('#hjHcPrev')) { imprimirDoc(H.pac, docHC(H.pac, 'borrador')); return; }
     if (t.closest('#hjHcFirm')) { await hjFirmarHC(); return; }
-    const fc = t.closest('[data-fc]'); if (fc) { if (!await hjAsegurar()) return; const [gi, i] = fc.dataset.fc.split('.'); fmtAbre(H.pac.id, FMT_CAT[gi][3][i], true); return; }
+    const fc = t.closest('[data-fc]'); if (fc) { if (!await hjAsegurar()) return; fmtAbre(H.pac.id, FMT_TODOS[+fc.dataset.fc], true); return; }
     const dt = t.closest('[data-dtipo]'); if (dt) { if (!await hjAsegurar()) return; abrirDoc(H.pac.id, dt.dataset.dtipo, { sub: dt.dataset.dsub || '' }, true); return; }
     if (t.closest('[data-verexp]')) { if (!await hjAsegurar()) return; abrirExpediente(H.pac.id); return; }
   };
@@ -2477,7 +2496,7 @@ function docNuevo(tipo, opt, pac) {
   if (tipo === 'postqx') { const cx = cxDe(pac); let t = POSTQX_T; const put = (k, v) => { if (v) t = t.replace(k + ':\n', k + ': ' + v + '\n'); };
     put('DIAGNÓSTICO PREOPERATORIO', dx); put('CIRUGÍA PROGRAMADA', pre.cx || cx.planeada || ''); put('CIRUJANO', perfil().nombre || ''); put('TIPO DE ANESTESIA', pre.anest || ''); put('AYUDANTES', pre.ayud || ''); d.c.txt = t; }
   if (tipo === 'alta') Object.assign(d.c, { fIng: h.fIngreso || '', fEgr: hoyISO(), trat: [], motEgr: 'MEJORÍA', dxIng: h.motivo || dx, dxEgr: dx, resumen: '', indic: '', cita: '' });
-  if (tipo === 'receta') Object.assign(d.c, { modo: rxDef(), r1: '• ', r2: '• ' });
+  if (tipo === 'receta') Object.assign(d.c, { modo: opt.rx || rxDef(), r1: '• ', r2: '• ' });
   if (tipo === 'lab' || tipo === 'gab') Object.assign(d.c, { txt: '', dx, obs: tipo === 'lab' ? 'AYUNO DE 8 HORAS' : '' });
   if (tipo === 'consent') { const cx = cxDe(pac); Object.assign(d.c, { proc: pre.cx || cx.planeada || '', dx, clase: 'MAYOR', anest: pre.anest || cx.anest || '', desc: '', benef: CONS_BEN, riesgos: CONS_RIESGOS, riesgosP: '', alt: '', noHacer: '', transf: 'SI', pato: 'SI', foto: 'NO', rep: '', parent: '', firm: consTest(pac) }); d.c.t1 = d.c.firm[0].n; d.c.t2 = d.c.firm[1].n;
     d.c.ctipo = 'CX'; d.c.nube = consExpHay(pac) ? 'NA' : 'SI'; d.c.mutil = 'NO'; if (opt.ctipo && opt.ctipo !== 'CX') consTipo(d, opt.ctipo, pac); }
@@ -3486,10 +3505,10 @@ function formatosRapidos(pid) {
   pid = typeof pid === 'string' ? pid : '';
   let d = $('#dlgFmt');
   if (!d) { d = document.createElement('dialog'); d.id = 'dlgFmt'; d.className = 'md'; d.innerHTML = '<div class="dlg" id="fmtRoot"></div>'; document.body.appendChild(d); }
-  const R = $('#fmtRoot'), todos = FMT_RAPIDO.flatMap(g => g[1]); let sel = -1;
+  const R = $('#fmtRoot'), todos = FMT_TODOS; let sel = -1;
   const pasoFormato = () => {
     R.innerHTML = `<div class="dlg-h"><div class="t"><b>Formatos</b><small>${pid ? esc(((S.lista.find(x => x.id === pid) || {}).m || {}).n || '') : 'Elige el formato y después el paciente'}</small></div><button class="x" data-fx aria-label="Cerrar">✕</button></div>
-      <div class="dlg-b">${FMT_RAPIDO.map(([g, l]) => `<div class="fr-sub">${esc(g)}</div><div class="fr-g">${l.map(f => `<button type="button" class="fmt-i" data-t="${FMT_TONO[(FMT_CAT.find(x => x[3] === l) || [])[1]]}" data-fr="${todos.indexOf(f)}"><span class="ti">${ic(f[3])}</span><b>${esc(f[2])}</b>${ic('chev')}</button>`).join('')}</div>`).join('')}</div>`;
+      <div class="dlg-b">${idxHTML()}</div>`;
   };
   const lista = q => {
     const l = q.trim() ? buscarEn(S.lista, q).slice(0, 40) : S.lista.slice().sort((a, b) => String(b.mod).localeCompare(String(a.mod))).slice(0, 12);
@@ -3506,7 +3525,7 @@ function formatosRapidos(pid) {
     const t = e.target;
     if (t.closest('[data-fx]')) { d.close(); return; }
     if (t.closest('[data-fb]')) { pasoFormato(); return; }
-    const fr = t.closest('[data-fr]'); if (fr) { sel = +fr.dataset.fr; if (pid) { const f = todos[sel]; d.close(); fmtAbre(pid, f); } else pasoPaciente(); return; }
+    const fr = t.closest('[data-fc]'); if (fr) { sel = +fr.dataset.fc; if (pid) { const f = todos[sel]; d.close(); fmtAbre(pid, f); } else pasoPaciente(); return; }
     const fp = t.closest('[data-fp]'); if (fp) { const f = todos[sel]; d.close(); fmtAbre(fp.dataset.fp, f); return; }
     if (t.closest('[data-fn]')) { d.close(); nuevoPaciente(($('#frQ') || {}).value || ''); }
   };
@@ -4988,13 +5007,13 @@ function iaAsegurar() {
   const st = document.createElement('style');
   st.textContent = `
 /* v1.72 · panel rápido con los tonos de la app: fondo gris azulado, cuadros blancos, tinta oscura y un solo azul */
-#qaPop{position:fixed;inset:auto;margin:0;z-index:2147483000;width:min(396px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;background:#EDF1F4;border:1px solid #fff;border-radius:var(--rad);box-shadow:0 24px 56px -18px rgba(25,40,60,.5),0 0 0 1px rgba(25,40,60,.07);padding:14px;color:var(--ink);font-family:var(--sans)}
+#qaPop{position:fixed;inset:auto;margin:0;z-index:2147483000;width:min(348px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;background:#EDF1F4;border:1px solid #fff;border-radius:var(--rad);box-shadow:0 24px 56px -18px rgba(25,40,60,.5),0 0 0 1px rgba(25,40,60,.07);padding:12px;color:var(--ink);font-family:var(--sans)}
 #qaPop button{font-family:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .14s cubic-bezier(.23,1,.32,1),background-color .14s ease,border-color .14s ease,box-shadow .14s ease}
 #qaPop button:active{transform:scale(.975)}
 #qaPop button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #qaPop .qi{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 #qaPop .qi .d{stroke:var(--accent)}
-#qaPop .qa-h{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+#qaPop .qa-h{display:flex;align-items:center;gap:8px;margin:0 0 9px}
 #qaPop .qa-pt{flex:1;min-width:0;text-align:left;border:0;background:none;padding:4px 6px;border-radius:12px}
 #qaPop .qa-pt b{display:block;overflow-wrap:anywhere;font-size:15px;font-weight:700;letter-spacing:-.1px;line-height:1.25}
 #qaPop .qa-pt b span{white-space:nowrap}
@@ -5003,33 +5022,33 @@ function iaAsegurar() {
 #qaPop .qa-x,#qaPop .qa-back{flex:none;width:38px;height:38px;padding:0;display:grid;place-items:center;border:1px solid rgba(25,40,60,.1);border-radius:50%;background:#fff}
 #qaPop .qa-x .qi,#qaPop .qa-back .qi{width:18px;height:18px;stroke-width:1.9}
 #qaPop .qa-t{flex:1;min-width:0;font-weight:700;font-size:15.5px}
-#qaPop .qa-6{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#qaPop .qa-6{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 #qaPop .qa-6 button,#qaPop .qa-g button,#qaPop .qa-row3 button{border:1px solid rgba(25,40,60,.08);background:#fff;box-shadow:0 1px 2px rgba(25,40,60,.06)}
-#qaPop .qa-6 button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;height:82px;min-width:0;padding:8px 4px;border-radius:18px;font-weight:600;font-size:12.5px;line-height:1.2}
+#qaPop .qa-6 button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;height:62px;min-width:0;padding:6px 2px;border-radius:14px;font-weight:600;font-size:11.5px;line-height:1.2}
+#qaPop .qa-6 .qi:not(.qa-ar){width:22px;height:22px}
 #qaPop .qa-6 button>span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #qaPop .qa-ar{width:14px!important;height:14px!important;stroke-width:2!important;color:#8593A3}
-#qaPop .qa-6 .qa-ar{position:absolute;top:9px;right:9px}
-#qaPop .qa-2{display:grid;grid-template-columns:2fr 3fr;gap:8px;margin-top:8px}#qaPop .qa-2 button{display:flex;align-items:center;gap:9px;min-width:0;height:50px;padding:0 12px;border:1px solid rgba(25,40,60,.08);border-radius:16px;background:#fff;box-shadow:0 1px 2px rgba(25,40,60,.06);font-weight:600;font-size:12.5px;text-align:left}#qaPop .qa-2 button span{flex:1;min-width:0;line-height:1.15}#qaPop .qa-2 .qi{flex:none;width:22px;height:22px}#qaPop .qa-2 .qa-ar{width:15px;height:15px}
-#qaPop .qa-g{display:grid;grid-template-columns:1fr;gap:8px}
-#qaPop .qa-g button{display:flex;align-items:center;gap:12px;text-align:left;border-radius:16px;padding:10px 14px;min-height:50px;font-weight:600;font-size:13.5px}
-#qaPop .qa-g button .qi{width:23px;height:23px}
+#qaPop .qa-6 .qa-ar{position:absolute;top:6px;right:5px;width:11px!important;height:11px!important}
+#qaPop .qa-g{display:grid;grid-template-columns:1fr;gap:5px}
+#qaPop .qa-g button{display:flex;align-items:center;gap:10px;text-align:left;border-radius:12px;padding:6px 12px;min-height:42px;font-weight:600;font-size:13px}
+#qaPop .qa-g button .qi{width:20px;height:20px}
 #qaPop .qa-g button .qa-ar{margin-left:auto}
-#qaPop .qa-row3{display:flex;gap:8px;margin:12px 0 0}
-#qaPop .qa-row3 button{height:46px;display:flex;align-items:center;justify-content:center;gap:9px;padding:0;border-radius:999px;font-weight:600;font-size:14px}
-#qaPop .qa-row3 .qi{width:21px;height:21px;stroke-width:1.8}
-#qaPop .qa-row3 .qa-arch,#qaPop .qa-row3 .qa-add{flex:0 0 46px}
+#qaPop .qa-row3{display:flex;gap:6px;margin:9px 0 0}
+#qaPop .qa-row3 button{height:40px;display:flex;align-items:center;justify-content:center;gap:9px;padding:0;border-radius:999px;font-weight:600;font-size:13.5px}
+#qaPop .qa-row3 .qi{width:19px;height:19px;stroke-width:1.8}
+#qaPop .qa-row3 .qa-arch,#qaPop .qa-row3 .qa-add{flex:0 0 40px}
 #qaPop .qa-row3 .qa-arch{background:#FFF6DA;border-color:#F1DC9C;color:#9A6A00}
 #qaPop .qa-row3 .qa-res{flex:1 1 auto;min-width:0;background:#1F2530;border-color:#1F2530;color:#fff;box-shadow:0 8px 18px -10px rgba(31,37,48,.8)}
 #qaPop .qa-row3 .qa-add{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 8px 18px -10px rgba(46,134,245,.9)}
 @media (hover:hover) and (pointer:fine){#qaPop .qa-pt:hover{background:rgba(255,255,255,.75)}#qaPop .qa-x:hover,#qaPop .qa-back:hover{border-color:rgba(25,40,60,.28)}
- #qaPop .qa-6 button:hover,#qaPop .qa-2 button:hover,#qaPop .qa-g button:hover{border-color:var(--accent);box-shadow:0 6px 14px -8px rgba(25,40,60,.35)}
+ #qaPop .qa-6 button:hover,#qaPop .qa-g button:hover{border-color:var(--accent);box-shadow:0 6px 14px -8px rgba(25,40,60,.35)}
  #qaPop .qa-row3 .qa-arch:hover{border-color:#D9B75A}#qaPop .qa-row3 .qa-res:hover{background:#2F3847;border-color:#2F3847}#qaPop .qa-row3 .qa-add:hover{background:var(--accent-d);border-color:var(--accent-d)}}
-@media (max-width:900px),(pointer:coarse) and (max-width:1024px){#qaPop{left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%);width:min(520px,calc(100vw - 16px));max-height:calc(100dvh - 16px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overscroll-behavior:contain;box-shadow:0 0 0 100vmax rgba(15,23,42,.24),0 24px 56px -14px rgba(15,23,42,.45);animation:qaIn .16s ease-out both}
- #qaPop .qa-x,#qaPop .qa-back{width:42px;height:42px}#qaPop .qa-6 button{height:88px;font-size:13px}#qaPop .qa-row3 button{height:50px}#qaPop .qa-row3 .qa-arch,#qaPop .qa-row3 .qa-add{flex-basis:50px}
+@media (max-width:900px),(pointer:coarse) and (max-width:1024px){#qaPop{left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%);width:min(400px,calc(100vw - 16px));max-height:calc(100dvh - 16px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overscroll-behavior:contain;box-shadow:0 0 0 100vmax rgba(15,23,42,.24),0 24px 56px -14px rgba(15,23,42,.45);animation:qaIn .16s ease-out both}
+ #qaPop .qa-x,#qaPop .qa-back{width:42px;height:42px}#qaPop .qa-6 button{height:66px;font-size:min(12px,3.35vw)}#qaPop .qa-row3 button,#qaPop .qa-g button{min-height:44px}#qaPop .qa-row3 .qa-arch,#qaPop .qa-row3 .qa-add{flex-basis:44px}
  html.qa-lock{overflow:hidden;overscroll-behavior:none}}
-@media (min-width:480px) and (max-width:900px){#qaPop{padding:18px;border-radius:28px}#qaPop .qa-6,#qaPop .qa-g{gap:10px}#qaPop .qa-6 button{height:98px;font-size:14px}#qaPop .qa-6 .qi:not(.qa-ar){width:29px;height:29px}#qaPop .qa-row3{gap:10px}#qaPop .qa-pt b{font-size:16.5px}#qaPop .qa-pt small{font-size:13px}}
-@media (max-width:359px){#qaPop{padding:10px}#qaPop .qa-6{gap:6px}#qaPop .qa-6 button{font-size:11.5px}}
-@media (max-height:420px){#qaPop{padding:12px 16px}#qaPop .qa-6 button{height:66px;gap:3px;padding:4px;font-size:13px}#qaPop .qa-6 .qi:not(.qa-ar){width:23px;height:23px}#qaPop .qa-row3{margin-top:8px}#qaPop .qa-h{margin-bottom:8px}}
+@media (min-width:480px) and (max-width:900px){#qaPop{padding:14px;border-radius:22px}}
+@media (max-width:359px){#qaPop{padding:10px}#qaPop .qa-6{gap:5px}}
+@media (max-height:420px){#qaPop{padding:12px 16px}#qaPop .qa-6 button{height:54px;gap:3px;padding:4px 2px}#qaPop .qa-row3{margin-top:8px}#qaPop .qa-h{margin-bottom:8px}}
 @keyframes qaIn{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){#qaPop{animation:none}#qaPop button{transition:none}#qaPop button:active{transform:none}}
 .ar-hero2{display:flex;align-items:center;gap:12px}
@@ -5126,8 +5145,7 @@ function qaPinta() {
   } else {
     const sub = [m.fn ? edad(m.fn) : '', m.h ? 'Cama ' + (m.c || '—') + (sedeNom(m.s) ? ' · ' + sedeNom(m.s) : '') : 'Consulta externa'].filter(Boolean).join(' · ');
     P0.innerHTML = `<div class="qa-h"><button type="button" class="qa-pt" data-qa-hoja title="Abrir hoja de datos"><b>${esc(nm.slice(0, corte))}<span>${esc(nm.slice(corte))}${qi('edit')}</span></b><small>${esc(sub)}</small></button><button type="button" class="qa-x" data-qa-x aria-label="Cerrar">${qi('x')}</button></div>
-      <div class="qa-6">${QA_PRIM.map((f, i) => `<button type="button" data-qa-f="${i}">${qi(f[3])}<span>${esc(f[2])}</span></button>`).join('')}${['cx', 'hosp'].map(k => `<button type="button" class="qa-grp" data-qa-g="${k}" title="${esc(QA_SUB[k][2].map(x => x[2]).join(' · '))}">${qi(QA_SUB[k][1])}<span>${esc(QA_SUB[k][0])}</span>${qi('chev', 'qa-ar')}</button>`).join('')}</div>
-      <div class="qa-2">${[['cons', 'Avisos'], ['ase', 'Aseguradora y cobros']].map(([k, l]) => `<button type="button" data-qa-g="${k}" title="${esc(QA_SUB[k][2].map(x => x[2]).join(' · '))}">${qi(QA_SUB[k][1])}<span>${l}</span>${qi('chev', 'qa-ar')}</button>`).join('')}</div>
+      <div class="qa-6">${QA_PRIM.map((f, i) => `<button type="button" data-qa-f="${i}" title="${esc(f[2])}" aria-label="${esc(f[2])}">${qi(f[3])}<span>${esc(f[2] === 'Nota médica' ? 'Nota' : f[2])}</span></button>`).join('')}${[['cx', 'Cirugía'], ['hosp', 'Hospital'], ['cons', 'Avisos'], ['ase', 'Seguros']].map(([k, l]) => `<button type="button" class="qa-grp" data-qa-g="${k}" aria-label="${esc(QA_SUB[k][0])}" title="${esc(QA_SUB[k][2].map(x => x[2]).join(' · '))}">${qi(QA_SUB[k][1])}<span>${l}</span>${qi('chev', 'qa-ar')}</button>`).join('')}</div>
       <div class="qa-row3"><button type="button" class="qa-arch" data-qa-arch title="Archivo clínico" aria-label="Archivo clínico del paciente">${qi('arch')}</button><button type="button" class="qa-res" data-qa-res title="Resumen del paciente">${qi('res')}<span>Resumen</span></button><button type="button" class="qa-add" data-qa-files title="Agregar archivos y estudios" aria-label="Agregar archivos y estudios">${qi('plus')}</button></div>
 `;
   }
@@ -9048,13 +9066,18 @@ a.btn{text-decoration:none}
 .hjf::backdrop{background:rgba(20,28,42,.42)}
 .hjf-h{display:flex;align-items:center;justify-content:space-between}.hjf-h b{font-size:19px;color:var(--navy)}
 .hjf .x{position:static!important;width:42px;height:42px;border-radius:50%;border:1px solid var(--line2);background:#fff;font-size:16px;color:var(--ink)}
-.hjf{background:#F6F8FB}.hjf-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}.hjf .fmt-g{gap:6px;margin:0;padding:12px;border:1px solid var(--line);border-radius:18px;background:#fff}.hjf .fmt-g>span{font-size:14px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--navy);padding:0 4px 4px}
-.hjf .fmt-g .fmt-i{border-color:transparent;padding:5px 6px}.hjf .fmt-g .fmt-i:hover{border-color:transparent}.hjf .fmt-i{min-height:44px}.hjf .fmt-i b{font-size:14px;line-height:1.25}.hjf-e{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
-@media (min-width:641px) and (max-width:900px){.hjf-g{grid-template-columns:repeat(2,minmax(0,1fr))}}.hjf .fmt-i:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hjf{background:#F6F8FB;width:min(1160px,calc(100vw - 24px))}
+.hjf-h{margin-bottom:10px}.idx-q{background:#fff}@media (min-width:641px){#dlgFmt:has(.idx-g){width:min(1100px,96vw)}}.idx-g{columns:4 230px;column-gap:12px;margin-top:12px}.idx-0{margin:18px 4px;color:var(--mute);font-size:14px}
+.idx-g .fmt-g{break-inside:avoid;gap:1px;margin:0 0 12px;padding:10px;border:1px solid var(--line);border-radius:16px;background:#fff}.idx-g .fmt-g[hidden],.idx-g .fmt-i[hidden],.idx-0[hidden]{display:none!important}
+.idx-g .fmt-g>span{padding:2px 6px 5px;font-size:14px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--navy)}
+.idx-g .fmt-i{min-height:38px;gap:9px;padding:3px 6px;border-color:transparent;border-radius:10px;background:none}.idx-g .fmt-i:hover{border-color:transparent;background:var(--t)}.idx-g .fmt-i b{min-width:0;font-size:13.5px;line-height:1.2}.idx-g .fmt-i .ti{width:28px;height:28px}.idx-g .fmt-i .ti .ic{width:16px;height:16px}
+@media (pointer:coarse){.idx-g .fmt-i{min-height:44px}}
+.hjf-e .fmt-i{min-height:44px}.hjf-e{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+.fmt-i:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (max-width:640px){
   #pacRoot .hj-h{flex-wrap:wrap;gap:8px;padding-right:12px}.hj-h .t{flex:1 1 100%!important;padding-right:50px!important}.hj-h .t>b{font-size:16.5px}.hj-h>:is(.svd,.hj-fmt){flex:1 1 auto;min-width:0;margin:0!important;justify-content:center}
   .hjf{inset:auto 0 0 0;width:100%;max-width:none;margin:0;max-height:92dvh;border-radius:24px 24px 0 0;padding:14px 14px calc(18px + env(safe-area-inset-bottom))}
-  .hjf-g{grid-template-columns:minmax(0,1fr);gap:10px}.hjf .fmt-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 6px;padding:10px}.hjf .fmt-g>span{grid-column:1/-1}.hjf .fmt-i{gap:8px}.hjf .fmt-i b{font-size:13.5px;line-height:1.2}.hjf-e{gap:10px;margin-top:10px}
+  .idx-g{columns:auto}.idx-g .fmt-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 4px;margin-bottom:10px;padding:8px}.idx-g .fmt-g>span{grid-column:1/-1}.idx-g .fmt-i{gap:7px;padding:3px 4px}.idx-g .fmt-i b{font-size:13px;overflow-wrap:anywhere}.hjf-e{gap:10px}
 }
 </style>
 <style id="v176">
@@ -9099,7 +9122,7 @@ a.btn{text-decoration:none}
   .as-ps>div{flex-wrap:wrap}.rec-b{width:100%}.rec-b .btn{flex:1;justify-content:center;min-height:42px}.as-pl{overflow:hidden}.as-pl button{flex-wrap:wrap}.as-pl span{flex-basis:60%}
 }
 #cfB .tb{display:block;overflow-x:auto}
-@media (max-width:380px){.hjf .fmt-g{grid-template-columns:minmax(0,1fr)}.kpi b{font-size:19px}.kpi span{font-size:10.5px;overflow-wrap:anywhere}}
+@media (max-width:380px){.idx-g .fmt-i .ti{width:24px;height:24px}.kpi b{font-size:19px}.kpi span{font-size:10.5px;overflow-wrap:anywhere}}
 </style>
 <style id="v138-acceso">
 /* v1.38 · Cierre de sesión (el acceso está en el <head>) */
