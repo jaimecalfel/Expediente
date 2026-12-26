@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="application-version" content="1.81">
+<meta name="application-version" content="1.82">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Expediente clínico</title>
@@ -944,7 +944,7 @@ header.top .av{width:50px!important;height:50px!important;box-shadow:0 0 0 3px #
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.81', APP_FECHA = '26.12.26';
+const APP_VERSION = '1.82', APP_FECHA = '26.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth 
 
@@ -2141,25 +2141,27 @@ const FMT_CAT = [
   ['Avisos y constancias', 'cons', 'lock', [['consent', '', 'Privacidad y expediente electrónico', 'lock', { ctipo: 'EXP' }], ['consent', '', 'Egreso voluntario', 'alta', { ctipo: 'EGR' }], ['consent', '', 'Aviso al Ministerio Público', 'mp', { ctipo: 'MP' }], ['consent', '', 'Urgencia sin familiar', 'warn', { ctipo: 'URG' }]]],
   ['Aseguradoras y cobros', 'ase', 'escudo', [['consent', '', 'Informe médico', 'escudo', { ctipo: 'INF' }], ['nota', 'resumen', 'Resumen clínico', 'nota'], ['consent', '', 'Presupuesto quirúrgico', 'dinero', { ctipo: 'PRE' }], ['@cob', 'tr', 'Trámites y reclamaciones', 'arch'], ['@cob', 'co', 'Cobros y recibos', 'dinero'], ['@cob', 'fa', 'Datos para factura', 'factura']]]
 ];
-/* v1.79 · «Formatos» y «Documentos» muestran el índice completo, con buscador; el panel rápido usa el catálogo corto (FMT_CAT) */
+/* v1.82 · índice completo: arriba lo de todos los días y abajo cinco apartados. La receta entra directo con el formato elegido en Configuración › Preferencias */
+const FMT_TOP = [['nota', '', 'Nota médica', 'nota'], ['receta', '', 'Receta', 'receta'], ['lab', '', 'Laboratorio', 'lab'], ['gab', '', 'Gabinete', 'gab']];
 const FMT_IDX = [
-  ['Consulta', 'con', [['nota', 'cons1', 'Primera vez', 'nota'], ['nota', 'cons2', 'Subsecuente', 'nota'], ['nota', 'interc', 'Interconsulta', 'nota'], ['nota', 'urg', 'Valoración de urgencias', 'warn'], ['nota', 'ref', 'Referencia o traslado', 'alta'], ['nota', 'agregada', 'Nota agregada', 'clip']]],
-  ['Recetas y estudios', 'est', [['receta', '', 'Receta corta', 'receta', { rx: 'solo' }], ['receta', '', 'Receta larga', 'receta', { rx: 'larga' }], ['receta', '', 'Receta doble copia', 'receta', { rx: 'copia' }], ['receta', '', 'Receta doble distintas', 'receta', { rx: 'otro' }], ['lab', '', 'Laboratorio', 'lab'], ['gab', '', 'Gabinete', 'gab']]],
-  ['Cirugía', 'cx', [['@cita', '', 'Programar cirugía', 'qx'], ['nota', 'preop', 'Nota preoperatoria', 'nota'], ['consent', '', 'Consentimiento de cirugía', 'sign', { ctipo: 'CX' }], ['postqx', '', 'Nota postoperatoria', 'postqx'], ['nota', 'diferimiento', 'Diferimiento', 'cal']]],
-  ['Hospitalización', 'hosp', [['nota', 'ingreso', 'Nota de ingreso', 'nota'], ['consent', '', 'Consentimiento de ingreso', 'sign', { ctipo: 'HOSP' }], ['nota', 'evol', 'Nota de evolución', 'nota'], ['indic', '', 'Indicaciones médicas', 'indic', { amb: 'hosp' }], ['nota', 'gravedad', 'Nota de gravedad', 'warn'], ['nota', 'reingreso', 'Reingreso a piso', 'bed'], ['alta', '', 'Nota de alta', 'alta'], ['nota', 'defuncion', 'Nota de defunción', 'nota']]],
-  ['Avisos y constancias', 'cons', [['consent', '', 'Privacidad y expediente', 'lock', { ctipo: 'EXP' }], ['consent', '', 'Egreso voluntario', 'alta', { ctipo: 'EGR' }], ['consent', '', 'Aviso al Ministerio Público', 'mp', { ctipo: 'MP' }], ['consent', '', 'Urgencia sin familiar', 'warn', { ctipo: 'URG' }]]],
-  ['Aseguradoras y cobros', 'ase', FMT_CAT.find(g => g[1] === 'ase')[3]]
+  ['Consulta', 'con', 'nota', [['nota', 'cons1', 'Primera vez'], ['nota', 'cons2', 'Subsecuente'], ['nota', 'interc', 'Interconsulta'], ['nota', 'urg', 'Valoración de urgencias'], ['nota', 'ref', 'Referencia o traslado'], ['nota', 'agregada', 'Nota agregada']]],
+  ['Cirugía', 'cx', 'qx', [['@cita', '', 'Programar cirugía'], ['nota', 'preop', 'Nota preoperatoria'], ['consent', '', 'Consentimiento de cirugía', '', { ctipo: 'CX' }], ['postqx', '', 'Nota postoperatoria'], ['nota', 'diferimiento', 'Diferir la cirugía']]],
+  ['Avisos y constancias', 'cons', 'lock', [['consent', '', 'Privacidad y expediente', '', { ctipo: 'EXP' }], ['consent', '', 'Egreso voluntario', '', { ctipo: 'EGR' }], ['consent', '', 'Aviso al Ministerio Público', '', { ctipo: 'MP' }], ['consent', '', 'Urgencia sin familiar', '', { ctipo: 'URG' }]]],
+  ['Hospitalización', 'hosp', 'bed', [['nota', 'ingreso', 'Nota de ingreso'], ['consent', '', 'Consentimiento de ingreso', '', { ctipo: 'HOSP' }], ['nota', 'evol', 'Nota de evolución'], ['indic', '', 'Indicaciones médicas', '', { amb: 'hosp' }], ['nota', 'gravedad', 'Nota de gravedad'], ['nota', 'reingreso', 'Reingreso a piso'], ['alta', '', 'Nota de alta'], ['nota', 'defuncion', 'Nota de defunción']]],
+  ['Aseguradoras y cobros', 'ase', 'escudo', FMT_CAT.find(g => g[1] === 'ase')[3]]
 ];
-const FMT_TODOS = FMT_IDX.flatMap(g => g[2]);
+const FMT_TODOS = FMT_TOP.concat(FMT_IDX.flatMap(g => g[3]));
+const idxBtn = (f, i) => `<button type="button" class="fmt-i" data-fc="${FMT_TODOS.indexOf(f)}">${i ? `<span class="ti">${ic(f[3])}</span>` : ''}<b>${f[2]}</b></button>`;
 const idxHTML = () => `<label class="search idx-q">${ic('search')}<input type="search" data-idxq placeholder="Buscar formato…" aria-label="Buscar formato" autocomplete="off"></label>
-  <div class="idx-g">${FMT_IDX.map(([g, k, l]) => `<section class="fmt-g" data-g="${k}"><span>${g}</span>${l.map(f => `<button type="button" class="fmt-i" data-fc="${FMT_TODOS.indexOf(f)}" data-t="${FMT_TONO[k]}"><span class="ti">${ic(f[3])}</span><b>${f[2]}</b></button>`).join('')}</section>`).join('')}</div><p class="idx-0" hidden>Ningún formato con ese nombre.</p>`;
+  <div class="idx-top idx-s" data-n="">${FMT_TOP.map(f => idxBtn(f, 1)).join('')}</div>
+  <div class="idx-g">${FMT_IDX.map(([g, k, icn, l]) => `<section class="idx-s" data-g="${k}" data-n="${g}"><h4><span class="ti">${ic(icn)}</span>${g}</h4>${l.map(f => idxBtn(f)).join('')}</section>`).join('')}</div><p class="idx-0" hidden>Ningún formato con ese nombre.</p>`;
 function idxFiltra(inp) {
   const R = inp.closest('.hjf,.dlg'), q = norm(inp.value).split(/\s+/).filter(Boolean); let n = 0;
-  R.querySelectorAll('.idx-g .fmt-g').forEach(g => { let v = 0; const tg = norm(g.firstElementChild.textContent); g.querySelectorAll('.fmt-i').forEach(b => { const t = norm(b.textContent) + ' ' + tg, ok = q.every(w => t.includes(w)); b.hidden = !ok; v += ok; }); g.hidden = !v; n += v; });
+  R.querySelectorAll('.idx-s').forEach(g => { let v = 0; const tg = norm(g.dataset.n); g.querySelectorAll('.fmt-i').forEach(b => { const t = norm(b.textContent) + ' ' + tg, ok = q.every(w => t.includes(w)); b.hidden = !ok; v += ok; }); g.hidden = !v; n += v; });
   R.querySelector('.idx-0').hidden = !!n;
 }
 document.addEventListener('input', e => { if (e.target.matches && e.target.matches('[data-idxq]')) idxFiltra(e.target); });
-document.addEventListener('keydown', e => { if (e.key !== 'Enter' || !e.target.matches || !e.target.matches('[data-idxq]')) return; e.preventDefault(); const b = e.target.value.trim() && e.target.closest('.hjf,.dlg').querySelector('.idx-g .fmt-g:not([hidden]) .fmt-i:not([hidden])'); if (b) b.click(); });
+document.addEventListener('keydown', e => { if (e.key !== 'Enter' || !e.target.matches || !e.target.matches('[data-idxq]')) return; e.preventDefault(); const b = e.target.value.trim() && e.target.closest('.hjf,.dlg').querySelector('.idx-s:not([hidden]) .fmt-i:not([hidden])'); if (b) b.click(); });
 P.mp = '<path d="M4 9.3L12 4l8 5.3zM4 20h16M7 12.2v4.9M12 12.2v4.9M17 12.2v4.9"/>';
 const FMT_TONO = { con: 'nota', est: 'lab', cx: 'postqx', hosp: 'indic', cons: 'consent', ase: 'ase' };
 function fmtAbre(pid, f, listo) {
@@ -2496,7 +2498,7 @@ function docNuevo(tipo, opt, pac) {
   if (tipo === 'postqx') { const cx = cxDe(pac); let t = POSTQX_T; const put = (k, v) => { if (v) t = t.replace(k + ':\n', k + ': ' + v + '\n'); };
     put('DIAGNÓSTICO PREOPERATORIO', dx); put('CIRUGÍA PROGRAMADA', pre.cx || cx.planeada || ''); put('CIRUJANO', perfil().nombre || ''); put('TIPO DE ANESTESIA', pre.anest || ''); put('AYUDANTES', pre.ayud || ''); d.c.txt = t; }
   if (tipo === 'alta') Object.assign(d.c, { fIng: h.fIngreso || '', fEgr: hoyISO(), trat: [], motEgr: 'MEJORÍA', dxIng: h.motivo || dx, dxEgr: dx, resumen: '', indic: '', cita: '' });
-  if (tipo === 'receta') Object.assign(d.c, { modo: opt.rx || rxDef(), r1: '• ', r2: '• ' });
+  if (tipo === 'receta') Object.assign(d.c, { modo: rxDef(), r1: '• ', r2: '• ' });
   if (tipo === 'lab' || tipo === 'gab') Object.assign(d.c, { txt: '', dx, obs: tipo === 'lab' ? 'AYUNO DE 8 HORAS' : '' });
   if (tipo === 'consent') { const cx = cxDe(pac); Object.assign(d.c, { proc: pre.cx || cx.planeada || '', dx, clase: 'MAYOR', anest: pre.anest || cx.anest || '', desc: '', benef: CONS_BEN, riesgos: CONS_RIESGOS, riesgosP: '', alt: '', noHacer: '', transf: 'SI', pato: 'SI', foto: 'NO', rep: '', parent: '', firm: consTest(pac) }); d.c.t1 = d.c.firm[0].n; d.c.t2 = d.c.firm[1].n;
     d.c.ctipo = 'CX'; d.c.nube = consExpHay(pac) ? 'NA' : 'SI'; d.c.mutil = 'NO'; if (opt.ctipo && opt.ctipo !== 'CX') consTipo(d, opt.ctipo, pac); }
@@ -5037,7 +5039,8 @@ function iaAsegurar() {
 #qaPop .qa-row3 .qi{width:21px;height:21px;stroke-width:1.8}
 #qaPop .qa-row3 .qa-arch,#qaPop .qa-row3 .qa-add{flex:0 0 46px}
 #qaPop .qa-row3 .qa-arch{background:#FFF6DA;border-color:#F1DC9C;color:#9A6A00}
-#qaPop .qa-row3 .qa-res{flex:1 1 auto;min-width:0;background:#1F2530;border-color:#1F2530;color:#fff;box-shadow:0 8px 18px -10px rgba(31,37,48,.8)}
+#qaPop .qa-row3 .qa-fmt,#qaPop .qa-row3 .qa-res{flex:1 1 0}
+#qaPop .qa-row3 .qa-res{min-width:0;background:#1F2530;border-color:#1F2530;color:#fff;box-shadow:0 8px 18px -10px rgba(31,37,48,.8)}
 #qaPop .qa-row3 .qa-add{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 8px 18px -10px rgba(46,134,245,.9)}
 @media (hover:hover) and (pointer:fine){#qaPop .qa-pt:hover{background:rgba(255,255,255,.75)}#qaPop .qa-x:hover,#qaPop .qa-back:hover{border-color:rgba(25,40,60,.28)}
  #qaPop .qa-6 button:hover,#qaPop .qa-g button:hover{border-color:var(--accent);box-shadow:0 6px 14px -8px rgba(25,40,60,.35)}
@@ -5045,7 +5048,7 @@ function iaAsegurar() {
 @media (max-width:900px),(pointer:coarse) and (max-width:1024px){#qaPop{left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%);width:min(520px,calc(100vw - 16px));max-height:calc(100dvh - 16px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overscroll-behavior:contain;box-shadow:0 0 0 100vmax rgba(15,23,42,.24),0 24px 56px -14px rgba(15,23,42,.45);animation:qaIn .16s ease-out both}
  #qaPop .qa-x,#qaPop .qa-back{width:42px;height:42px}#qaPop .qa-6 button{height:88px;font-size:13px}#qaPop .qa-row3 button{height:50px}#qaPop .qa-row3 .qa-arch,#qaPop .qa-row3 .qa-add{flex-basis:50px}
  html.qa-lock{overflow:hidden;overscroll-behavior:none}}
-@media (max-width:400px){#qaPop .qa-6 button{padding:8px 1px;font-size:min(12.5px,3.35vw);letter-spacing:-.2px}}
+@media (max-width:400px){#qaPop .qa-row3 .qa-fmt .qi,#qaPop .qa-row3 .qa-res .qi{display:none}#qaPop .qa-6 button{padding:8px 1px;font-size:min(12.5px,3.35vw);letter-spacing:-.2px}}
 @media (min-width:480px) and (max-width:900px){#qaPop{padding:18px;border-radius:28px}#qaPop .qa-6,#qaPop .qa-g{gap:10px}#qaPop .qa-6 button{height:98px;font-size:14px}#qaPop .qa-6 .qi:not(.qa-ar){width:29px;height:29px}#qaPop .qa-row3{gap:10px}#qaPop .qa-pt b{font-size:16.5px}#qaPop .qa-pt small{font-size:13px}}
 @media (max-width:359px){#qaPop{padding:10px}#qaPop .qa-6{gap:6px}}
 @media (max-height:420px){#qaPop{padding:12px 16px}#qaPop .qa-6 button{height:66px;gap:3px;padding:4px;font-size:13px}#qaPop .qa-6 .qi:not(.qa-ar){width:23px;height:23px}#qaPop .qa-row3{margin-top:8px}#qaPop .qa-h{margin-bottom:8px}}
@@ -5103,6 +5106,7 @@ document.addEventListener('drop', async e => {
 
 /* v1.72 · iconos propios del panel rápido: mismo trazo en todos, tinta oscura y un detalle en azul (clase d) */
 const QI = {
+  fmt: '<rect x="4" y="4" width="6.6" height="6.6" rx="1.8"/><rect x="13.4" y="4" width="6.6" height="6.6" rx="1.8"/><rect x="4" y="13.4" width="6.6" height="6.6" rx="1.8"/><rect class="d" x="13.4" y="13.4" width="6.6" height="6.6" rx="1.8"/>',
   nota: '<path d="M13.5 3h-6A2.5 2.5 0 0 0 5 5.5v13A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5v-10z"/><path d="M13.5 3v3.5a2 2 0 0 0 2 2H19"/><path class="d" d="M8.5 12.7h7M8.5 16.2h4.2"/>',
   receta: '<path d="M6 18.5V3.5h5.8a4.2 4.2 0 0 1 0 8.4H6"/><path d="M10.6 11.9l8 8.6"/><path class="d" d="M18.6 12.9l-7.4 7.6"/>',
   lab: '<path d="M8.8 3h6.4M10 3v6.3l-5 8.5A2.1 2.1 0 0 0 6.8 21h10.4a2.1 2.1 0 0 0 1.8-3.2l-5-8.5V3"/><path class="d" d="M7.3 14.6c1.6-1 3.1-1 4.7 0s3.1 1 4.7 0"/>',
@@ -5148,7 +5152,7 @@ function qaPinta() {
     const sub = [m.fn ? edad(m.fn) : '', m.h ? 'Cama ' + (m.c || '—') + (sedeNom(m.s) ? ' · ' + sedeNom(m.s) : '') : 'Consulta externa'].filter(Boolean).join(' · ');
     P0.innerHTML = `<div class="qa-h"><button type="button" class="qa-pt" data-qa-hoja title="Abrir hoja de datos"><b>${esc(nm.slice(0, corte))}<span>${esc(nm.slice(corte))}${qi('edit')}</span></b><small>${esc(sub)}</small></button><button type="button" class="qa-x" data-qa-x aria-label="Cerrar">${qi('x')}</button></div>
       <div class="qa-6">${QA_PRIM.map((f, i) => `<button type="button" data-qa-f="${i}">${qi(f[3])}<span>${esc(f[2])}</span></button>`).join('')}${['cx', 'hosp'].map(k => `<button type="button" class="qa-grp" data-qa-g="${k}" title="${esc(QA_SUB[k][2].map(x => x[2]).join(' · '))}">${qi(QA_SUB[k][1])}<span>${esc(QA_SUB[k][0])}</span>${qi('chev', 'qa-ar')}</button>`).join('')}</div>
-      <div class="qa-row3"><button type="button" class="qa-arch" data-qa-arch title="Archivo clínico" aria-label="Archivo clínico del paciente">${qi('arch')}</button><button type="button" class="qa-res" data-qa-res title="Resumen del paciente">${qi('res')}<span>Resumen</span></button><button type="button" class="qa-add" data-qa-files title="Agregar archivos y estudios" aria-label="Agregar archivos y estudios">${qi('plus')}</button></div>
+      <div class="qa-row3"><button type="button" class="qa-arch" data-qa-arch title="Archivo clínico" aria-label="Archivo clínico del paciente">${qi('arch')}</button><button type="button" class="qa-fmt" data-qa-fmt title="Ver todos los formatos">${qi('fmt')}<span>Formatos</span></button><button type="button" class="qa-res" data-qa-res title="Resumen del paciente">${qi('res')}<span>Resumen</span></button><button type="button" class="qa-add" data-qa-files title="Agregar archivos y estudios" aria-label="Agregar archivos y estudios">${qi('plus')}</button></div>
 `;
   }
   qaPos();
@@ -5192,6 +5196,7 @@ function accesoRapido(pid, trig) {
     if (t.closest('[data-qa-hoja]')) { qaCerrar(); abrirHoja(id); return; }
     if (t.closest('[data-qa-arch]')) { qaCerrar(); abrirExpediente(id); return; }
     if (t.closest('[data-qa-files]')) { qaCerrar(); agregarDirecto(id); return; }
+    if (t.closest('[data-qa-fmt]')) { qaCerrar(); formatosRapidos(id); return; }
     if (t.closest('[data-qa-res]')) { qaCerrar(); resumenIA(id); return; }
     if (t.closest('[data-qa-ia]')) { qaCerrar(); iaNotaRapida(id); return; }
   };
@@ -9073,17 +9078,25 @@ a.btn{text-decoration:none}
 .hjf-h{display:flex;align-items:center;justify-content:space-between}.hjf-h b{font-size:19px;color:var(--navy)}
 .hjf .x{position:static!important;width:42px;height:42px;border-radius:50%;border:1px solid var(--line2);background:#fff;font-size:16px;color:var(--ink)}
 .hjf{background:#F6F8FB;width:min(1160px,calc(100vw - 24px))}
-.hjf-h{margin-bottom:10px}.idx-q{background:#fff}@media (min-width:641px){#dlgFmt:has(.idx-g){width:min(1100px,96vw)}}.idx-g{columns:4 230px;column-gap:12px;margin-top:12px}.idx-0{margin:18px 4px;color:var(--mute);font-size:14px}
-.idx-g .fmt-g{break-inside:avoid;gap:1px;margin:0 0 12px;padding:10px;border:1px solid var(--line);border-radius:16px;background:#fff}.idx-g .fmt-g[hidden],.idx-g .fmt-i[hidden],.idx-0[hidden]{display:none!important}
-.idx-g .fmt-g>span{padding:2px 6px 5px;font-size:14px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--navy)}
-.idx-g .fmt-i{min-height:38px;gap:9px;padding:3px 6px;border-color:transparent;border-radius:10px;background:none}.idx-g .fmt-i:hover{border-color:transparent;background:var(--t)}.idx-g .fmt-i b{min-width:0;font-size:13.5px;line-height:1.2}.idx-g .fmt-i .ti{width:28px;height:28px}.idx-g .fmt-i .ti .ic{width:16px;height:16px}
+.hjf-h{margin-bottom:10px}.idx-q{background:#fff}@media (min-width:641px){#dlgFmt:has(.idx-g){width:min(1100px,96vw)}}.idx-0{margin:18px 4px;color:var(--mute);font-size:14px}.idx-s[hidden],.idx-s .fmt-i[hidden],.idx-0[hidden]{display:none!important}
+.idx-top{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+.idx-top .fmt-i{--c:var(--navy);--t:#ECF0F5;min-height:56px;justify-content:center;gap:10px;border-radius:16px}.idx-top .fmt-i b{flex:0 1 auto;font-size:14.5px}
+.idx-g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:start;gap:12px;margin-top:12px}
+.idx-g .idx-s{--c:var(--navy);--t:#ECF0F5;break-inside:avoid;padding:12px 8px 8px;border:1px solid var(--line);border-radius:16px;background:#fff}
+.idx-s[data-g=cx]{--c:#8a3b8f;--t:#F6EAF7}.idx-s[data-g=hosp]{--c:#1f6b8f;--t:#E6F3F9}.idx-s[data-g=cons]{--c:#9b2c2c;--t:#FBEAEA}.idx-s[data-g=ase]{--c:#0B6B5D;--t:#E4F4F0}
+.idx-s[data-g=cons],.idx-s[data-g=ase]{order:2}
+.idx-g h4{display:flex;align-items:center;gap:9px;margin:0 4px 8px;font-size:14.5px;line-height:1.15;font-weight:700;color:var(--c)}
+.idx-g .ti{display:inline-grid;place-items:center;flex:none;width:32px;height:32px;border-radius:10px;background:var(--t);color:var(--c)}.idx-g .ti .ic{width:18px;height:18px}
+.idx-g .fmt-i{--c:inherit;--t:inherit;min-height:38px;padding:5px 8px;border-color:transparent;border-radius:10px;background:none}.idx-g .fmt-i:hover{border-color:transparent;background:var(--t)}.idx-g .fmt-i b{min-width:0;font-size:13.5px;font-weight:500;line-height:1.2}
+@media (min-width:641px) and (max-width:1099px){.idx-g{display:block;columns:2;column-gap:12px}.idx-g .idx-s{margin-bottom:12px}}
 @media (pointer:coarse){.idx-g .fmt-i{min-height:44px}}
 .hjf-e .fmt-i{min-height:44px}.hjf-e{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
 .fmt-i:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (max-width:640px){
   #pacRoot .hj-h{flex-wrap:wrap;gap:8px;padding-right:12px}.hj-h .t{flex:1 1 100%!important;padding-right:50px!important}.hj-h .t>b{font-size:16.5px}.hj-h>:is(.svd,.hj-fmt){flex:1 1 auto;min-width:0;margin:0!important;justify-content:center}
   .hjf{inset:auto 0 0 0;width:100%;max-width:none;margin:0;max-height:92dvh;border-radius:24px 24px 0 0;padding:14px 14px calc(18px + env(safe-area-inset-bottom))}
-  .idx-g{columns:auto}.idx-g .fmt-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 4px;margin-bottom:10px;padding:8px}.idx-g .fmt-g>span{grid-column:1/-1}.idx-g .fmt-i{gap:7px;padding:3px 4px}.idx-g .fmt-i b{font-size:13px;overflow-wrap:anywhere}.hjf-e{gap:10px}
+  .idx-top{gap:6px}.idx-top .fmt-i{flex-direction:column;gap:5px;min-height:74px;padding:8px 2px;text-align:center}.idx-top .fmt-i b{font-size:min(12.5px,3.2vw);letter-spacing:-.2px;white-space:nowrap}
+  .idx-g{grid-template-columns:minmax(0,1fr);gap:10px}.idx-g .idx-s{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 4px;padding:10px 8px 6px}.idx-g h4{grid-column:1/-1;margin-bottom:4px}.idx-g .fmt-i b{overflow-wrap:break-word}.hjf-e{gap:10px}
 }
 </style>
 <style id="v176">
@@ -9128,7 +9141,7 @@ a.btn{text-decoration:none}
   .as-ps>div{flex-wrap:wrap}.rec-b{width:100%}.rec-b .btn{flex:1;justify-content:center;min-height:42px}.as-pl{overflow:hidden}.as-pl button{flex-wrap:wrap}.as-pl span{flex-basis:60%}
 }
 #cfB .tb{display:block;overflow-x:auto}
-@media (max-width:380px){.idx-g .fmt-i .ti{width:24px;height:24px}.kpi b{font-size:19px}.kpi span{font-size:10.5px;overflow-wrap:anywhere}}
+@media (max-width:380px){.kpi b{font-size:19px}.kpi span{font-size:10.5px;overflow-wrap:anywhere}}
 </style>
 <style id="v138-acceso">
 /* v1.38 · Cierre de sesión (el acceso está en el <head>) */
