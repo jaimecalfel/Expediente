@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="application-version" content="1.80">
+<meta name="application-version" content="1.81">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Expediente clínico</title>
@@ -944,7 +944,7 @@ header.top .av{width:50px!important;height:50px!important;box-shadow:0 0 0 3px #
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.80', APP_FECHA = '25.12.26';
+const APP_VERSION = '1.81', APP_FECHA = '26.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth 
 
@@ -8622,6 +8622,7 @@ const TRAM = ['Programación de cirugía', 'Programación de tratamiento o medic
 const AS_FP = ['Transferencia', 'Efectivo', 'Tarjeta de débito', 'Tarjeta de crédito', 'Cheque', 'Pago de aseguradora'];
 const asCfg = () => prefsJ().ase || {}, asProv = n => ((asCfg().prov || {})[n]) || {};
 const SN = ['', 'Sí', 'No'];
+const AS_HCP = ['Se incluye en este presupuesto', 'El paciente; solo cobro honorarios'], asSoloH = c => c.hcp === AS_HCP[1], AS_HG = ['m_h', 'm_m', 'm_p', 'm_o', 'otr'];
 /* [clave, etiqueta, renglones | 'd' fecha | '$' dinero, lo piden, ancho, opciones] */
 Object.assign(HOJAS, {
   INF: { ase: 1, l: 'Informe médico para aseguradora', firm: [], f: [
@@ -8641,15 +8642,17 @@ Object.assign(HOJAS, {
   PRE: { ase: 1, l: 'Presupuesto quirúrgico', firm: [], f: [
     ['h', 'Procedimiento'], ['cxp', 'Procedimiento', 1, 1, 6], ['dx', 'Diagnóstico', 1, 1, 6], ['hosp', 'Hospital', 1, 1, 3], ['fCx', 'Fecha propuesta · opcional', 'd', 0, 1], ['anes', 'Anestesia · opcional', 1, 0, 2], ['esta', 'Estancia estimada · opcional', 1, 0, 2],
     ['h', 'Honorarios médicos'], ['m_c', 'Cirujano', '$', 1, 2], ['m_1', 'Primer ayudante', '$', 0, 2], ['m_2', 'Segundo ayudante', '$', 0, 2], ['m_a', 'Anestesiólogo', '$', 0, 2], ['m_i', 'Instrumentista', '$', 0, 2],
-    ['h', 'Hospital y otros gastos'], ['m_h', 'Hospital (estimado)', '$', 0, 2], ['m_m', 'Material o equipo especial', '$', 0, 2], ['m_p', 'Patología', '$', 0, 2], ['m_o', 'Otros', '$', 0, 2], ['otr', 'Qué son «Otros» · opcional', 1, 0, 4],
+    ['h', 'Hospital y otros gastos'], ['hcp', '¿Quién paga el hospital?', 1, 0, 6, AS_HCP], ['m_h', 'Hospital (estimado)', '$', 0, 2], ['m_m', 'Material o equipo especial', '$', 0, 2], ['m_p', 'Patología', '$', 0, 2], ['m_o', 'Otros', '$', 0, 2], ['otr', 'Qué son «Otros» · opcional', 1, 0, 4],
     ['h', 'Condiciones'], ['incl', 'Incluye · opcional', 2], ['noi', 'No incluye · opcional', 2], ['con', 'Condiciones · opcional', 2], ['vig', 'Vigencia', 1, 1, 3]] },
   REC: { ase: 1, l: 'Recibo de honorarios', firm: [], f: [
     ['h', 'Pago recibido'], ['de', 'Recibí de', 1, 1, 6], ['m_t', 'Cantidad', '$', 1, 2], ['fp', 'Forma de pago', 1, 1, 2, [''].concat(AS_FP)], ['ref', 'Referencia · opcional', 1, 0, 2], ['cto', 'Concepto', 2, 1]] }
 });
 const AS_NOI = 'Complicaciones, días adicionales de hospital y estudios o medicamentos que no se mencionan en este presupuesto.', AS_CON = 'Es una estimación: puede cambiar si cambian el procedimiento, los hallazgos o los días de estancia.', AS_VIG = '30 DÍAS NATURALES';
+/* v1.81 · hospital por cuenta del paciente: el presupuesto suma solo honorarios y lo dice al imprimir */
+const AS_NOI_H = 'Complicaciones y procedimientos o consultas que no se mencionan en este presupuesto.', AS_CON_H = 'Es una estimación: puede cambiar si cambian el procedimiento o los hallazgos.', AS_HTXT = 'Los paga el paciente directamente al hospital o proveedor y no forman parte de este presupuesto: habitación, quirófano, medicamentos, material y equipo, laboratorio, imagen y patología.';
 const AS_SUMA = [['m_c', 'Honorarios de cirujano'], ['m_1', 'Honorarios del primer ayudante'], ['m_2', 'Honorarios del segundo ayudante'], ['m_a', 'Honorarios de anestesiólogo'], ['m_i', 'Honorarios de instrumentista'], ['m_h', 'Hospital (estimado)'], ['m_m', 'Material o equipo especial'], ['m_p', 'Patología'], ['m_o', 'Otros']];
 const AS_HON = [['h_c', 'Cirujano'], ['h_1', 'Primer ayudante'], ['h_2', 'Segundo ayudante'], ['h_a', 'Anestesiólogo'], ['h_o', 'Otros']];
-const asTotal = c => AS_SUMA.reduce((t, [k]) => t + num$(c[k]), 0);
+const asSuma = c => asSoloH(c) ? AS_SUMA.filter(x => !AS_HG.includes(x[0])) : AS_SUMA, asTotal = c => asSuma(c).reduce((t, [k]) => t + num$(c[k]), 0), asTotL = c => asSoloH(c) ? 'Total de honorarios' : 'Total estimado';
 /* El título va en c.proc: es lo que el servidor guarda en la lista de folios */
 const asTit = c => c.ctipo === 'INF' ? 'Informe médico para aseguradora' + (c.ase ? ': ' + c.ase : '') : c.ctipo === 'PRE' ? 'Presupuesto quirúrgico' + (c.cxp ? ': ' + c.cxp : '') : 'Recibo de honorarios' + (num$(c.m_t) ? ': ' + mx$(c.m_t) : '');
 const asSinEsc = t => /^(Informe médico para aseguradora|Presupuesto quirúrgico|Recibo de honorarios)(:|$)/.test(t || '');
@@ -8659,7 +8662,7 @@ let AS_PRE = null; /* datos con los que se abre el siguiente formato (desde un t
 function asDatos(t, pac, d) {
   const dd = pac.datos || {}, hc = pac.hc || {}, h = pac.hosp || {}, cx = cxDe(pac), cv = pac.cx || {}, vig = (pac.docs || []).filter(x => x.est === 'firmado').sort((a, b) => ((b.fecha || '') + (b.hora || '')).localeCompare((a.fecha || '') + (a.hora || '')));
   const sd = sedeDe(cx.sede || (h.activo && h.sede) || d.sede), junta = l => l.filter(x => String(x[1] || '').trim()).map(x => x[0] + ': ' + String(x[1]).trim()).join('\n'), hon = vig.find(x => x.c && x.c.ctipo === 'PRE');
-  if (t === 'PRE') return { cxp: String(cx.planeada || '').toUpperCase(), dx: String(dd.dx || '').toUpperCase(), hosp: sd ? sd.nombre : '', fCx: cx.fecha || '', anes: cx.anest || '', noi: asCfg().noi || AS_NOI, con: asCfg().con || AS_CON, incl: asCfg().inc || '', vig: asCfg().vig || AS_VIG };
+  if (t === 'PRE') return { cxp: String(cx.planeada || '').toUpperCase(), dx: String(dd.dx || '').toUpperCase(), hosp: sd ? sd.nombre : '', fCx: cx.fecha || '', anes: cx.anest || '', hcp: AS_HCP[0], noi: asCfg().noi || (asSoloH(d.c || {}) ? AS_NOI_H : AS_NOI), con: asCfg().con || (asSoloH(d.c || {}) ? AS_CON_H : AS_CON), incl: asCfg().inc || '', vig: asCfg().vig || AS_VIG };
   if (t === 'REC') return { de: nombreDe(dd) };
   const conSv = vig.find(x => x.sv && Object.keys(x.sv).length), sv = Object.assign({ ta: hc.ta, fc: hc.fc, fr: hc.fr, temp: hc.temp, peso: hc.peso || dd.peso, talla: hc.talla || dd.talla }, conSv ? Object.fromEntries(Object.entries(conSv.sv).filter(x => x[1])) : {});
   const post = vig.find(esPostqx), de = (txt, tit) => { const m = new RegExp(tit + ':[ \\t]*\\n?([\\s\\S]*?)(?=\\n[A-ZÁÉÍÓÚÑ ,/]{6,}:|$)').exec(String(txt || '').replace(/\*\*/g, '')); return m ? m[1].trim() : ''; }, tx = post && post.c ? post.c.txt : '';
@@ -8679,7 +8682,7 @@ function asTipo(d, t, pac) {
 }
 const asPreg = (t, v) => { AS_PRE = { t, v }; };
 function asCampo(c, [k, l, r, , w, ops]) {
-  const v = c[k] || '', W = 'f s' + (w || 6);
+  const hg = c.ctipo === 'PRE' && AS_HG.includes(k), v = c[k] || '', W = 'f s' + (w || 6) + (hg ? ' as-hg' + (asSoloH(c) ? ' as-no' : '') : '');
   if (ops) return `<div class="${W}"><label>${esc(l)}</label><select data-c="${k}">${(ops.includes(v) ? ops : ops.concat(v)).map(o => `<option value="${esc(o)}"${o === v ? ' selected' : ''}>${esc(o || '— Elige —')}</option>`).join('')}</select></div>`;
   if (r === 'd') return `<div class="${W}"><label>${esc(l)}</label><input data-c="${k}" data-date value="${dmy(v)}" placeholder="DD.MM.AA"></div>`;
   if (r === '$') return `<div class="${W}"><label>${esc(l)}</label><input data-c="${k}" class="as-din" inputmode="decimal" value="${v ? esc(mx$(v)) : ''}" placeholder="$0.00"></div>`;
@@ -8700,7 +8703,7 @@ function asForm(c) {
   if (c.ctipo !== 'REC' && !D.ro) h += `<div class="as-top"><button type="button" class="btn sm" data-asll>${ic('refresh')}Traer datos del expediente</button>${c.ctipo === 'PRE' ? cat.map((x, i) => `<button type="button" class="btn sm" data-ascat="${i}">${esc(x.n)}</button>`).join('') : ''}</div>`;
   H0.f.forEach(f => { if (f[0] === 'h') { h += `${ab ? '</div>' : ''}<div class="sub">${esc(f[1])}</div><div class="grid as-g">`; ab = true; } else if (f[0] !== 'ago' || (pac.datos || {}).sexo !== 'M') h += asCampo(c, f); });
   h += '</div>';
-  if (c.ctipo === 'PRE') h += `<div class="as-tot"><span>Total estimado</span><b id="asTot">${mx$(asTotal(c))}</b></div>`;
+  if (c.ctipo === 'PRE') h += `<div class="as-tot"><span id="asTotL">${asTotL(c)}</span><b id="asTot">${mx$(asTotal(c))}</b></div>`;
   return h;
 }
 function asCuerpo(pac, d) {
@@ -8714,8 +8717,8 @@ function asCuerpo(pac, d) {
     return `<div class="cons as-doc">${partes(AS_HON.map(x => x[0]))}<div class="kv">${yo.map(([k, v]) => `<div${String(v).length > 34 ? ' class="as-2"' : ''}><b>${k}:</b> ${esc(v)}</div>`).join('')}</div>${s ? asTabla(AS_HON.map(([k, l]) => [l, c[k]]), 'Honorarios', s) : ''}
       <p class="kn">${consDonde(d)}, hago constar que lo asentado corresponde a mi valoración y a lo que consta en el expediente clínico del paciente.</p></div>`;
   }
-  if (c.ctipo === 'PRE') return `<div class="cons as-doc">${partes(AS_SUMA.map(x => x[0]).concat(['incl', 'noi', 'con', 'vig', 'otr']))}
-    ${asTabla(AS_SUMA.map(([k, l]) => [k === 'm_o' && c.otr ? 'Otros: ' + c.otr : l, c[k]]), 'Presupuesto', asTotal(c))}
+  if (c.ctipo === 'PRE') return `<div class="cons as-doc">${partes(AS_SUMA.map(x => x[0]).concat(['hcp', 'incl', 'noi', 'con', 'vig', 'otr']))}
+    ${asTabla(asSuma(c).map(([k, l]) => [k === 'm_o' && c.otr ? 'Otros: ' + c.otr : l, c[k]]), asSoloH(c) ? 'Honorarios médicos' : 'Presupuesto', asTotal(c), asSoloH(c) ? 'Total de honorarios' : 'Total')}${asSoloH(c) ? `<div class="sec"><h3>Gastos de hospital por cuenta del paciente</h3><div>${AS_HTXT}</div></div>` : ''}
     ${[['incl', 'Incluye'], ['noi', 'No incluye'], ['con', 'Condiciones']].map(([k, l]) => String(c[k] || '').trim() ? `<div class="sec"><h3>${l}</h3><div>${esc(c[k])}</div></div>` : '').join('')}
     <p class="kn"><b>Vigencia:</b> ${esc(c.vig || '')}${c.vig ? '. ' : ''}Este presupuesto no es una factura.</p>
     <div class="cfs"><div class="cf"><i></i><b>${esc(nombreDe(dd))}</b><span>Paciente o responsable · nombre y firma de enterado</span></div></div></div>`;
@@ -8723,11 +8726,12 @@ function asCuerpo(pac, d) {
     <div class="kv as-1"><div><b>Recibí de:</b> ${esc(c.de || '') || linea}</div><div><b>Paciente:</b> ${esc(nombreDe(dd))}</div><div><b>Forma de pago:</b> ${esc(c.fp || '') || linea}${c.ref ? ' · Referencia ' + esc(c.ref) : ''}</div></div>
     <div class="sec"><h3>Concepto</h3><div>${esc(c.cto || '') || '<i class="raya"></i>'}</div></div><p class="nom">Este recibo comprueba el pago y no es un comprobante fiscal (CFDI). Si necesitas factura, solicítala con tus datos fiscales.</p></div>`;
 }
-const asTabla = (l, t, s) => `<div class="as-tab"><div class="as-th"><span>${t}</span><span>Importe</span></div>${l.filter(x => num$(x[1])).map(x => `<div><span>${esc(x[0])}</span><span>${mx$(x[1])}</span></div>`).join('')}<div class="as-tf"><span>Total</span><span>${mx$(s)}</span></div></div>`;
+const asTabla = (l, t, s, tl) => `<div class="as-tab"><div class="as-th"><span>${t}</span><span>Importe</span></div>${l.filter(x => num$(x[1])).map(x => `<div><span>${esc(x[0])}</span><span>${mx$(x[1])}</span></div>`).join('')}<div class="as-tf"><span>${tl || 'Total'}</span><span>${mx$(s)}</span></div></div>`;
 document.addEventListener('change', e => { const t = e.target; if (!t.closest || !t.closest('#dcForm') || !D.doc || !esAse(D.doc)) return;
   if (t.dataset.c === 'ase') { leerForm(); const c = D.doc.c, pv = asProv(c.ase); [['prov', 'no'], ['conv', 'conv'], ['tab', 'tab']].forEach(([k, j]) => { const el = $(`#dcForm [data-c="${k}"]`); if (el && pv[j]) el.value = pv[j]; }); leerForm(); $('#asPide').innerHTML = asPide(D.doc.c, D.pac); }
+  if (t.dataset.c === 'hcp') { leerForm(); const so = asSoloH(D.doc.c); [['noi', AS_NOI, AS_NOI_H], ['con', AS_CON, AS_CON_H]].forEach(([k, a, b]) => { const el = $(`#dcForm [data-c="${k}"]`); if (el && el.value.trim() === (so ? a : b)) el.value = so ? b : a; }); leerForm(); $$('#dcForm .as-hg').forEach(x => x.classList.toggle('as-no', so)); $('#asTotL').textContent = asTotL(D.doc.c); $('#asTot').textContent = mx$(asTotal(D.doc.c)); }
   if (t.classList.contains('as-din') && t.value.trim()) t.value = mx$(t.value); });
-document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('as-din') && $('#asTot') && e.target.closest('#dcForm')) { const o = {}; $$('#dcForm .as-din').forEach(x => o[x.dataset.c] = x.value); $('#asTot').textContent = mx$(asTotal(o)); } });
+document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('as-din') && $('#asTot') && e.target.closest('#dcForm')) { const o = { hcp: D.doc.c.hcp }; $$('#dcForm .as-din').forEach(x => o[x.dataset.c] = x.value); $('#asTot').textContent = mx$(asTotal(o)); } });
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#dcForm [data-asll],#dcForm [data-ascat]'); if (!b || D.ro) return; e.preventDefault(); leerForm(); const c = D.doc.c;
   if (b.dataset.ascat !== undefined) { const x = (asCfg().cat || []).filter(y => y.n)[+b.dataset.ascat]; if (!x) return; if (!c.cxp) c.cxp = x.n; ['m_c', 'm_1', 'm_2', 'm_a', 'm_i'].forEach(k => { if (x[k]) c[k] = x[k]; }); refrescaForm(); leerForm(); marcar(); toast('Honorarios de «' + x.n + '»', 'ok'); return; }
   const n = asLlena(c, D.pac, D.doc); refrescaForm(); leerForm(); if (n) marcar(); toast(n ? `Se llenaron ${n} ${n === 1 ? 'dato' : 'datos'} que estaban vacíos` : 'No hay datos nuevos en el expediente para los espacios vacíos', n ? 'ok' : 'warn'); });
@@ -9089,7 +9093,7 @@ a.btn{text-decoration:none}
 .as-pide{margin:0 0 14px;padding:12px 14px;border:1px solid #CFE3DE;border-radius:12px;background:#F2F9F7;font-size:13px;line-height:1.5}.as-pide b{display:block;font-size:14px;color:#0B4F45}.as-pide ul{margin:6px 0;padding-left:18px}.as-pide p{margin:6px 0 0;color:#44546A}.as-pide a,.as-nota a{color:#1F5FAD;font-weight:600}
 .as-nota{margin:12px 0 0;font-size:12.5px;line-height:1.5;color:#56657A}
 .as-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px}.as-sal{margin-left:auto;font-size:13.5px;color:#44546A}
-.as-tot{display:flex;justify-content:space-between;align-items:center;margin-top:16px;padding:12px 16px;border-radius:12px;background:#ECF0F5;font-size:14px;font-weight:600}.as-tot b{font-size:21px;color:var(--navy);font-variant-numeric:tabular-nums}
+.as-no{display:none!important}.as-tot{display:flex;justify-content:space-between;align-items:center;margin-top:16px;padding:12px 16px;border-radius:12px;background:#ECF0F5;font-size:14px;font-weight:600}.as-tot b{font-size:21px;color:var(--navy);font-variant-numeric:tabular-nums}
 .as-din{font-variant-numeric:tabular-nums}
 .as-seg{margin-bottom:14px}
 .as-c{border:1px solid var(--line);border-radius:14px;background:#fff;margin-bottom:10px;overflow:hidden}.as-c.ab{border-color:#B9C5D6}
