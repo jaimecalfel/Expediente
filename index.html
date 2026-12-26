@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="application-version" content="1.82">
+<meta name="application-version" content="1.83">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Expediente clínico</title>
@@ -944,7 +944,7 @@ header.top .av{width:50px!important;height:50px!important;box-shadow:0 0 0 3px #
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.82', APP_FECHA = '26.12.26';
+const APP_VERSION = '1.83', APP_FECHA = '26.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth 
 
@@ -5039,8 +5039,7 @@ function iaAsegurar() {
 #qaPop .qa-row3 .qi{width:21px;height:21px;stroke-width:1.8}
 #qaPop .qa-row3 .qa-arch,#qaPop .qa-row3 .qa-add{flex:0 0 46px}
 #qaPop .qa-row3 .qa-arch{background:#FFF6DA;border-color:#F1DC9C;color:#9A6A00}
-#qaPop .qa-row3 .qa-fmt,#qaPop .qa-row3 .qa-res{flex:1 1 0}
-#qaPop .qa-row3 .qa-res{min-width:0;background:#1F2530;border-color:#1F2530;color:#fff;box-shadow:0 8px 18px -10px rgba(31,37,48,.8)}
+#qaPop .qa-row3 .qa-res{flex:1 1 auto;min-width:0;background:#1F2530;border-color:#1F2530;color:#fff;box-shadow:0 8px 18px -10px rgba(31,37,48,.8)}
 #qaPop .qa-row3 .qa-add{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 8px 18px -10px rgba(46,134,245,.9)}
 @media (hover:hover) and (pointer:fine){#qaPop .qa-pt:hover{background:rgba(255,255,255,.75)}#qaPop .qa-x:hover,#qaPop .qa-back:hover{border-color:rgba(25,40,60,.28)}
  #qaPop .qa-6 button:hover,#qaPop .qa-g button:hover{border-color:var(--accent);box-shadow:0 6px 14px -8px rgba(25,40,60,.35)}
@@ -5048,7 +5047,7 @@ function iaAsegurar() {
 @media (max-width:900px),(pointer:coarse) and (max-width:1024px){#qaPop{left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%);width:min(520px,calc(100vw - 16px));max-height:calc(100dvh - 16px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overscroll-behavior:contain;box-shadow:0 0 0 100vmax rgba(15,23,42,.24),0 24px 56px -14px rgba(15,23,42,.45);animation:qaIn .16s ease-out both}
  #qaPop .qa-x,#qaPop .qa-back{width:42px;height:42px}#qaPop .qa-6 button{height:88px;font-size:13px}#qaPop .qa-row3 button{height:50px}#qaPop .qa-row3 .qa-arch,#qaPop .qa-row3 .qa-add{flex-basis:50px}
  html.qa-lock{overflow:hidden;overscroll-behavior:none}}
-@media (max-width:400px){#qaPop .qa-row3 .qa-fmt .qi,#qaPop .qa-row3 .qa-res .qi{display:none}#qaPop .qa-6 button{padding:8px 1px;font-size:min(12.5px,3.35vw);letter-spacing:-.2px}}
+@media (max-width:400px){#qaPop .qa-6 button{padding:8px 1px;font-size:min(12.5px,3.35vw);letter-spacing:-.2px}}
 @media (min-width:480px) and (max-width:900px){#qaPop{padding:18px;border-radius:28px}#qaPop .qa-6,#qaPop .qa-g{gap:10px}#qaPop .qa-6 button{height:98px;font-size:14px}#qaPop .qa-6 .qi:not(.qa-ar){width:29px;height:29px}#qaPop .qa-row3{gap:10px}#qaPop .qa-pt b{font-size:16.5px}#qaPop .qa-pt small{font-size:13px}}
 @media (max-width:359px){#qaPop{padding:10px}#qaPop .qa-6{gap:6px}}
 @media (max-height:420px){#qaPop{padding:12px 16px}#qaPop .qa-6 button{height:66px;gap:3px;padding:4px;font-size:13px}#qaPop .qa-6 .qi:not(.qa-ar){width:23px;height:23px}#qaPop .qa-row3{margin-top:8px}#qaPop .qa-h{margin-bottom:8px}}
@@ -5133,7 +5132,7 @@ const QA_PRIM = [['nota', '', 'Nota médica', 'nota'], ['receta', '', 'Receta', 
 /* v1.80 · el panel rápido es el corto de siempre; avisos, aseguradoras y lo demás están en «Formatos» */
 const QA_SUB = {
   cx: ['Cirugía', 'qx', [['@cita', '', 'Programar cirugía', 'qx'], ['nota', 'preop', 'Nota preoperatoria', 'nota'], ['postqx', '', 'Nota postoperatoria', 'postqx'], ['consent', '', 'Consentimiento de cirugía', 'sign', { ctipo: 'CX' }]]],
-  hosp: ['Hospitalización', 'bed', [['nota', 'ingreso', 'Nota de ingreso', 'nota'], ['nota', 'evol', 'Nota de evolución', 'nota'], ['indic', '', 'Indicaciones médicas', 'indic', { amb: 'hosp' }], ['alta', '', 'Nota de alta', 'alta'], ['consent', '', 'Consentimiento de hospitalización', 'sign', { ctipo: 'HOSP' }], ['consent', '', 'Egreso voluntario', 'alta', { ctipo: 'EGR' }], ['consent', '', 'Aviso al Ministerio Público', 'mp', { ctipo: 'MP' }], ['consent', '', 'Urgencia sin familiar', 'warn', { ctipo: 'URG' }]]]
+  hosp: ['Hospitalización', 'bed', [['nota', 'ingreso', 'Nota de ingreso', 'nota'], ['nota', 'evol', 'Nota de evolución', 'nota'], ['indic', '', 'Indicaciones médicas', 'indic', { amb: 'hosp' }], ['alta', '', 'Nota de alta', 'alta'], ['consent', '', 'Consentimiento de hospitalización', 'sign', { ctipo: 'HOSP' }]]]
 };
 function qaAbrir(id, x) { qaCerrar(); fmtAbre(id, x); }
 function qaCerrar() { document.documentElement.classList.remove('qa-lock'); if (!QA.pop) return; try { QA.pop.hidePopover && QA.pop.matches(':popover-open') && QA.pop.hidePopover(); } catch (_) { } QA.pop.remove(); QA.pop = null; QA.grupo = -1; QA.trig = null; QA.pt = null; }
@@ -5150,9 +5149,9 @@ function qaPinta() {
       <div class="qa-g">${l.map(f => `<button type="button" data-qa-k="${QA.grupo}.${l.indexOf(f)}">${qi(f[3])}<span>${esc(f[2])}</span>${qi('chev', 'qa-ar')}</button>`).join('')}</div>`;
   } else {
     const sub = [m.fn ? edad(m.fn) : '', m.h ? 'Cama ' + (m.c || '—') + (sedeNom(m.s) ? ' · ' + sedeNom(m.s) : '') : 'Consulta externa'].filter(Boolean).join(' · ');
-    P0.innerHTML = `<div class="qa-h"><button type="button" class="qa-pt" data-qa-hoja title="Abrir hoja de datos"><b>${esc(nm.slice(0, corte))}<span>${esc(nm.slice(corte))}${qi('edit')}</span></b><small>${esc(sub)}</small></button><button type="button" class="qa-x" data-qa-x aria-label="Cerrar">${qi('x')}</button></div>
+    P0.innerHTML = `<div class="qa-h"><button type="button" class="qa-pt" data-qa-hoja title="Abrir hoja de datos"><b>${esc(nm.slice(0, corte))}<span>${esc(nm.slice(corte))}${qi('edit')}</span></b><small>${esc(sub)}</small></button><button type="button" class="qa-x qa-fmt" data-qa-fmt title="Todos los formatos" aria-label="Todos los formatos">${qi('fmt')}</button><button type="button" class="qa-x" data-qa-x aria-label="Cerrar">${qi('x')}</button></div>
       <div class="qa-6">${QA_PRIM.map((f, i) => `<button type="button" data-qa-f="${i}">${qi(f[3])}<span>${esc(f[2])}</span></button>`).join('')}${['cx', 'hosp'].map(k => `<button type="button" class="qa-grp" data-qa-g="${k}" title="${esc(QA_SUB[k][2].map(x => x[2]).join(' · '))}">${qi(QA_SUB[k][1])}<span>${esc(QA_SUB[k][0])}</span>${qi('chev', 'qa-ar')}</button>`).join('')}</div>
-      <div class="qa-row3"><button type="button" class="qa-arch" data-qa-arch title="Archivo clínico" aria-label="Archivo clínico del paciente">${qi('arch')}</button><button type="button" class="qa-fmt" data-qa-fmt title="Ver todos los formatos">${qi('fmt')}<span>Formatos</span></button><button type="button" class="qa-res" data-qa-res title="Resumen del paciente">${qi('res')}<span>Resumen</span></button><button type="button" class="qa-add" data-qa-files title="Agregar archivos y estudios" aria-label="Agregar archivos y estudios">${qi('plus')}</button></div>
+      <div class="qa-row3"><button type="button" class="qa-arch" data-qa-arch title="Archivo clínico" aria-label="Archivo clínico del paciente">${qi('arch')}</button><button type="button" class="qa-res" data-qa-res title="Resumen del paciente">${qi('res')}<span>Resumen</span></button><button type="button" class="qa-add" data-qa-files title="Agregar archivos y estudios" aria-label="Agregar archivos y estudios">${qi('plus')}</button></div>
 `;
   }
   qaPos();
