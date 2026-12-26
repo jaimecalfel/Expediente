@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="application-version" content="1.77">
+<meta name="application-version" content="1.78">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Expediente clínico</title>
@@ -503,7 +503,7 @@ dialog.cam-w{width:min(680px,calc(100% - 24px));max-width:none;max-height:calc(1
 #subBar .sb-b{display:flex;gap:6px;margin-left:auto}
 .su-sube{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin:0 0 12px}.su-sf{display:flex;align-items:center;gap:10px;padding:8px;border:1px dashed #A9BAD1;border-radius:12px;background:#F6F9FD}.su-sf.bad{border-color:#EFB9B2;background:#FDF4F2}.su-sf>span:last-child{min-width:0}.su-sf b,.su-sf small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.su-sf b{font-size:13px}.su-sf small{font-size:12px;color:var(--mute)}
 .su-sm{flex:none;display:grid;place-items:center;width:38px;height:46px;border-radius:7px;overflow:hidden;background:#E8EDF3}.su-sm img{width:100%;height:100%;object-fit:cover;object-position:top}.su-sm .ic{width:20px;height:20px}
-@media (max-width:640px){#dlgSu,#dlgSu.con{position:fixed;inset:auto 0 0 0;margin:0;width:100%;max-height:94dvh;border-radius:22px 22px 0 0}#dlgSu .dlg{height:auto;max-height:94dvh;border-radius:22px 22px 0 0}#dlgSu .dlg-h{padding:14px 16px 10px}#dlgSu .dlg-b{padding:2px 14px 12px;min-height:0}
+@media (max-width:640px){#dlgSu,#dlgSu.con{position:fixed;inset:auto 0 0 0;margin:0;height:fit-content;width:100%;max-height:94dvh;border-radius:22px 22px 0 0}#dlgSu .dlg{height:auto;max-height:94dvh;border-radius:22px 22px 0 0}#dlgSu .dlg-h{padding:14px 16px 10px}#dlgSu .dlg-b{padding:2px 14px 12px;min-height:0}
   #dlgSu .dlg-f{flex-wrap:nowrap;padding:12px 14px calc(12px + env(safe-area-inset-bottom))}#dlgSu .dlg-f .btn{flex:1;justify-content:center}#dlgSu .dlg-f .pri{flex:2}
   .su-seg button{padding:8px 10px;gap:9px;font-size:14px}.su-seg button small{font-size:11.5px}.su-zona{padding:18px 12px}#dlgSu.con .su-zona>b{display:none}#dlgSu.con .su-pk{flex:1}#dlgSu.con .su-pk .btn{flex:1}
   .su-it{grid-template-columns:60px minmax(0,1fr);gap:10px;padding:9px}.su-mi{width:60px;height:78px}.su-mi-lk{height:44px}.su-ca{flex-wrap:wrap;row-gap:6px}.su-no{flex:1 1 calc(100% - 78px)}.su-qx{order:1}.su-st{order:2;max-width:100%}
@@ -944,7 +944,7 @@ header.top .av{width:50px!important;height:50px!important;box-shadow:0 0 0 3px #
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.77', APP_FECHA = '25.12.26';
+const APP_VERSION = '1.78', APP_FECHA = '25.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth 
 
