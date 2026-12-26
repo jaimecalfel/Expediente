@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="application-version" content="1.76">
+<meta name="application-version" content="1.77">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Expediente clínico</title>
@@ -302,16 +302,22 @@ table.tb td{padding:8px;border-bottom:1px solid #EEF1F5;vertical-align:top}
 
 /* ---------- Toast ---------- */
 /* v1.47 · regla (HJM 15.98): todos los avisos con el mismo diseño discreto, abajo, en el mismo lugar y de uno en uno; nunca encima de botones, ventanas ni de la barra inferior (avLay) */
-#toasts{position:fixed;inset:auto auto 14px 50%;transform:translateX(-50%);margin:0;padding:0;border:0;background:none;overflow:visible;display:flex;justify-content:center;width:max-content;max-width:min(92vw,440px);height:auto;z-index:9999;pointer-events:none}
+#toasts{position:fixed;inset:auto auto 14px 50%;transform:translateX(-50%);margin:0;padding:0;border:0;background:none;overflow:visible;display:flex;justify-content:center;width:max-content;max-width:min(calc(100vw - 24px),460px);height:auto;z-index:9999;pointer-events:none}
 #toasts[popover]:not(:popover-open){display:none}
 #toasts>:not(:last-child){display:none!important}
 #cargando[popover]{inset:0;margin:0;padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none;background:rgba(255,255,255,.6)}
 #cargando[popover]:not(:popover-open){display:none}
-.toast,#subBar{--av:#3186FF;box-sizing:border-box;max-width:100%;padding:7px 12px;border:1.5px solid var(--av);border-radius:14px;background:#fff;color:#1C1E21;font:600 12.5px/1.35 var(--sans);box-shadow:0 8px 24px rgba(28,30,33,.22);pointer-events:auto;overflow-wrap:anywhere}
-.toast.ok,#subBar.ok{--av:#33B76C}.toast.bad,#subBar.bad{--av:#F0464A}.toast.warn{--av:#E0A100}
-.toast.toast-a{display:flex;align-items:center;gap:8px;padding-right:7px}.toast-b{flex:none;border:1px solid #C3D8F1;border-radius:999px;background:#EEF5FD;color:#1F5FAD;font:700 11.5px/1 var(--sans);padding:7px 11px;cursor:pointer}.toast-b:hover{background:#E0EDFB}
-@media (pointer:coarse){.toast-b,#subBar .sb-b button{min-height:34px}}
-dialog.con-av{bottom:var(--avn)!important;max-height:calc(100dvh - var(--avn) - var(--avt,0px))!important}dialog.con-av>.dlg{max-height:calc(100dvh - var(--avn) - var(--avt,0px))!important}
+.toast,#subBar{--av:#3186FF;box-sizing:border-box;max-width:100%;min-height:42px;padding:9px 14px;border:1px solid #DDE3EA;border-radius:14px;background:#fff;color:#1C1E21;font:600 13.5px/1.35 var(--sans);box-shadow:0 10px 28px -8px rgba(28,30,33,.34);overflow-wrap:anywhere}
+#subBar{pointer-events:auto}
+.toast{display:flex;align-items:center;gap:10px;animation:avIn .18s ease-out}@keyframes avIn{from{opacity:0;transform:translateY(6px)}}@media (prefers-reduced-motion:reduce){.toast{animation:none}}
+.toast.ok,#subBar.ok{--av:#1F9D57}.toast.bad,#subBar.bad{--av:#D93438}.toast.warn{--av:#C27A00}
+.toast-i{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--av);color:#fff}.toast-i svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.toast-t{min-width:0}.toast.toca{pointer-events:auto;padding-right:6px}
+.toast-x{flex:none;display:grid;place-items:center;width:32px;height:32px;margin:-4px 0;border:0;border-radius:50%;background:none;color:#5F6B7A;cursor:pointer}.toast-x:hover{background:#EEF1F5}.toast-x svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.toast-b{flex:none;border:1px solid #C3D8F1;border-radius:999px;background:#EEF5FD;color:#1F5FAD;font:700 12.5px/1 var(--sans);padding:8px 12px;cursor:pointer}.toast-b:hover{background:#E0EDFB}
+@media (pointer:coarse){.toast-b,#subBar .sb-b button{min-height:38px}.toast-x{width:38px;height:38px;margin:-6px 0}}
+/* v1.77 · Con una ventana abierta, el aviso ocupa una franja limpia dentro de ella: no tapa sus botones ni deja ver la página de atrás */
+dialog.con-av{box-sizing:border-box!important;height:var(--avh)!important;max-height:none!important;padding-bottom:var(--avb)!important;background:#F6F8FA}dialog.con-av>.dlg{height:100%!important;max-height:100%!important}
 body{padding-bottom:var(--avp,0px)}
 @media print{#toasts{display:none!important}}
 
@@ -552,6 +558,9 @@ dialog#dlgVis{width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0
   .cal-g button{height:40px}
   .ent{padding:10px;gap:10px}.ent .hr{font-size:17px}
   dialog{width:100%;max-width:100%;max-height:100dvh;height:100dvh;border-radius:0;margin:0}
+  dialog.md,dialog.sm{width:100%}
+  /* v1.77 · solo las ventanas de trabajo ocupan toda la pantalla; los mensajes miden lo que mide su contenido */
+  dialog:where(:not(:has(>.dlg))){height:fit-content;max-height:calc(100dvh - 24px);margin:auto}
   .dlg{max-height:100dvh;height:100dvh}
   .dlg-h{flex-wrap:wrap;padding:10px 12px;gap:8px}.dlg-h .t{flex-basis:calc(100% - 50px)}.dlg-h .btn{padding:8px 10px;font-size:12.5px;flex:1}
   .dlg-h .x{position:absolute;right:10px;top:8px}.dlg-h{position:relative}
@@ -935,7 +944,7 @@ header.top .av{width:50px!important;height:50px!important;box-shadow:0 0 0 3px #
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.76', APP_FECHA = '25.12.26';
+const APP_VERSION = '1.77', APP_FECHA = '25.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth 
 
@@ -1058,28 +1067,48 @@ function toastCasa() {
   document.addEventListener('close', e => { const d = e.target; if (!d || d.tagName !== 'DIALOG' || d.open) return; const i = MODALES.indexOf(d); if (i >= 0) MODALES.splice(i, 1); const c = $('#toasts'); if (c && (d.contains(c) || c.children.length)) toastCasa(); avLay(); }, true);
 })();
 /* v1.47 · Coloca el aviso sin tapar nada: sobre la barra inferior del celular, o hasta abajo si hay una ventana; si se encima en la ventana, ésta se acorta mientras el aviso se ve */
-let AV_D = null, AV_T = 0;
-function avSuelta() { clearTimeout(AV_T); AV_T = 0; if (AV_D) { AV_D.classList.remove('con-av'); ['--avn', '--avt'].forEach(k => AV_D.style.removeProperty(k)); } AV_D = null; }
+let AV_D = null, AV_T = 0, AV_H = 0;
+function avSuelta() { clearTimeout(AV_T); AV_T = 0; if (AV_D) { AV_D.classList.remove('con-av'); ['--avh', '--avb'].forEach(k => AV_D.style.removeProperty(k)); } AV_D = null; }
 function avLay() {
   const c = $('#toasts'); if (!c) return; const top = MODALES.filter(d => d.open && d.isConnected).pop() || null, hay = !!c.children.length && c.offsetHeight > 0, H = innerHeight;
-  let y = top ? 8 : 14, sa = true; if (!top) { const n = $('nav.tabs'), r = n && n.getBoundingClientRect(); if (r && r.height && r.width > r.height && r.top > H / 2 && r.top < H) { y = Math.round(H - r.top) + 8; sa = false; } }
+  /* con el teclado abierto, el aviso va arriba del teclado y no mueve nada */
+  const vv = window.visualViewport, tec = vv && vv.scale < 1.05 ? Math.round(H - vv.height - vv.offsetTop) : 0;
+  let y = top ? 8 : 14, sa = true;
+  if (tec > 120) { y = tec + 8; sa = false; }
+  else if (!top) for (const n of [$('nav.tabs'), $('.appft')]) { const r = n && getComputedStyle(n).position === 'fixed' && n.getBoundingClientRect(); if (r && r.height && r.width > r.height && r.top > H / 2 && r.top < H) { const q = Math.round(H - r.top) + 8; if (q > y) { y = q; sa = false; } } }
   c.style.bottom = sa ? `calc(${y}px + env(safe-area-inset-bottom,0px))` : y + 'px';
   document.body.style.setProperty('--avp', hay && !top ? c.offsetHeight + 8 + 'px' : '0px');
   if (AV_D && AV_D !== top) avSuelta();
-  if (!top || !hay) { if (AV_D && !AV_T) AV_T = setTimeout(avSuelta, 400); return; }
-  clearTimeout(AV_T); AV_T = 0; const a = c.getBoundingClientRect(), n = Math.ceil(H - a.top) + 6; if (a.height > 180) return;
-  if (!AV_D) { const r = top.getBoundingClientRect(); if (r.bottom <= a.top - 4 || r.right <= a.left || r.left >= a.right) return; AV_D = top; top.style.setProperty('--avt', Math.max(0, Math.min(12, Math.round(r.top))) + 'px'); top.classList.add('con-av'); }
-  top.style.setProperty('--avn', n + 'px');
+  if (tec > 120) { avSuelta(); return; }
+  if (!top || !hay) { if (AV_D && !AV_T) AV_T = setTimeout(avSuelta, 250); return; }
+  clearTimeout(AV_T); AV_T = 0; const a = c.getBoundingClientRect(); if (a.height > 180) return;
+  const r = top.getBoundingClientRect();
+  if (!AV_D) { if (r.bottom <= a.top - 4 || r.right <= a.left || r.left >= a.right) return; AV_D = top; AV_H = r.height; }
+  const b = Math.ceil(r.bottom - a.top) + 6, hoja = r.bottom >= H - 2 && H - AV_H > 80;
+  top.style.setProperty('--avb', b + 'px'); top.style.setProperty('--avh', Math.round(hoja ? Math.min(H - 12, AV_H + b) : AV_H) + 'px'); top.classList.add('con-av');
 }
-addEventListener('resize', avLay); try { const ro = new ResizeObserver(avLay); document.addEventListener('DOMContentLoaded', () => { const c = $('#toasts'); if (c) ro.observe(c); }); if ($('#toasts')) ro.observe($('#toasts')); } catch (_) { }
-/* v1.18 · como HJM: el aviso puede traer acciones («Deshacer»); con acción dura más y se puede tocar */
+if (window.visualViewport) visualViewport.addEventListener('resize', () => avLay());
+addEventListener('resize', () => { avSuelta(); avLay(); }); try { const ro = new ResizeObserver(avLay); document.addEventListener('DOMContentLoaded', () => { const c = $('#toasts'); if (c) ro.observe(c); }); if ($('#toasts')) ro.observe($('#toasts')); } catch (_) { }
+/* v1.18 · el aviso puede traer acciones («Deshacer»).
+   v1.77 · Los avisos sencillos dejan pasar los toques a lo que tengan debajo; los errores y los que traen botón se quedan más tiempo y se pueden cerrar.
+   Se ve uno a la vez: el tiempo de los que esperan se detiene, para que ninguno se pierda detrás de otro. */
+const AV_IC = { ok: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', bad: '<path d="M12 6v7M12 17.5v.01"/>', warn: '<path d="M12 6v7M12 17.5v.01"/>', '': '<path d="M12 11v6.5M12 6.5v.01"/>' };
+function avTurno() { const c = $('#toasts'); if (c) [...c.children].forEach((t, i, l) => { if (t._av) t._av(i === l.length - 1); }); }
 function toast(msg, kind, opt) {
-  const t = document.createElement('div'); t.className = 'toast ' + (kind || ''); t.textContent = msg;
-  const c = toastCasa(), acts = (opt && opt.actions) || [];
-  let tm = 0; const quita = () => { clearTimeout(tm); t.remove(); if (!c.children.length) alFrente(c, false); avLay(); };
-  if (acts.length) { t.classList.add('toast-a'); acts.forEach(a => { const b = document.createElement('button'); b.type = 'button'; b.className = 'toast-b'; b.textContent = a.label; b.onclick = () => { quita(); try { a.fn(); } catch (_) { } }; t.appendChild(b); }); }
-  c.appendChild(t); alFrente(c, true); avLay();
-  tm = setTimeout(() => { quita(); if (opt && opt.onEnd) try { opt.onEnd(); } catch (_) { } }, (opt && opt.ms) || (acts.length ? 7000 : kind === 'bad' ? 6500 : 3200));
+  kind = kind || ''; msg = String(msg == null ? '' : msg);
+  const c = toastCasa(), acts = (opt && opt.actions) || [], toca = acts.length || kind === 'bad' || kind === 'warn';
+  if (!acts.length) [...c.children].forEach(x => { if (x._k === kind + msg) x._quita(); });
+  const t = document.createElement('div'); t.className = ('toast ' + kind).trim() + (toca ? ' toca' : '') + (acts.length ? ' toast-a' : ''); t._k = acts.length ? '' : kind + msg; if (kind === 'bad') t.setAttribute('role', 'alert');
+  t.innerHTML = `<span class="toast-i" aria-hidden="true"><svg viewBox="0 0 24 24">${AV_IC[kind] || AV_IC['']}</svg></span><span class="toast-t"></span>`; t.lastChild.textContent = msg;
+  let tm = 0, ini = 0, dura = (opt && opt.ms) || Math.max(acts.length ? 7000 : toca ? 6500 : 3200, Math.min(9000, msg.length * 60)), ido = false, turno = false, encima = false;
+  const quita = t._quita = () => { if (ido) return; ido = true; clearTimeout(tm); t.remove(); if (!c.children.length) alFrente(c, false); avTurno(); avLay(); };
+  const fin = () => { quita(); if (opt && opt.onEnd) try { opt.onEnd(); } catch (_) { } };
+  const corre = () => { const on = turno && !encima && !ido; if (on && !tm) { ini = Date.now(); tm = setTimeout(fin, dura); } else if (!on && tm) { clearTimeout(tm); tm = 0; dura = Math.max(1500, dura - (Date.now() - ini)); } };
+  t._av = v => { turno = v; corre(); };
+  acts.forEach(a => { const b = document.createElement('button'); b.type = 'button'; b.className = 'toast-b'; b.textContent = a.label; b.onclick = () => { quita(); try { a.fn(); } catch (_) { } }; t.appendChild(b); });
+  if (toca) { const x = document.createElement('button'); x.type = 'button'; x.className = 'toast-x'; x.setAttribute('aria-label', 'Cerrar aviso'); x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>'; x.onclick = fin; t.appendChild(x);
+    t.onpointerenter = e => { if (e.pointerType === 'mouse') { encima = true; corre(); } }; t.onpointerleave = () => { encima = false; corre(); }; }
+  c.appendChild(t); [...c.children].filter(x => x._k && x !== t && !x.classList.contains('toca')).slice(0, -1).forEach(x => x._quita()); alFrente(c, true); avTurno(); avLay();
   return quita;
 }
 /* Aviso de «cargando» que bloquea la pantalla y evita dobles clics */
@@ -7249,20 +7278,21 @@ const MED = (() => {
 }
 @media (max-width:420px){.svd small{display:none}}
 @media print{.svd{display:none!important}}
-dialog.uns-dlg{width:min(94vw,560px);padding:22px 22px 0;border:1px solid #E1E8F0;border-radius:20px;background:#fff;color:#1d2a39;box-shadow:0 30px 70px -24px rgba(10,30,60,.5);text-align:left;display:grid;grid-template-columns:44px 1fr;column-gap:14px;align-items:start;overflow:hidden}
+dialog.uns-dlg{box-sizing:border-box;width:min(500px,calc(100% - 32px));height:fit-content;padding:24px;border:0;border-radius:22px;background:#fff;color:var(--ink);box-shadow:0 30px 80px -20px rgba(10,25,50,.55);font-family:var(--sans);text-align:left;display:grid;grid-template-columns:48px minmax(0,1fr);grid-template-rows:auto auto auto;align-content:start;column-gap:16px;align-items:start;overflow:auto}
 dialog.uns-dlg:not([open]){display:none}
 dialog.uns-dlg::backdrop{background:rgba(15,25,40,.5)}
-dialog.uns-dlg .uns-ic{grid-row:1/3;width:44px;height:44px;border-radius:14px;background:#FFF1DE;position:relative}
-dialog.uns-dlg .uns-ic::after{content:"";position:absolute;inset:11px;background:#D9822B;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2 1 21h22zm-1 7h2v6h-2zm0 8h2v2h-2z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2 1 21h22zm-1 7h2v6h-2zm0 8h2v2h-2z'/%3E%3C/svg%3E") center/contain no-repeat}
-dialog.uns-dlg h3{grid-column:2;margin:2px 0 4px;font:700 17px/1.3 var(--ui,system-ui)}
-dialog.uns-dlg p{grid-column:2;margin:0;font-size:13.5px;line-height:1.5;opacity:.8}
-dialog.uns-dlg .uns-b{grid-column:1/-1;display:flex;flex-direction:row-reverse;gap:8px;margin:20px -22px 0;padding:14px 18px;background:#F6F8FB;border-top:1px solid #E6ECF2}
-dialog.uns-dlg .uns-b button{font:600 13.5px/1 var(--ui,system-ui);padding:11px 16px;border-radius:11px;cursor:pointer;border:1px solid transparent}
-dialog.uns-dlg .uns-b .ok{background:#2F6FA7;border-color:#2F6FA7;color:#fff;box-shadow:0 6px 14px -8px rgba(47,111,167,.8)}.uns-dlg .uns-b .ok:hover{background:#285F90}
-dialog.uns-dlg .uns-b .danger{background:#FDECEC;border-color:#F4CACA;color:#B4382C}.uns-dlg .uns-b .danger:hover{background:#FADDDD}
-dialog.uns-dlg .uns-b .ghost{background:transparent;color:#5A6B7D;margin-right:auto}.uns-dlg .uns-b .ghost:hover{background:#EBEFF4}
+dialog.uns-dlg .uns-ic{grid-row:1/3;width:48px;height:48px;border-radius:50%;background:#FFF3DF;position:relative}
+dialog.uns-dlg .uns-ic::after{content:"";position:absolute;inset:11px 11px 13px;background:#C9741A;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2 1 21h22zm-1 7h2v6h-2zm0 8h2v2h-2z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2 1 21h22zm-1 7h2v6h-2zm0 8h2v2h-2z'/%3E%3C/svg%3E") center/contain no-repeat}
+dialog.uns-dlg h3{grid-column:2;margin:1px 0 5px;font:700 19px/1.25 var(--sans);color:var(--ink)}
+dialog.uns-dlg p{grid-column:2;margin:0;font:400 14.5px/1.5 var(--sans);color:#4A5568}
+dialog.uns-dlg .uns-b{grid-column:1/-1;display:flex;flex-direction:row-reverse;gap:10px;margin-top:24px}
+dialog.uns-dlg .uns-b button{min-height:46px;padding:10px 18px;border:1px solid transparent;border-radius:12px;font:650 14.5px/1.2 var(--sans);cursor:pointer}
+dialog.uns-dlg .uns-b .ok{background:#2F6FA7;border-color:#2F6FA7;color:#fff}.uns-dlg .uns-b .ok:hover{background:#285F90}
+dialog.uns-dlg .uns-b .danger{background:#fff;border-color:#E9B9B5;color:#B4382C}.uns-dlg .uns-b .danger:hover{background:#FDF1F0}
+dialog.uns-dlg .uns-b .ghost{margin-right:auto;padding:10px 12px;background:transparent;color:#4A5B6E}.uns-dlg .uns-b .ghost:hover{background:#EEF2F6}
 dialog.uns-dlg .uns-b button:focus-visible{outline:3px solid #3075AF;outline-offset:2px}
-@media (max-width:520px){dialog.uns-dlg .uns-b{flex-direction:column;align-items:stretch}dialog.uns-dlg .uns-b button{width:100%;padding:13px 14px}dialog.uns-dlg .uns-b .ghost{margin-right:0}}`;
+@media (max-width:640px){dialog.uns-dlg{position:fixed;inset:auto 0 0 0;margin:0;width:100%;max-width:none;max-height:90dvh;padding:24px 20px calc(16px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0}dialog.uns-dlg .uns-b{flex-direction:column;gap:8px;margin-top:22px}dialog.uns-dlg .uns-b button{width:100%;min-height:50px;font-size:15px}dialog.uns-dlg .uns-b .ghost{margin:0}}
+@media (min-width:481px) and (max-width:640px){dialog.uns-dlg{inset:0;margin:auto;width:calc(100% - 32px);max-width:500px;border-radius:22px;padding-bottom:20px}}`;
   document.head.appendChild(css);
 
   /* ---- estado de la subida a Drive por paciente (solo memoria del equipo) ---- */
@@ -8075,7 +8105,7 @@ function segHTML() {
 .av-c{border-color:#E9D9A8!important;background:#FFFCF2!important}.av-c h4 b{margin-left:4px;font-weight:700;color:#7A5200}.av-c ul{margin:0 0 8px;padding-left:18px;font-size:13px;line-height:1.5;color:#4A3B12}
 .ref-n{margin:0 0 10px;padding:9px 12px;border-radius:10px;background:#F1F4F8;font-size:13.5px;color:#33445A}
 .ef-l{display:block;width:100%;margin:8px 0 0;padding:9px 11px;border:1px solid var(--line2);border-radius:10px;background:#fff;text-align:left;font:600 13px/1.3 var(--sans);color:#22364F;cursor:pointer}
-#dlgVistas{width:min(980px,calc(100% - 24px));max-width:none}.rd-b{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:12px}.rd-n{display:flex;align-items:center;gap:8px;font-size:15px}.rd-n .nav{width:40px;height:40px;border:1px solid var(--line2);border-radius:10px;background:#fff;font-size:20px;color:#33445A;cursor:pointer}
+#dlgVistas{width:min(980px,calc(100% - 24px));max-width:none}@media (max-width:640px){#dlgVistas{width:100%}}.rd-b{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:12px}.rd-n{display:flex;align-items:center;gap:8px;font-size:15px}.rd-n .nav{width:40px;height:40px;border:1px solid var(--line2);border-radius:10px;background:#fff;font-size:20px;color:#33445A;cursor:pointer}
 .rd-w{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#fff}.rd-t{width:100%;border-collapse:collapse;font-size:13.5px}.rd-t th{padding:9px 10px;text-align:left;font-size:12px;color:#56657A;background:#F6F8FB;white-space:nowrap}.rd-t td{padding:9px 10px;border-top:1px solid #E9EEF4;vertical-align:top}
 .bt-f{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.bt-f input,.bt-f select{border:1px solid var(--line2);border-radius:9px;padding:8px 10px;background:#fff;font:inherit;font-size:14px}.bt-f input{flex:1;min-width:180px}#btL{overflow-x:auto}
 @media (max-width:640px){#rdRoot .rd-t thead{display:none}#rdRoot .rd-t tr{display:grid;grid-template-columns:auto 1fr auto;gap:2px 9px;padding:10px 12px;border-top:1px solid #E9EEF4}#rdRoot .rd-t td{padding:0;border:0}#rdRoot .rd-t td:nth-child(1){display:none}#rdRoot .rd-t td:nth-child(3){grid-column:1/-1;grid-row:1}#rdRoot .rd-t td:nth-child(5){grid-column:1/-1}}`;
