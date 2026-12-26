@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="application-version" content="1.79">
+<meta name="application-version" content="1.80">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Expediente clínico</title>
@@ -944,7 +944,7 @@ header.top .av{width:50px!important;height:50px!important;box-shadow:0 0 0 3px #
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.79', APP_FECHA = '25.12.26';
+const APP_VERSION = '1.80', APP_FECHA = '25.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth 
 
@@ -5007,13 +5007,13 @@ function iaAsegurar() {
   const st = document.createElement('style');
   st.textContent = `
 /* v1.72 · panel rápido con los tonos de la app: fondo gris azulado, cuadros blancos, tinta oscura y un solo azul */
-#qaPop{position:fixed;inset:auto;margin:0;z-index:2147483000;width:min(348px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;background:#EDF1F4;border:1px solid #fff;border-radius:var(--rad);box-shadow:0 24px 56px -18px rgba(25,40,60,.5),0 0 0 1px rgba(25,40,60,.07);padding:12px;color:var(--ink);font-family:var(--sans)}
+#qaPop{position:fixed;inset:auto;margin:0;z-index:2147483000;width:min(396px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;background:#EDF1F4;border:1px solid #fff;border-radius:var(--rad);box-shadow:0 24px 56px -18px rgba(25,40,60,.5),0 0 0 1px rgba(25,40,60,.07);padding:14px;color:var(--ink);font-family:var(--sans)}
 #qaPop button{font-family:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .14s cubic-bezier(.23,1,.32,1),background-color .14s ease,border-color .14s ease,box-shadow .14s ease}
 #qaPop button:active{transform:scale(.975)}
 #qaPop button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #qaPop .qi{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 #qaPop .qi .d{stroke:var(--accent)}
-#qaPop .qa-h{display:flex;align-items:center;gap:8px;margin:0 0 9px}
+#qaPop .qa-h{display:flex;align-items:center;gap:10px;margin:0 0 12px}
 #qaPop .qa-pt{flex:1;min-width:0;text-align:left;border:0;background:none;padding:4px 6px;border-radius:12px}
 #qaPop .qa-pt b{display:block;overflow-wrap:anywhere;font-size:15px;font-weight:700;letter-spacing:-.1px;line-height:1.25}
 #qaPop .qa-pt b span{white-space:nowrap}
@@ -5022,33 +5022,33 @@ function iaAsegurar() {
 #qaPop .qa-x,#qaPop .qa-back{flex:none;width:38px;height:38px;padding:0;display:grid;place-items:center;border:1px solid rgba(25,40,60,.1);border-radius:50%;background:#fff}
 #qaPop .qa-x .qi,#qaPop .qa-back .qi{width:18px;height:18px;stroke-width:1.9}
 #qaPop .qa-t{flex:1;min-width:0;font-weight:700;font-size:15.5px}
-#qaPop .qa-6{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#qaPop .qa-6{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 #qaPop .qa-6 button,#qaPop .qa-g button,#qaPop .qa-row3 button{border:1px solid rgba(25,40,60,.08);background:#fff;box-shadow:0 1px 2px rgba(25,40,60,.06)}
-#qaPop .qa-6 button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;height:62px;min-width:0;padding:6px 2px;border-radius:14px;font-weight:600;font-size:11.5px;line-height:1.2}
-#qaPop .qa-6 .qi:not(.qa-ar){width:22px;height:22px}
+#qaPop .qa-6 button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;height:82px;min-width:0;padding:8px 4px;border-radius:18px;font-weight:600;font-size:12.5px;line-height:1.2}
 #qaPop .qa-6 button>span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #qaPop .qa-ar{width:14px!important;height:14px!important;stroke-width:2!important;color:#8593A3}
-#qaPop .qa-6 .qa-ar{position:absolute;top:6px;right:5px;width:11px!important;height:11px!important}
-#qaPop .qa-g{display:grid;grid-template-columns:1fr;gap:5px}
-#qaPop .qa-g button{display:flex;align-items:center;gap:10px;text-align:left;border-radius:12px;padding:6px 12px;min-height:42px;font-weight:600;font-size:13px}
-#qaPop .qa-g button .qi{width:20px;height:20px}
+#qaPop .qa-6 .qa-ar{position:absolute;top:9px;right:9px}
+#qaPop .qa-g{display:grid;grid-template-columns:1fr;gap:8px}
+#qaPop .qa-g button{display:flex;align-items:center;gap:12px;text-align:left;border-radius:16px;padding:10px 14px;min-height:50px;font-weight:600;font-size:13.5px}
+#qaPop .qa-g button .qi{width:23px;height:23px}
 #qaPop .qa-g button .qa-ar{margin-left:auto}
-#qaPop .qa-row3{display:flex;gap:6px;margin:9px 0 0}
-#qaPop .qa-row3 button{height:40px;display:flex;align-items:center;justify-content:center;gap:9px;padding:0;border-radius:999px;font-weight:600;font-size:13.5px}
-#qaPop .qa-row3 .qi{width:19px;height:19px;stroke-width:1.8}
-#qaPop .qa-row3 .qa-arch,#qaPop .qa-row3 .qa-add{flex:0 0 40px}
+#qaPop .qa-row3{display:flex;gap:8px;margin:12px 0 0}
+#qaPop .qa-row3 button{height:46px;display:flex;align-items:center;justify-content:center;gap:9px;padding:0;border-radius:999px;font-weight:600;font-size:14px}
+#qaPop .qa-row3 .qi{width:21px;height:21px;stroke-width:1.8}
+#qaPop .qa-row3 .qa-arch,#qaPop .qa-row3 .qa-add{flex:0 0 46px}
 #qaPop .qa-row3 .qa-arch{background:#FFF6DA;border-color:#F1DC9C;color:#9A6A00}
 #qaPop .qa-row3 .qa-res{flex:1 1 auto;min-width:0;background:#1F2530;border-color:#1F2530;color:#fff;box-shadow:0 8px 18px -10px rgba(31,37,48,.8)}
 #qaPop .qa-row3 .qa-add{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 8px 18px -10px rgba(46,134,245,.9)}
 @media (hover:hover) and (pointer:fine){#qaPop .qa-pt:hover{background:rgba(255,255,255,.75)}#qaPop .qa-x:hover,#qaPop .qa-back:hover{border-color:rgba(25,40,60,.28)}
  #qaPop .qa-6 button:hover,#qaPop .qa-g button:hover{border-color:var(--accent);box-shadow:0 6px 14px -8px rgba(25,40,60,.35)}
  #qaPop .qa-row3 .qa-arch:hover{border-color:#D9B75A}#qaPop .qa-row3 .qa-res:hover{background:#2F3847;border-color:#2F3847}#qaPop .qa-row3 .qa-add:hover{background:var(--accent-d);border-color:var(--accent-d)}}
-@media (max-width:900px),(pointer:coarse) and (max-width:1024px){#qaPop{left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%);width:min(400px,calc(100vw - 16px));max-height:calc(100dvh - 16px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overscroll-behavior:contain;box-shadow:0 0 0 100vmax rgba(15,23,42,.24),0 24px 56px -14px rgba(15,23,42,.45);animation:qaIn .16s ease-out both}
- #qaPop .qa-x,#qaPop .qa-back{width:42px;height:42px}#qaPop .qa-6 button{height:66px;font-size:min(12px,3.35vw)}#qaPop .qa-row3 button,#qaPop .qa-g button{min-height:44px}#qaPop .qa-row3 .qa-arch,#qaPop .qa-row3 .qa-add{flex-basis:44px}
+@media (max-width:900px),(pointer:coarse) and (max-width:1024px){#qaPop{left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%);width:min(520px,calc(100vw - 16px));max-height:calc(100dvh - 16px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overscroll-behavior:contain;box-shadow:0 0 0 100vmax rgba(15,23,42,.24),0 24px 56px -14px rgba(15,23,42,.45);animation:qaIn .16s ease-out both}
+ #qaPop .qa-x,#qaPop .qa-back{width:42px;height:42px}#qaPop .qa-6 button{height:88px;font-size:13px}#qaPop .qa-row3 button{height:50px}#qaPop .qa-row3 .qa-arch,#qaPop .qa-row3 .qa-add{flex-basis:50px}
  html.qa-lock{overflow:hidden;overscroll-behavior:none}}
-@media (min-width:480px) and (max-width:900px){#qaPop{padding:14px;border-radius:22px}}
-@media (max-width:359px){#qaPop{padding:10px}#qaPop .qa-6{gap:5px}}
-@media (max-height:420px){#qaPop{padding:12px 16px}#qaPop .qa-6 button{height:54px;gap:3px;padding:4px 2px}#qaPop .qa-row3{margin-top:8px}#qaPop .qa-h{margin-bottom:8px}}
+@media (max-width:400px){#qaPop .qa-6 button{padding:8px 1px;font-size:min(12.5px,3.35vw);letter-spacing:-.2px}}
+@media (min-width:480px) and (max-width:900px){#qaPop{padding:18px;border-radius:28px}#qaPop .qa-6,#qaPop .qa-g{gap:10px}#qaPop .qa-6 button{height:98px;font-size:14px}#qaPop .qa-6 .qi:not(.qa-ar){width:29px;height:29px}#qaPop .qa-row3{gap:10px}#qaPop .qa-pt b{font-size:16.5px}#qaPop .qa-pt small{font-size:13px}}
+@media (max-width:359px){#qaPop{padding:10px}#qaPop .qa-6{gap:6px}}
+@media (max-height:420px){#qaPop{padding:12px 16px}#qaPop .qa-6 button{height:66px;gap:3px;padding:4px;font-size:13px}#qaPop .qa-6 .qi:not(.qa-ar){width:23px;height:23px}#qaPop .qa-row3{margin-top:8px}#qaPop .qa-h{margin-bottom:8px}}
 @keyframes qaIn{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){#qaPop{animation:none}#qaPop button{transition:none}#qaPop button:active{transform:none}}
 .ar-hero2{display:flex;align-items:center;gap:12px}
@@ -5126,9 +5126,11 @@ const QI = {
 const qi = (k, cls) => `<svg class="qi${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true">${QI[k] || P[k] || ''}</svg>`;
 const QA = { pop: null, pid: '', grupo: -1, trig: null };
 const QA_PRIM = [['nota', '', 'Nota médica', 'nota'], ['receta', '', 'Receta', 'receta'], ['lab', '', 'Laboratorio', 'lab'], ['gab', '', 'Gabinete', 'gab']];
-/* v1.76 · los apartados salen del mismo catálogo que «Formatos» */
-const qaSub = (k, antes = []) => { const g = FMT_CAT.find(x => x[1] === k); return [g[0], g[2], antes.concat(g[3])]; };
-const QA_SUB = { cx: qaSub('cx', [['@cita', '', 'Programar cirugía', 'qx']]), hosp: qaSub('hosp'), cons: qaSub('cons'), ase: qaSub('ase') };
+/* v1.80 · el panel rápido es el corto de siempre; avisos, aseguradoras y lo demás están en «Formatos» */
+const QA_SUB = {
+  cx: ['Cirugía', 'qx', [['@cita', '', 'Programar cirugía', 'qx'], ['nota', 'preop', 'Nota preoperatoria', 'nota'], ['postqx', '', 'Nota postoperatoria', 'postqx'], ['consent', '', 'Consentimiento de cirugía', 'sign', { ctipo: 'CX' }]]],
+  hosp: ['Hospitalización', 'bed', [['nota', 'ingreso', 'Nota de ingreso', 'nota'], ['nota', 'evol', 'Nota de evolución', 'nota'], ['indic', '', 'Indicaciones médicas', 'indic', { amb: 'hosp' }], ['alta', '', 'Nota de alta', 'alta'], ['consent', '', 'Consentimiento de hospitalización', 'sign', { ctipo: 'HOSP' }], ['consent', '', 'Egreso voluntario', 'alta', { ctipo: 'EGR' }], ['consent', '', 'Aviso al Ministerio Público', 'mp', { ctipo: 'MP' }], ['consent', '', 'Urgencia sin familiar', 'warn', { ctipo: 'URG' }]]]
+};
 function qaAbrir(id, x) { qaCerrar(); fmtAbre(id, x); }
 function qaCerrar() { document.documentElement.classList.remove('qa-lock'); if (!QA.pop) return; try { QA.pop.hidePopover && QA.pop.matches(':popover-open') && QA.pop.hidePopover(); } catch (_) { } QA.pop.remove(); QA.pop = null; QA.grupo = -1; QA.trig = null; QA.pt = null; }
 function qaPinta() {
@@ -5145,7 +5147,7 @@ function qaPinta() {
   } else {
     const sub = [m.fn ? edad(m.fn) : '', m.h ? 'Cama ' + (m.c || '—') + (sedeNom(m.s) ? ' · ' + sedeNom(m.s) : '') : 'Consulta externa'].filter(Boolean).join(' · ');
     P0.innerHTML = `<div class="qa-h"><button type="button" class="qa-pt" data-qa-hoja title="Abrir hoja de datos"><b>${esc(nm.slice(0, corte))}<span>${esc(nm.slice(corte))}${qi('edit')}</span></b><small>${esc(sub)}</small></button><button type="button" class="qa-x" data-qa-x aria-label="Cerrar">${qi('x')}</button></div>
-      <div class="qa-6">${QA_PRIM.map((f, i) => `<button type="button" data-qa-f="${i}" title="${esc(f[2])}" aria-label="${esc(f[2])}">${qi(f[3])}<span>${esc(f[2] === 'Nota médica' ? 'Nota' : f[2])}</span></button>`).join('')}${[['cx', 'Cirugía'], ['hosp', 'Hospital'], ['cons', 'Avisos'], ['ase', 'Seguros']].map(([k, l]) => `<button type="button" class="qa-grp" data-qa-g="${k}" aria-label="${esc(QA_SUB[k][0])}" title="${esc(QA_SUB[k][2].map(x => x[2]).join(' · '))}">${qi(QA_SUB[k][1])}<span>${l}</span>${qi('chev', 'qa-ar')}</button>`).join('')}</div>
+      <div class="qa-6">${QA_PRIM.map((f, i) => `<button type="button" data-qa-f="${i}">${qi(f[3])}<span>${esc(f[2])}</span></button>`).join('')}${['cx', 'hosp'].map(k => `<button type="button" class="qa-grp" data-qa-g="${k}" title="${esc(QA_SUB[k][2].map(x => x[2]).join(' · '))}">${qi(QA_SUB[k][1])}<span>${esc(QA_SUB[k][0])}</span>${qi('chev', 'qa-ar')}</button>`).join('')}</div>
       <div class="qa-row3"><button type="button" class="qa-arch" data-qa-arch title="Archivo clínico" aria-label="Archivo clínico del paciente">${qi('arch')}</button><button type="button" class="qa-res" data-qa-res title="Resumen del paciente">${qi('res')}<span>Resumen</span></button><button type="button" class="qa-add" data-qa-files title="Agregar archivos y estudios" aria-label="Agregar archivos y estudios">${qi('plus')}</button></div>
 `;
   }
