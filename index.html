@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="application-version" content="1.84">
+<meta name="application-version" content="1.85">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Expediente clínico</title>
@@ -335,12 +335,39 @@ html:has(#inicio:not([hidden]),#gate:not([hidden])){background:#fff!important;sc
 .gate-card h2{font-family:"Playfair Display",var(--serif);font-weight:600;font-size:clamp(29px,9vw,36px);line-height:1.15;letter-spacing:-.2px;margin:0;color:#26262B;white-space:nowrap}
 .gate-card p.s{margin:8px 0 30px;font-size:15px;font-weight:500;color:#55565E}
 #gBtn{display:flex;justify-content:center;align-items:center;min-height:44px;width:100%}
-#gBtn:empty:has(+.gate-msg.bad)::before{display:none}
+#gBtn:empty:has(~.gate-msg.bad)::before{display:none}
 .gate-msg{min-height:22px;margin:14px 0 26px;font-size:13.5px;line-height:1.5;color:#55565E;text-wrap:balance}
 .gate-msg.bad{color:#B42318}
 .gate-legal{margin:0;max-width:330px;font-size:12px;line-height:1.55;color:#6A6C75;text-wrap:balance}
 @media (max-height:560px){.gate-card .seal.seal-app{width:88px;height:88px;margin-bottom:6px}.gate-card p.s{margin-bottom:18px}.gate-msg{margin:10px 0 14px}}
 @media (prefers-reduced-motion:reduce){#inicio i,#gBtn:empty::before{animation:none}}
+
+/* v1.85 · Ingreso con QR */
+#gateQr{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%}#gateQr:not(:empty){margin-top:12px}#gBtn[hidden]{display:none}
+#gateQr button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:10px;width:264px;max-width:100%;min-height:44px;padding:0 14px;border:1px solid #747775;border-radius:4px;background:#fff;color:#1f1f1f;font:500 14px/1.2 var(--sans);cursor:pointer}
+#gateQr button:hover{background:#F6F8FA}#gateQr .ic,.qr-x .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.qr-x .ic{vertical-align:-5px}
+dialog#dlgQr{box-sizing:border-box;width:100%!important;max-width:none!important;height:100%!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:#fff!important;color:#26262B;overflow:auto;box-shadow:none!important}
+dialog#dlgQr[open]{display:flex}
+.qr-p{margin:auto;box-sizing:border-box;width:min(860px,100%);padding:24px max(20px,env(safe-area-inset-left)) calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:20px}
+.qr-p h2{margin:0;font:600 30px/1.2 var(--sans);letter-spacing:-.5px;text-align:center;text-wrap:balance}
+.qr-m{margin:0;max-width:560px;font-size:15px;line-height:1.5;text-align:center;text-wrap:pretty}.qr-m[hidden]{display:none}
+.qr-g{display:flex;align-items:center;justify-content:center;gap:44px;width:100%}
+.qr-l{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:10px}
+.qr-c{position:relative;box-sizing:border-box;width:min(300px,72vw,46dvh);min-width:190px;aspect-ratio:1;border:1px solid #DADDE3;border-radius:16px;overflow:hidden;background:#fff;display:grid;place-items:center}
+.qr-i,.qr-i svg{display:block;width:100%;height:100%}.qr-c .qr-otro{position:absolute;display:none;min-height:44px;padding:0 18px;border:0;border-radius:10px;background:#1F3A5F;color:#fff;font:600 15px/1.2 var(--sans);cursor:pointer}
+#dlgQr[data-s="otro"] .qr-otro{display:block}#dlgQr[data-s="otro"] .qr-i svg{opacity:.06}
+.qr-s{margin:0;min-height:21px;max-width:300px;font-size:14px;line-height:1.5;color:#55565E;text-align:center;font-variant-numeric:tabular-nums}
+.qr-x{flex:0 1 400px;font-size:15px;line-height:1.5}.qr-x ol{margin:0 0 14px;padding-left:22px}.qr-x li{margin:0 0 8px;padding-left:4px}.qr-x p{margin:0 0 8px;font-size:13px;color:#55565E}
+.qr-b{min-height:44px;padding:0 22px;border:1px solid #C9CDD5;border-radius:10px;background:#fff;color:#26262B;font:600 15px/1.2 var(--sans);cursor:pointer}.qr-b:hover{background:#F6F8FA}
+@media (max-width:640px){.qr-g{flex-direction:column;gap:18px}.qr-p h2{font-size:25px}.qr-x{flex:none;width:100%;max-width:400px}}
+@media (max-height:600px){.qr-p{gap:12px;padding-top:14px}.qr-p h2{font-size:24px}}
+dialog.qr-ask{box-sizing:border-box;width:min(400px,calc(100% - 28px));margin:auto;padding:20px;border:0;border-radius:16px;background:#fff;color:#26262B;box-shadow:0 18px 50px rgba(15,30,60,.35)}.qr-ask h3{margin:0 0 8px;font:600 19px/1.3 var(--sans)}.qr-ask p{margin:0 0 16px;font-size:15px;line-height:1.5}.qr-ask>div{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+/* sesión bloqueada: nada de lo abierto queda a la vista, ni al imprimir */
+html.qr-blq body>*:not(#dlgQr):not(.qr-ask){visibility:hidden!important}html.qr-blq dialog[open]:not(#dlgQr):not(.qr-ask),html.qr-blq dialog[open]:not(#dlgQr):not(.qr-ask) *{visibility:hidden!important}
+@media print{html.qr-blq body{display:none!important}}
+.qr-w .cam-v{aspect-ratio:1;max-height:62dvh;position:relative;overflow:hidden}.qr-w .cam-v video{object-fit:cover}.qr-mk{width:62%;aspect-ratio:1;border:3px solid #fff;border-radius:20px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.qr-ay{margin:0;padding:14px 18px 2px;font-size:14px;line-height:1.45;color:#3E4A5E;text-wrap:pretty}.qr-ok{margin:0;padding:8px 18px 10px;font-size:15.5px;line-height:1.5;text-wrap:pretty}
+@media (max-width:640px){.titlebar.con-qr{gap:5px!important}.titlebar.con-qr #sync{margin:0!important}.titlebar.con-qr h2{font-size:min(26px,calc((100vw - 184px)/10.4))!important;letter-spacing:-.6px!important;line-height:1.3!important}}
 
 /* hoja de datos por pestañas */
 .hjdot{width:8px;height:8px;border-radius:50%;background:#d9d9e8;display:inline-block;flex:none}
@@ -901,6 +928,7 @@ header.top .av{width:50px!important;height:50px!important;box-shadow:0 0 0 3px #
     <h2>Expediente Clínico</h2>
     <p class="s" id="gateSub">Acceso exclusivo del titular</p>
     <div id="gBtn"></div>
+    <div id="gateQr"></div>
     <div class="gate-msg" id="gateMsg" role="status">Conectando con tu cuenta de Google…</div>
     <div id="gateExtra"></div>
     <p class="gate-legal">Aplicación de uso personal. La información clínica se resguarda en el Google Drive del titular y solo se abre con su cuenta.</p>
@@ -936,6 +964,49 @@ header.top .av{width:50px!important;height:50px!important;box-shadow:0 0 0 3px #
 <div id="cargando" hidden><div><i></i><span id="cargTxt">Abriendo…</span></div></div>
 <div id="toasts" aria-live="polite"></div>
 
+<script id="qr-ini">
+/* v1.85 · Ingreso con QR. En una sesión abierta con QR, todo lo que la app guarda en el equipo (localStorage e IndexedDB) vive solo en la memoria de esta ventana:
+   al cerrarla o recargarla no queda nada, y lo que una sesión normal tenga guardado en ese equipo no se lee ni se toca. Solo el pase temporal queda en sessionStorage, para poder recargar.
+   Este bloque va antes que todo lo demás: la app nunca llega a ver el almacenamiento real. */
+(function(){'use strict';
+var K='jcf-qr',Q=window.QRS={on:false,K:K,uso:Date.now(),escr:null,saliendo:false,blq:null};
+var g=null;try{g=JSON.parse(sessionStorage.getItem(K)||'null');}catch(_){}
+if(!g)return;
+function pon(ls,idb){try{Object.defineProperty(window,'localStorage',{value:ls,configurable:true});Object.defineProperty(window,'indexedDB',{value:idb,configurable:true});return window.localStorage===ls&&window.indexedDB===idb;}catch(_){return false;}}
+function memLS(){var m=new Map(),o={getItem:function(k){k=String(k);return m.has(k)?m.get(k):null;},setItem:function(k,v){m.set(String(k),String(v));},removeItem:function(k){m.delete(String(k));},clear:function(){m.clear();},key:function(i){return Array.from(m.keys())[i]||null;}};
+ Object.defineProperty(o,'length',{get:function(){return m.size;}});return o;}
+function memIDB(){var D={},ev=function(r,t){return {type:t,target:r,currentTarget:r,preventDefault:function(){},stopPropagation:function(){}};};
+ function fire(r,t){var f=r['on'+t];if(typeof f==='function')try{f.call(r,ev(r,t));}catch(e){setTimeout(function(){throw e;},0);}}
+ function kk(k){return (typeof k)+'|'+(Array.isArray(k)?JSON.stringify(k):k);}
+ var cp=function(v){return v===undefined?undefined:structuredClone(v);};
+ function req(tx,f){var r={result:undefined,error:null,readyState:'pending',transaction:tx,onsuccess:null,onerror:null};tx._q.push(function(){try{r.result=f();r.readyState='done';fire(r,'success');}catch(e){r.error=e;r.readyState='done';tx.error=e;fire(r,'error');fire(tx,'error');}});tx._ya();return r;}
+ function store(tx,s){var val=function(){return Array.from(s.m.values());};
+  return {keyPath:s.kp,transaction:tx,
+   get:function(k){return req(tx,function(){var x=s.m.get(kk(k));return x?cp(x[1]):undefined;});},
+   put:function(v,k){var c=cp(v);if(s.kp)k=c[s.kp];if(k===undefined||k===null)throw new DOMException('Falta la clave','DataError');return req(tx,function(){s.m.set(kk(k),[k,c]);return k;});},
+   delete:function(k){return req(tx,function(){s.m.delete(kk(k));});},
+   clear:function(){return req(tx,function(){s.m.clear();});},
+   count:function(){return req(tx,function(){return s.m.size;});},
+   getAll:function(){return req(tx,function(){return val().map(function(x){return cp(x[1]);});});},
+   getAllKeys:function(){return req(tx,function(){return val().map(function(x){return x[0];});});}};}
+ function trans(d){var tx={error:null,oncomplete:null,onerror:null,onabort:null,_q:[],_on:false,_ya:function(){if(!tx._on){tx._on=true;setTimeout(paso,0);}},abort:function(){tx._q=[];fire(tx,'abort');},objectStore:function(n){if(!d.s[n])throw new DOMException('No existe '+n,'NotFoundError');return store(tx,d.s[n]);}};
+  function paso(){var f=tx._q.shift();if(f){f();setTimeout(paso,0);return;}fire(tx,'complete');}
+  tx._ya();return tx;}
+ function base(n,d){return {name:n,version:d.v,close:function(){},createObjectStore:function(x,o){d.s[x]={kp:(o&&o.keyPath)||null,m:new Map()};return store({_q:[],_ya:function(){}},d.s[x]);},transaction:function(){return trans(d);}};}
+ return {open:function(n,v){var r={result:undefined,error:null,onsuccess:null,onerror:null,onupgradeneeded:null};setTimeout(function(){var d=D[n],nv=!d;if(!d)d=D[n]={v:v||1,s:{}};r.result=base(n,d);if(nv)fire(r,'upgradeneeded');fire(r,'success');},0);return r;},
+  deleteDatabase:function(n){var r={result:undefined,error:null,onsuccess:null,onerror:null};setTimeout(function(){delete D[n];fire(r,'success');},0);return r;}};}
+var bien=/^Q1\.[0-9a-f]{64}$/.test(g.t||''),ok=false;
+if(bien&&g.x>Date.now()+60000&&typeof structuredClone==='function'){var ls=memLS();ok=pon(ls,memIDB());if(ok)ls.setItem('jcf-t',JSON.stringify({t:g.t,exp:g.x}));}
+if(!ok){try{delete window.localStorage;delete window.indexedDB;}catch(_){}try{sessionStorage.removeItem(K);}catch(_){}if(bien)Q.malo=g.t;return;}
+Q.on=true;document.documentElement.classList.add('qr-on');
+/* segundos sin uso: viajan en cada petición, para que el servidor cierre la sesión aunque la página siga preguntando sola */
+Q.q=function(){return Math.max(0,Math.round((Date.now()-Q.uso)/1000));};
+['pointerdown','keydown','wheel','touchstart'].forEach(function(t){addEventListener(t,function(e){if(e.isTrusted===false)return;if(Q.toca)Q.toca();else Q.uso=Date.now();},{capture:true,passive:true});});
+['input','change','paste','drop'].forEach(function(t){addEventListener(t,function(e){if(e.isTrusted&&e.target&&e.target.type!=='search')Q.escr=e.target;},{capture:true,passive:true});});
+/* el navegador no debe recordar lo escrito en los campos (ni al recargar ni como sugerencia) */
+document.addEventListener('focusin',function(e){var x=e.target;if(x&&x.matches&&x.matches('input,textarea,select')&&x.getAttribute('autocomplete')!=='off')x.setAttribute('autocomplete','off');},true);
+})();
+</script>
 <script>
 'use strict';
 /* =====================================================================
@@ -944,7 +1015,7 @@ header.top .av{width:50px!important;height:50px!important;box-shadow:0 0 0 3px #
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.84', APP_FECHA = '26.12.26';
+const APP_VERSION = '1.85', APP_FECHA = '30.12.26';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth 
 
@@ -1163,29 +1234,31 @@ function tokClear() { try { localStorage.removeItem(TK); } catch (_) { } }
 function jwtExp(c) { try { const p = c.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); return JSON.parse(atob(p + '==='.slice((p.length + 3) % 4))).exp * 1000; } catch (_) { return 0; } }
 
 /* v1.69 · revisiones de fondo: no encienden «Actualizando…» ni «Guardando…» */
-const DE_FONDO = /^dc(Novedades|AgendaLeer|Lista|Registro|LeerVarios|SemanalAviso|SemanalHacer|BitacoraEvento|ErrorReportar|ArchivoMini|FirmaLeer|Estadisticas)$/;
+const DE_FONDO = /^dc(Novedades|AgendaLeer|Lista|Registro|LeerVarios|SemanalAviso|SemanalHacer|BitacoraEvento|ErrorReportar|ArchivoMini|FirmaLeer|Estadisticas|QrPing)$/;
 /* v1.69 · una lectura que se queda atorada en la red se vuelve a pedir a los 25 s (antes se esperaba de 1 a 5 minutos); cada reintento espera más */
 const LECTURA = /^dc(Init|Lista|Leer|AgendaLeer|Novedades|Errores|Bitacora|Semanales|SemanalAviso|Respaldos|RespaldoArchivosEstado|FirmaLeer)$/;
 async function call(fn, ...args) {
   const u = apiUrl(); if (!u) throw Object.assign(new Error('Falta configurar el enlace del servidor.'), { code: 'nourl' });
+  const qrVence = () => { QRI.vence(); return Object.assign(new Error('Tu sesión con QR terminó.'), { code: 'token' }); };
   for (let i = 0; ; i++) {
-    let r, j;
+    let r, j; const tk = tokGet(); if (QRS.on && !tk) throw qrVence();
     const fondo = DE_FONDO.test(fn), esc_ = !fondo && /^dc(Guardar|AgendaCambiar|ArchivoSubir|ArchivoBorrar|PacienteBorrar|ConfigGuardar|Pdf|Respaldo|Bitacora)/.test(fn);
     if (!fondo) S.busy++; if (esc_) S.busyG = (S.busyG || 0) + 1; renderSync();
     try {
       const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), LECTURA.test(fn) ? [25000, 60000, 180000][Math.min(i, 2)] : /^(dcGuardar|dcCalendario|dcArchivo|dcRespaldo|dcPdf|dcEstadisticas|dcLeerVarios|dcInit|dcFirmado|dcSemanal|dcRegistro)/.test(fn) ? 300000 : 60000);
-      try { r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t: tokGet(), v: APP_VERSION, fn, args }), redirect: 'follow', credentials: 'omit', signal: ctl.signal }); }
+      try { r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(QRS.on ? { t: tk, v: APP_VERSION, fn, args, q: QRS.q() } : { t: tk, v: APP_VERSION, fn, args }), redirect: 'follow', credentials: 'omit', signal: ctl.signal }); }
       finally { clearTimeout(tm); }
       j = await r.json();
       S.net = true;
     } catch (e) {
       S.net = false;
-      if (i < 2 && !/^(dcFirmadoGuardar|dcSemanalHacer)$/.test(fn)) { await sleep(1200 * (i + 1)); continue; }
+      if (i < 2 && !/^(dcFirmadoGuardar|dcSemanalHacer|dcQrAutoriza|dcQrPing)$/.test(fn)) { await sleep(1200 * (i + 1)); continue; }
       throw Object.assign(new Error('Sin conexión con el servidor. Revisa tu internet.'), { code: 'red' });
     } finally { if (!fondo) S.busy--; if (esc_) S.busyG--; renderSync(); }
     if (j && j.ok) return j.data;
     const er = Object.assign(new Error((j && j.error) || 'Error del servidor'), { code: (j && j.code) || '' });
     if (er.code === 'ocupado' && i < 4) { await sleep(1500 * (i + 1)); continue; }
+    if (QRS.on && (er.code === 'token' || er.code === 'noautorizado')) { if (tokGet() !== tk && tokGet()) continue; throw qrVence(); }
     if (j && j.cerrada) { limpiaEquipo(); await EFC.clear(); location.reload(); throw er; }
     if (er.code === 'token' || er.code === 'noautorizado') { tokClear(); showGate(er.message, true); }
     throw er;
@@ -1210,6 +1283,8 @@ function gis() {
 }
 function gateMsg(t, bad) { const m = $('#gateMsg'); m.textContent = t || ''; m.className = 'gate-msg' + (bad ? ' bad' : ''); }
 async function showGate(msg, bad) {
+  if (QRS.on) return QRI.puerta(msg);
+  QRI.boton();
   document.body.classList.add('locked'); $('#gate').hidden = false; $('#inicio').hidden = true;
   gateMsg(msg || 'Inicia sesión con tu cuenta de Google autorizada', bad);
   if (!apiUrl() || !cid()) { gateMsg('Falta configurar el enlace del servidor (EXEC) y el ID de cliente de Google en index.html.', true); return; }
@@ -1230,7 +1305,7 @@ async function enter() {
     let fs = 0; try { fs = FOL.sello || 0; } catch (_) { }
     const d = await call('dcInit', { fol: fs });
     const yaDentro = !!S.rapida && $('#gate').hidden && $('#inicio').hidden;
-    aplicarSesion(d.sesion); sesGuardar(d.sesion); S.ini = false;
+    aplicarSesion(d.sesion); sesGuardar(d.sesion); S.ini = false; QRI.sync();
     S.lista = listaMezcla(sinBorrados(d.lista || [])); S.sl = d.sl || 0; setTimeout(reintentarBorrados, 3000);
     ['quirofano', 'consulta'].forEach(t => { if (d.ag && d.ag[t] && !AG_PEND[t]) S.ag[t] = d.ag[t]; });
     listaCacheGuardar(true); firmaSync(d.firma);
@@ -1254,7 +1329,7 @@ function aplicarSesion(s) {
   $('#hWho').innerHTML = `<b>${esc(s.nombre || s.email)}</b>${s.rol === 'medico' ? '' : 'Asistente de programación'}`;
   const fotoG = s.foto || cuentaG().foto; menuCuenta();
   $('#hAv').innerHTML = fotoG ? `<img src="${esc(fotoG)}" alt="" referrerpolicy="no-referrer">` : esc(norm(s.nombre || s.email).split(' ').map(w => w[0]).slice(0, 2).join(''));
-  document.title = (p.nombreCorto || 'Expediente Clínico') + ' · Expediente';
+  document.title = QRS.on ? 'Expediente clínico' : (p.nombreCorto || 'Expediente Clínico') + ' · Expediente';   // con QR el nombre no queda en el historial del navegador
   $('#btnNew').hidden = true; $('#btnPanel').hidden = $('#btnDocs').hidden = !esMedico();
 }
 /* v1.68 · Al cerrar sesión (aquí o desde otro equipo) se borra de este equipo todo lo personal: lista de pacientes, agendas, folios, firma, llave de Gemini y datos de la cuenta.
@@ -1268,6 +1343,7 @@ async function salir(todos) {
   const pend = (await OFF.all()).filter(Boolean), sube = await SUB.pend();
   if (sube && !await ask({ title: 'Documentos sin subir', text: (sube === 1 ? 'Un documento todavía no llega' : sube + ' documentos todavía no llegan') + ' a Drive. Si cierras sesión se pierde' + (sube === 1 ? '' : 'n') + ' de este equipo. ¿Cerrar sesión de todos modos?', ok: 'Cerrar sesión', cancel: 'Esperar', danger: true })) return;
   if (pend.length && !await ask({ title: 'Cambios sin subir', text: (pend.length === 1 ? 'Un expediente tiene cambios' : pend.length + ' expedientes tienen cambios') + ' que aún no llegan a Drive (falta conexión). Si cierras sesión se pierden. ¿Cerrar sesión de todos modos?', ok: 'Cerrar sesión', cancel: 'Esperar', danger: true })) return;
+  if (QRS.on) return QRI.fin('Sesión cerrada.');
   if (todos) { try { await call('dcCerrarTodas'); } catch (e) { toast('No se cerraron las demás sesiones: ' + e.message, 'bad'); return; } }
   else try { await call('dcCerrarSesion'); } catch (_) { }
   limpiaEquipo(); await OFF.clear(); await SUB.limpia(); await EFC.clear();
@@ -1383,7 +1459,7 @@ function syncPill() {
   const s = $('#sync'); if (!s) return;
   s.className = 'pill' + (PENDIENTES ? ' warn' : ''); s.textContent = PENDIENTES ? 'Guardando…' : 'Guardado';
 }
-window.addEventListener('beforeunload', e => { if (PENDIENTES) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', e => { if (PENDIENTES && !QRS.saliendo) { e.preventDefault(); e.returnValue = ''; } });
 function upsertLista(pac, mod) {
   const meta = metaDe(pac), i = S.lista.findIndex(x => x.id === pac.id), it = { id: pac.id, mod: mod || new Date().toISOString(), m: meta };
   if (i >= 0) S.lista[i] = it; else S.lista.unshift(it);
@@ -3613,9 +3689,9 @@ function menuCuenta() {
   const m = document.createElement('div'); m.className = 'acct-m'; m.hidden = true; m.setAttribute('role', 'menu'); document.body.appendChild(m);
   const pinta = () => { const c = cuentaG(), nm = c.nombre || (S.ses && S.ses.nombre) || 'Cuenta de Google', em = c.email || (S.ses && S.ses.email) || '';
     m.innerHTML = `<div class="acct-h">${c.foto ? `<img src="${esc(c.foto)}" referrerpolicy="no-referrer" alt="">` : `<span>${esc(norm(nm).split(' ').map(w => w[0]).slice(0, 2).join(''))}</span>`}<div><b>${esc(nm)}</b><small>${esc(em)}</small></div></div>
-      <a href="https://accounts.google.com/Logout" target="_blank" rel="noopener" data-acct="gout" role="menuitem">${ic('user')}Cerrar sesión de Google en navegador</a>
+      ${QRS.on ? '' : `<a href="https://accounts.google.com/Logout" target="_blank" rel="noopener" data-acct="gout" role="menuitem">${ic('user')}Cerrar sesión de Google en navegador</a>`}
       <button type="button" data-acct="out" role="menuitem">${ic('lock')}Cerrar sesión</button>
-      <button type="button" data-acct="todos" role="menuitem">${ic('x')}Cerrar sesión en todos los equipos</button>`; };
+      ${QRS.on ? '' : `<button type="button" data-acct="todos" role="menuitem">${ic('x')}Cerrar sesión en todos los equipos</button>`}`; };
   const abre = () => { pinta(); const r = av.getBoundingClientRect(); m.style.top = (r.bottom + 8) + 'px'; m.style.right = Math.max(8, innerWidth - r.right) + 'px'; m.hidden = false; };
   av.onclick = e => { e.stopPropagation(); if (m.hidden) abre(); else m.hidden = true; };
   av.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); av.click(); } };
@@ -3628,7 +3704,7 @@ function menuCuenta() {
 function pideSalir(todos) {
   const c = cuentaG(), nm = c.nombre || (S.ses && S.ses.nombre) || '', em = c.email || (S.ses && S.ses.email) || '', foto = (S.ses && S.ses.foto) || c.foto;
   const ini = esc(norm(nm || em || '·').split(' ').map(w => w[0]).slice(0, 2).join(''));
-  return ask({ title: todos ? 'Cerrar en todos los equipos' : 'Cerrar sesión', text: (todos ? 'Se cierra en este y en todos tus equipos. En los demás, la lista de pacientes, tu firma y la llave de Gemini se borran la próxima vez que abran la app con internet. Si perdiste un equipo, quítalo también de tu cuenta de Google.' : 'Se borran de este equipo la lista de pacientes, tu firma y la llave de Gemini. Tu cuenta de Google sigue abierta.') + ' Al volver a entrar, tu firma regresa sola; la llave de Gemini se pega otra vez.', ok: 'Cerrar sesión', cls: 'ask-sal',
+  return ask({ title: todos ? 'Cerrar en todos los equipos' : 'Cerrar sesión', text: QRS.on ? 'Se cierra tu sesión en esta computadora. Aquí no queda nada guardado y tu celular sigue con su sesión.' : (todos ? 'Se cierra en este y en todos tus equipos. En los demás, la lista de pacientes, tu firma y la llave de Gemini se borran la próxima vez que abran la app con internet. Si perdiste un equipo, quítalo también de tu cuenta de Google.' : 'Se borran de este equipo la lista de pacientes, tu firma y la llave de Gemini. Tu cuenta de Google sigue abierta.') + ' Al volver a entrar, tu firma regresa sola; la llave de Gemini se pega otra vez.', ok: 'Cerrar sesión', cls: 'ask-sal',
     cab: `<div class="sal-c"><span class="sal-f">${foto ? `<img src="${esc(foto)}" alt="" referrerpolicy="no-referrer">` : ini}</span><div>${nm ? `<b>${esc(nm)}</b>` : ''}${em ? `<small>${esc(em)}</small>` : ''}</div></div>` });
 }
 
@@ -4426,7 +4502,7 @@ $('#btnOut').onclick = async () => { if (await pideSalir()) salir(); };
 function pintaPanel() {
   if (['sedes', 'rx', 'err'].includes(PN.tab)) { PN.cfg = PN.tab; PN.tab = 'cfg'; PN.men = false; }
   $('#panelRoot').innerHTML = `<div class="dlg-h" style="background:#ECF0F5"><div class="t"><b>Panel de Control</b></div><button class="x" data-px aria-label="Cerrar">✕</button></div>
-  <div class="dlg-b"><div class="ptabs">${[['est', 'Estadísticas', 'grid'], ['cob', 'Cobros', 'dinero'], ['pac', 'Pacientes', 'user'], ['dl', 'Descargas', 'dl'], ['cfg', 'Configuración', 'gear']].map(([k, l, i]) => `<button data-pt="${k}" class="${PN.tab === k ? 'on' : ''}">${ic(i)}${l}</button>`).join('')}</div><div id="pnBody"></div></div>`;
+  <div class="dlg-b"><div class="ptabs">${[['est', 'Estadísticas', 'grid'], ['cob', 'Cobros', 'dinero'], ['pac', 'Pacientes', 'user'], ['dl', 'Descargas', 'dl'], ['cfg', 'Configuración', 'gear']].filter(x => !(QRS.on && x[0] === 'dl')).map(([k, l, i]) => `<button data-pt="${k}" class="${PN.tab === k ? 'on' : ''}">${ic(i)}${l}</button>`).join('')}</div><div id="pnBody"></div></div>`;
   $('#panelRoot').onclick = e => { if (e.target.closest('[data-px]')) { $('#dlgPanel').close(); return; } const b = e.target.closest('[data-pt]'); if (b) { PN.tab = b.dataset.pt; PN.men = true; pintaPanel(); } };
   ({ est: pnEst, cob: pnCob, dl: pnDl, cfg: pnCfg, pac: pnPac })[PN.tab]();
 }
@@ -6562,7 +6638,230 @@ const FM = (() => {
 { const _pe = pintaEditor; pintaEditor = function () { const r = _pe.apply(this, arguments); try { FM.todos(); } catch (e) { console.error(e); } return r; }; }
 { const _rf = refrescaForm; refrescaForm = function () { const r = _rf.apply(this, arguments); try { FM.todos(); } catch (e) { console.error(e); } return r; }; }
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => $$('#dcForm textarea.fm-on').forEach(t => { t.value = t.value; }));
-if (tokGet() && apiUrl()) { entradaRapida(); enter(); } else showGate();
+/* =====================================================================
+   v1.85 · Ingreso con QR (como HJM). La computadora muestra un código de un solo uso (2 min) y el celular, con la app instalada y la sesión abierta, lo lee.
+   El secreto con que la computadora recoge su sesión nunca sale en el QR. La sesión se cierra a los 10 min sin uso, a las 8 h, al cerrar la ventana o desde el menú de la cuenta;
+   también vence en el servidor (18 o posterior; con uno anterior no se ofrece). No gasta conexiones externas ni Gemini. Lo que se guarda en memoria está en el bloque «qr-ini».
+   ===================================================================== */
+const QRI = (() => {
+  const Q = QRS, K = Q.K, KM = 'jcf-qr-msg', KS = 'dc-qr', PRE = 'EXPQR1:', OCIO = 600000, BLQ = 1800000, VIDA = 8 * 3600000, R = document.documentElement;
+  const IQ = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.5v2.5H14zM20 14v2.5M17 20h3v-1M14 20v-.5"/></svg>';
+  const n = f => { try { return f(); } catch (_) { return 0; } }, hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+  const cuerpo = (t, fn, args) => ({ method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t, v: APP_VERSION, fn, args }), credentials: 'omit', redirect: 'follow' });
+  /* petición sin sesión: no toca la sesión normal que pueda haber en el equipo */
+  async function pide0(fn, args) {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 20000); let r;
+    try { r = await (await fetch(apiUrl(), Object.assign(cuerpo('', fn, args), { signal: c.signal }))).json(); } catch (_) { throw Object.assign(new Error('No hay conexión. Revisa internet e intenta de nuevo.'), { code: 'red' }); } finally { clearTimeout(t); }
+    if (!r || !r.ok) throw Object.assign(new Error((r && r.error) || 'Error del servidor'), { code: (r && r.code) || '' });
+    return r.data;
+  }
+  /* aviso al servidor que sale aunque la página se esté cerrando */
+  function avisa(fn, t) { if (t && apiUrl()) try { fetch(apiUrl(), Object.assign(cuerpo(t, fn, []), { keepalive: true })).catch(() => { }); } catch (_) { } }
+  let av = ''; try { av = sessionStorage.getItem(KM) || ''; sessionStorage.removeItem(KM); } catch (_) { }
+  if (Q.malo) { avisa('dcCerrarSesion', Q.malo); av = 'La sesión con QR no se pudo abrir en este navegador. Entra con Google.'; }
+
+  /* ---------- Pantalla de acceso: el botón sale solo si el servidor ya tiene el QR ---------- */
+  let hayP = null;
+  const hay = () => hayP || (hayP = (async () => { if (n(() => localStorage.getItem(KS)) === '1') return true; const r = await pide0('dcQrHay', []); if (!r || !r.qr) return false; n(() => localStorage.setItem(KS, '1')); return true; })().catch(e => { if (e.code === 'red') hayP = null; return false; }));
+  async function boton() {
+    const c = $('#gateQr'); if (Q.on || !c) return; c.innerHTML = '';
+    if (camMovil() || !(window.crypto && crypto.subtle) || !await hay() || $('#gate').hidden) return;
+    c.innerHTML = `<button type="button" id="gateQrB">${IQ}<span>Ingresar con QR</span></button>`; $('#gateQrB').onclick = abre;
+  }
+
+  /* ---------- Ventana del código (cubre toda la pantalla; también es el bloqueo por falta de uso) ---------- */
+  let gen = 0, cod = '', sec = '', tm = 0, tc = 0, fin = 0, sig = null;
+  const est = (s, t) => { const p = $('#dlgQr'); if (!p) return; p.dataset.s = s; if (t != null) p.querySelector('.qr-s').textContent = t; };
+  function para(cancela) { gen++; clearTimeout(tm); clearInterval(tc); sig = null; const c = cod, s = sec; cod = sec = ''; if (cancela && c) pide0('dcQrCancela', [c, s]).catch(() => { }); }
+  function panel() {
+    let d = $('#dlgQr'); if (d) return d;
+    d = document.createElement('dialog'); d.id = 'dlgQr'; d.setAttribute('aria-labelledby', 'qrT');
+    d.innerHTML = `<div class="qr-p"><h2 id="qrT">Ingresa con tu celular</h2><p class="qr-m" role="alert" hidden></p>
+      <div class="qr-g"><div class="qr-l"><div class="qr-c"><div class="qr-i"></div><button type="button" class="qr-otro">Mostrar código</button></div><p class="qr-s" role="status"></p></div>
+      <div class="qr-x"><ol><li>En tu celular abre la app <b>instalada</b>, con tu sesión iniciada.</li><li>Toca el icono ${IQ} junto al panel de control.</li><li>Lee este código. Tu sesión se abre sola.</li></ol>
+      <p>¿No ves el icono? Abre la app desde la pantalla de inicio de tu celular, no desde el navegador.</p><p>En esta computadora no se guardan pacientes, firma ni llaves, y tu cuenta de Google no se usa.</p></div></div>
+      <button type="button" class="qr-b">Regresar</button></div>`;
+    document.body.appendChild(d);
+    d.querySelector('.qr-otro').onclick = () => pide();
+    d.querySelector('.qr-b').onclick = async () => { if (!Q.blq) return cierra(); const r = riesgo(); if (!r || await pregunta('¿Cerrar sin guardar?', 'Se perderá: ' + r + '. Para conservarlo, lee el código con tu celular.')) finaliza('Sesión cerrada.'); };
+    d.addEventListener('cancel', e => { e.preventDefault(); if (!Q.blq) cierra(); });
+    d.addEventListener('close', e => { if (Q.blq && !Q.saliendo && e.target === d) d.showModal(); });   /* algunos navegadores cierran con un segundo Esc */
+    return d;
+  }
+  /* confirmación propia: con la pantalla bloqueada las demás ventanas quedan ocultas */
+  function pregunta(t, p) {
+    return new Promise(ok => {
+      const d = document.createElement('dialog'); d.className = 'qr-ask'; d.setAttribute('aria-labelledby', 'qrAT');
+      d.innerHTML = `<h3 id="qrAT">${esc(t)}</h3><p>${esc(p)}</p><div><button type="button" class="btn pri" data-q="0">Regresar</button><button type="button" class="btn" data-q="1">Cerrar sin guardar</button></div>`;
+      let r = false; d.onclick = e => { const b = e.target.closest('[data-q]'); if (b) { r = b.dataset.q === '1'; d.close(); } }; d.addEventListener('close', () => { d.remove(); ok(r); });
+      document.body.appendChild(d); d.showModal();
+    });
+  }
+  function cierra() { para(true); const d = $('#dlgQr'); if (d && d.open) d.close(); }
+  function abre() { n(() => google.accounts.id.cancel()); const d = panel(); d.querySelector('.qr-m').hidden = true; d.querySelector('.qr-b').textContent = 'Regresar'; if (!d.open) d.showModal(); d.querySelector('.qr-b').focus({ preventScroll: true }); pide(); }
+  function dibuja(txt) {
+    const q = window.qrcode(0, 'M'); q.addData(txt); q.make(); const m = q.getModuleCount(); let p = '';
+    for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) if (q.isDark(y, x)) p += `M${x + 4} ${y + 4}h1v1h-1z`;
+    return `<svg viewBox="0 0 ${m + 8} ${m + 8}" shape-rendering="crispEdges" role="img" aria-label="Código QR para ingresar con tu celular"><path fill="#fff" d="M0 0h${m + 8}v${m + 8}H0z"/><path fill="#000" d="${p}"/></svg>`;
+  }
+  function otro(t) { para(true); est('otro', t); panel().querySelector('.qr-otro').textContent = 'Mostrar otro código'; }
+  async function pide() {
+    para(true); const yo = gen, i = panel().querySelector('.qr-i'); i.innerHTML = ''; est('carga', 'Creando el código…');
+    try {
+      await cargarScript('qr/crear.js').catch(() => { throw new Error('No hay conexión. Revisa internet e intenta de nuevo.'); }); if (yo !== gen) return;
+      const s = hex(crypto.getRandomValues(new Uint8Array(32))), h = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))), r = await pide0('dcQrNuevo', [h, equipoTxt()]);
+      if (yo !== gen) { pide0('dcQrCancela', [r.cod, s]).catch(() => { }); return; }
+      cod = r.cod; sec = s; fin = Date.now() + r.seg * 1000; i.innerHTML = dibuja(PRE + cod); est('listo');
+    } catch (e) {
+      if (yo !== gen) return;
+      if (e.code === 'token') { n(() => localStorage.removeItem(KS)); hayP = null; }   /* el servidor volvió a una versión sin QR */
+      otro(e.code === 'token' ? 'El ingreso con QR no está disponible por ahora. Entra con Google.' : e.message); return;
+    }
+    const reloj = () => { if (yo !== gen) return; const s = Math.max(0, Math.ceil((fin - Date.now()) / 1000)); est('listo', s ? `Vence en ${Math.floor(s / 60)}:${pad(s % 60)}` : 'Revisando…'); }; reloj(); tc = setInterval(reloj, 1000);
+    let ult = false;
+    /* una consulta cada 3 s mientras el código está vigente y a la vista; con la pestaña oculta no se pregunta */
+    sig = async () => {
+      clearTimeout(tm); if (yo !== gen || document.hidden) return;
+      if (Date.now() >= fin) { if (ult) return otro('El código venció.'); ult = true; }   /* una última consulta, por si el celular lo leyó en el segundo final */
+      let r = null; try { r = await pide0('dcQrEspera', [cod, sec]); } catch (_) { }
+      if (yo !== gen) return;
+      if (r && r.st === 'ok') return entra(r);
+      if (r && r.st === 'c') return otro('Cancelaste el ingreso desde el celular.');
+      if (r && r.st === 'x') return otro('El código venció.');
+      clearTimeout(tm); tm = setTimeout(() => sig && sig(), 3000);
+    };
+    tm = setTimeout(() => sig && sig(), 3000);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && sig) { clearTimeout(tm); tm = setTimeout(() => sig && sig(), 300); } });
+  function entra(r) {
+    para(false); const g = { t: r.t, x: Date.now() + VIDA };
+    if (!/^Q1\.[0-9a-f]{64}$/.test(r.t || '')) return otro('No se pudo abrir la sesión.');
+    try { sessionStorage.setItem(K, JSON.stringify(g)); if (sessionStorage.getItem(K) !== JSON.stringify(g)) throw 0; } catch (_) { avisa('dcCerrarSesion', g.t); return otro('Este navegador no permite abrir la sesión temporal. Entra con Google.'); }
+    if (Q.on && Q.blq) {   /* se vuelve a entrar sobre la misma pantalla para no perder lo que faltaba guardar */
+      tokSet(g.t, g.x); Q.uso = Date.now(); Q.blq = null; R.classList.remove('qr-blq'); $('#dlgQr').close(); toast('Sesión abierta de nuevo. Guarda tus cambios.', 'ok');
+      window.dispatchEvent(new Event('online')); refrescarAgendas(); return;   /* «online» vuelve a subir lo pendiente */
+    }
+    est('carga', 'Abriendo tu sesión…'); Q.saliendo = true; location.reload();
+  }
+
+  /* ---------- Cambios sin guardar ---------- */
+  function riesgo() {
+    const o = [];
+    if (n(() => $('#dlgDoc').open && D.dirty && !D.ro)) o.push('el documento que escribías');
+    if (n(() => $('#dlgPac').open && (H.dirty || H.nuevo) && nombreDe(H.pac.datos))) o.push('la hoja de datos');
+    if (sube()) o.push('cambios que todavía se están subiendo');
+    const e = Q.escr; if (!o.length && e && e.isConnected && String(e.value || '').trim() && e.closest('dialog[open]') && !e.closest('#dlgDoc,#dlgPac')) o.push('algo que escribiste');
+    return o.length > 1 ? o.slice(0, -1).join(', ') + ' y ' + o[o.length - 1] : o[0] || '';
+  }
+  const sube = () => !!(PENDIENTES || COLA.size || SUB.n() || BORRADOS.size || AG_PEND.quirofano || AG_PEND.consulta || [...PAC.values()].some(c => c && c.pend));
+
+  /* ---------- Fin de la sesión con QR: servidor, pase y memoria ---------- */
+  function finaliza(msg) {
+    if (Q.saliendo) return; Q.saliendo = true; para(true); avisa('dcCerrarSesion', tokGet()); tokClear();
+    try { sessionStorage.removeItem(K); if (msg) sessionStorage.setItem(KM, msg); } catch (_) { }
+    n(() => document.body.replaceChildren()); document.title = 'Expediente clínico'; setTimeout(() => location.reload(), 60);
+  }
+  async function bloquea(m) {
+    if (Q.blq || Q.saliendo) return; const T = m === 'ocio' ? 'Tu sesión se cerró por 10 minutos sin uso.' : 'Tu sesión con QR terminó.';
+    if (!S.ses) return finaliza(T + ' Vuelve a ingresar.');
+    Q.blq = { t: Date.now() }; try { sessionStorage.removeItem(K); } catch (_) { } R.classList.add('qr-blq'); para(true);
+    const d = panel(), am = d.querySelector('.qr-m'); am.hidden = true; d.querySelector('.qr-i').innerHTML = ''; d.querySelector('.qr-b').textContent = 'Cerrar sin guardar'; est('guarda', 'Guardando lo pendiente…'); if (d.open) d.close(); if (!d.open) d.showModal();
+    if (m === 'ocio' && tokGet()) {
+      if (n(() => $('#dlgPac').open && H.dirty && !H.nuevo && nombreDe(H.pac.datos))) await Promise.resolve(hjGuardar(true)).catch(() => { });
+      n(accManda); for (let i = 0; i < 20 && sube(); i++) await sleep(1000);
+    }
+    if (!Q.blq || Q.saliendo) return; const r = riesgo(); if (!r) return finaliza(T);
+    avisa('dcCerrarSesion', tokGet()); tokClear();
+    est('otro', ''); am.hidden = false; am.textContent = `${T} Falta guardar: ${r}. Lee un código nuevo con tu celular para continuar donde te quedaste.`; d.querySelector('.qr-otro').textContent = 'Mostrar código';
+  }
+  const api = {
+    boton, riesgo, aviso: () => { const t = av; av = ''; return t; }, vence: () => bloquea('vencio'), fin: finaliza,
+    /* solo si de verdad falló la entrada; mientras se verifica la sesión se ve la pantalla de inicio */
+    puerta(msg) {
+      document.body.classList.add('locked'); $('#gate').hidden = false; $('#inicio').hidden = true; $('#gBtn').hidden = true; gateMsg(msg || 'No se pudo abrir tu sesión.', true);
+      const c = $('#gateQr'); c.innerHTML = '<button type="button" data-q="re">Intentar de nuevo</button><button type="button" data-q="no">Cerrar sesión</button>';
+      c.onclick = e => { const b = e.target.closest('[data-q]'); if (!b) return; if (b.dataset.q === 'no') return finaliza('Sesión cerrada.'); c.innerHTML = ''; enter(); };
+    }
+  };
+
+  /* ---------- Lector del celular: junto al panel de control, solo con la app instalada y la sesión abierta. La cámara se enciende al abrirlo y se apaga al leer, cerrar o cambiar de app ---------- */
+  const toca = () => !Q.on && camMovil() && enApp() && !!S.ses && esMedico() && !S.ini && parseFloat(S.ses.version || 0) >= 18;
+  api.sync = () => {
+    let b = $('#btnQr'); const si = n(toca);
+    if (!b) { if (!si) return; b = document.createElement('button'); b.type = 'button'; b.id = 'btnQr'; b.className = 'btn icon'; b.title = 'Leer QR: abre tu sesión en una computadora'; b.setAttribute('aria-label', 'Leer código QR para abrir tu sesión en una computadora'); b.innerHTML = IQ; b.onclick = lector; $('#btnPanel').before(b); }
+    b.hidden = !si; b.parentNode.classList.toggle('con-qr', !!si);
+  };
+  function lector() {
+    $$('dialog.cam-w').forEach(x => x.close());
+    const d = document.createElement('dialog'); d.className = 'cam-w qr-w'; d.setAttribute('aria-label', 'Leer código QR');
+    let st = null, fin = false, t = 0, cod = '', det = null, cv = null, k = 0; const q = s => d.querySelector(s);
+    const apaga = () => { clearTimeout(t); if (st) st.getTracks().forEach(x => { try { x.stop(); } catch (_) { } }); st = null; const v = q('video'); if (v) v.srcObject = null; };
+    const caja = (t, c, f) => { d.innerHTML = `<div class="cam-h"><b>${t}</b><button type="button" class="cam-x" data-c="x" aria-label="Cerrar">✕</button></div>${c}<div class="cam-f">${f}</div>`; };
+    const falla = m => { apaga(); const v = q('video'); if (!v) return; v.hidden = q('.qr-mk').hidden = true; const p = q('.cam-v p'); p.hidden = false; p.textContent = m; q('[data-c="re"]').hidden = false; };
+    function camara() { cod = ''; caja('Leer código QR', '<div class="cam-v"><video playsinline muted autoplay></video><div class="qr-mk" hidden></div><p role="status"></p></div><p class="qr-ay">Apunta al código de «Ingresar con QR». Tu sesión se abre al leerlo: hazlo solo en la computadora que tienes enfrente.</p>', '<button type="button" class="btn" data-c="re" hidden>Reintentar</button><button type="button" class="btn" data-c="x">Cancelar</button>'); abre(); }
+    async function abre() {
+      apaga(); const v = q('video'), p = q('.cam-v p'); v.hidden = p.hidden = false; p.textContent = 'Abriendo la cámara…'; q('[data-c="re"]').hidden = true;
+      const md = navigator.mediaDevices; if (!md || !md.getUserMedia) return falla('Este navegador no permite usar la cámara.');
+      try {
+        const [s] = await Promise.all([md.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } }), cargarScript('qr/leer.js').catch(() => { })]);
+        if (fin || !v.isConnected || st) { s.getTracks().forEach(x => x.stop()); return; } st = s;
+        s.getVideoTracks().forEach(x => { x.onended = () => { if (st === s) falla('La cámara se desconectó. Vuelve a intentarlo.'); }; }); v.srcObject = s; await v.play(); if (fin || st !== s) return; p.hidden = true; q('.qr-mk').hidden = false; mira();
+      } catch (e) {
+        if (fin || !v.isConnected) return; const m = String(e && e.name || '');
+        falla(/NotAllowed|Security/.test(m) ? 'No hay permiso para usar la cámara. Actívalo en los ajustes de tu celular para esta app y vuelve a intentarlo.' : /NotFound|Overconstrained/.test(m) ? 'No se encontró una cámara en este equipo.' : /NotReadable|Abort/.test(m) ? 'Otra aplicación está usando la cámara. Ciérrala y vuelve a intentarlo.' : 'No se pudo abrir la cámara. Vuelve a intentarlo.');
+      }
+    }
+    try { if ('BarcodeDetector' in window) det = new BarcodeDetector({ formats: ['qr_code'] }); } catch (_) { det = null; }
+    async function mira() {
+      const v = q('video'), s0 = st; if (fin || !st || !v) return; let x = '';
+      try {
+        if (v.videoWidth) {
+          if (det && (k++ % 3 || !window.jsQR)) { try { const r = await det.detect(v); x = r && r[0] && r[0].rawValue || ''; } catch (_) { det = null; } }
+          else if (window.jsQR) { const l = Math.min(v.videoWidth, v.videoHeight), w = Math.min(640, l); cv = cv || document.createElement('canvas'); cv.width = cv.height = w; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(v, (v.videoWidth - l) / 2, (v.videoHeight - l) / 2, l, l, 0, 0, w, w); const r = window.jsQR(g.getImageData(0, 0, w, w).data, w, w, { inversionAttempts: 'dontInvert' }); x = r && r.data || ''; }
+        }
+      } catch (_) { }
+      if (fin || st !== s0) return;
+      if (x) { const m = /^EXPQR1:([0-9a-f]{32})$/.exec(x); if (m) { cod = m[1]; apaga(); try { navigator.vibrate && navigator.vibrate(60); } catch (_) { } return manda(); }
+        q('.qr-ay').textContent = /^HJMQ/.test(x) ? 'Ese código es de la app HJM. Aquí solo sirve el que muestra Expediente en la computadora.' : 'Ese código no es de «Ingresar con QR». Lee el que muestra la computadora en la pantalla de acceso.'; }
+      t = setTimeout(mira, 140);
+    }
+    const final = (t, m, otra) => { cod = ''; caja(t, `<p class="qr-ok" role="status">${esc(m)}</p>`, (otra ? '<button type="button" class="btn" data-c="otra">Leer otro código</button>' : '') + `<button type="button" class="btn pri" data-c="x">${otra ? 'Cerrar' : 'Listo'}</button>`); };
+    async function manda() {
+      caja('Abriendo tu sesión…', '<p class="qr-ok" role="status">Conectando con la computadora…</p>', '<button type="button" class="btn" data-c="x">Cancelar</button>');
+      try { await call('dcQrAutoriza', cod); if (!fin) final('Sesión abierta', 'Tu sesión se abrió en la computadora. Ciérrala al terminar. Si nadie la usa en 10 minutos, se cierra sola.'); }
+      catch (e) { if (fin) return; if (e.code !== 'red') return final('No se abrió la sesión', e.message, e.code === 'qrvence');
+        caja('Sin conexión', '<p class="qr-ok" role="alert">No hubo conexión. Si la computadora no abrió tu sesión, intenta de nuevo.</p>', '<button type="button" class="btn" data-c="x">Cancelar</button><button type="button" class="btn pri" data-c="ok">Intentar de nuevo</button>'); }
+    }
+    d.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; const a = b.dataset.c; if (a === 'x') d.close(); else if (a === 're') abre(); else if (a === 'otra') camara(); else if (a === 'ok') manda(); });
+    const oc = () => { if (document.hidden && st) falla('La cámara se apagó al salir de la app.'); }, sal = () => { fin = true; apaga(); };
+    document.addEventListener('visibilitychange', oc); window.addEventListener('pagehide', sal);
+    d.addEventListener('close', () => { sal(); if (cod) call('dcQrAutoriza', cod, true).catch(() => { }); document.removeEventListener('visibilitychange', oc); window.removeEventListener('pagehide', sal); d.remove(); });
+    document.body.appendChild(d); d.showModal(); camara();
+  }
+  if (!Q.on) return api;
+
+  /* ---------- Solo dentro de una sesión abierta con QR ---------- */
+  Q.toca = () => { const t = Date.now(); if (Q.blq || Q.saliendo) return; if (S.ses && t - Q.uso >= OCIO) { bloquea('ocio'); return; } Q.uso = t; };
+  let avis = 0;
+  setInterval(() => {
+    const t = Date.now(); if (Q.saliendo) return;
+    if (Q.blq) { if (t - Q.blq.t > BLQ) finaliza('La sesión se cerró porque nadie volvió a ingresar.'); return; }
+    if (!S.ses) return; if (!tokGet()) return bloquea('vencio');
+    if (DIC.estado() === 'grabando') { Q.uso = t; return; }
+    if (t - Q.uso >= OCIO) bloquea('ocio'); else if (t - Q.uso >= OCIO - 60000) { if (!avis) { avis = 1; toast('Tu sesión se cerrará en 1 minuto por falta de uso.', 'warn'); } } else avis = 0;
+  }, 5000);
+  window.addEventListener('beforeunload', e => { if (!Q.saliendo && riesgo()) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('pagehide', () => { if (!Q.saliendo) avisa('dcQrPausa', tokGet()); });
+  window.addEventListener('pageshow', e => { if (e.persisted) { Q.saliendo = true; location.reload(); } });
+  /* el aviso de cierre de la página anterior puede llegar tarde: esto confirma que la ventana sigue abierta */
+  [8000, 30000].forEach(s => setTimeout(() => { if (S.ses && !Q.blq && !Q.saliendo) call('dcQrPing').catch(() => { }); }, s));
+  /* los enlaces de Google piden una cuenta, que aquí no se usa */
+  const GOO = /^https:\/\/([a-z0-9-]+\.)*google\.com\//i, no = () => toast('Este enlace se abre con tu cuenta de Google. Ábrelo desde tu celular.', 'warn', { ms: 7000 });
+  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (a && GOO.test(a.href)) { e.preventDefault(); e.stopPropagation(); no(); } }, true);
+  { const w = window.open; window.open = function (u) { if (GOO.test(String(u || ''))) { no(); return null; } return w.apply(window, arguments); }; }
+  return api;
+})();
+if (tokGet() && apiUrl()) { entradaRapida(); enter(); } else showGate(QRI.aviso());
 
 /* ---------- Instalación como aplicación (PWA) ---------- */
 if ('serviceWorker' in navigator && location.protocol === 'https:') window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(versionVigila).catch(() => { }));
