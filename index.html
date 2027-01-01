@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="application-version" content="1.86">
+<meta name="application-version" content="1.87">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Expediente clínico</title>
@@ -1010,7 +1010,7 @@ document.addEventListener('focusin',function(e){var x=e.target;if(x&&x.matches&&
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.86', APP_FECHA = '30.12.26';
+const APP_VERSION = '1.87', APP_FECHA = '01.01.27';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth 
 
@@ -1237,10 +1237,12 @@ function tokClear() { try { localStorage.removeItem(TK); } catch (_) { } }
 function jwtExp(c) { try { const p = c.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); return JSON.parse(atob(p + '==='.slice((p.length + 3) % 4))).exp * 1000; } catch (_) { return 0; } }
 
 /* v1.69 · revisiones de fondo: no encienden «Actualizando…» ni «Guardando…» */
-const DE_FONDO = /^dc(Novedades|AgendaLeer|Lista|Registro|LeerVarios|SemanalAviso|SemanalHacer|BitacoraEvento|ErrorReportar|ArchivoMini|FirmaLeer|Estadisticas|QrPing)$/;
+const DE_FONDO = /^dc(Novedades|AgendaLeer|Lista|Registro|LeerVarios|SemanalAviso|SemanalHacer|BitacoraEvento|ErrorReportar|ArchivoMini|FirmaLeer|Estadisticas|QrPing|Ia|IaLlave)$/;
 /* v1.69 · una lectura que se queda atorada en la red se vuelve a pedir a los 25 s (antes se esperaba de 1 a 5 minutos); cada reintento espera más */
 const LECTURA = /^dc(Init|Lista|Leer|AgendaLeer|Novedades|Errores|Bitacora|Semanales|SemanalAviso|Respaldos|RespaldoArchivosEstado|FirmaLeer)$/;
-async function call(fn, ...args) {
+function call(fn, ...args) { return callCon(null, fn, ...args); }
+/* señal: permite cancelar la espera (dictado) */
+async function callCon(señal, fn, ...args) {
   const u = apiUrl(); if (!u) throw Object.assign(new Error('Falta configurar el enlace del servidor.'), { code: 'nourl' });
   const qrVence = () => { QRI.vence(); return Object.assign(new Error('Tu sesión con QR terminó.'), { code: 'token' }); };
   for (let i = 0; ; i++) {
@@ -1248,14 +1250,17 @@ async function call(fn, ...args) {
     const fondo = DE_FONDO.test(fn), esc_ = !fondo && /^dc(Guardar|AgendaCambiar|ArchivoSubir|ArchivoBorrar|PacienteBorrar|ConfigGuardar|Pdf|Respaldo|Bitacora)/.test(fn);
     if (!fondo) S.busy++; if (esc_) S.busyG = (S.busyG || 0) + 1; renderSync();
     try {
-      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), LECTURA.test(fn) ? [25000, 60000, 180000][Math.min(i, 2)] : /^(dcGuardar|dcCalendario|dcArchivo|dcRespaldo|dcPdf|dcEstadisticas|dcLeerVarios|dcInit|dcFirmado|dcSemanal|dcRegistro)/.test(fn) ? 300000 : 60000);
+      if (señal) { if (señal.aborted) throw new DOMException('Cancelado', 'AbortError'); }
+      const ctl = new AbortController(), corta = () => ctl.abort(); if (señal) señal.addEventListener('abort', corta, { once: true });
+      const tm = setTimeout(corta, LECTURA.test(fn) ? [25000, 60000, 180000][Math.min(i, 2)] : /^(dcGuardar|dcCalendario|dcArchivo|dcRespaldo|dcPdf|dcEstadisticas|dcLeerVarios|dcInit|dcFirmado|dcSemanal|dcRegistro|dcIa$)/.test(fn) ? 300000 : 60000);
       try { r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(QRS.on ? { t: tk, v: APP_VERSION, fn, args, q: QRS.q() } : { t: tk, v: APP_VERSION, fn, args }), redirect: 'follow', credentials: 'omit', signal: ctl.signal }); }
       finally { clearTimeout(tm); }
-      j = await r.json();
+      try { j = await r.json(); } finally { if (señal) señal.removeEventListener('abort', corta); }
       S.net = true;
     } catch (e) {
+      if (señal && señal.aborted) throw new DOMException('Cancelado', 'AbortError');
       S.net = false;
-      if (i < 2 && !/^(dcFirmadoGuardar|dcSemanalHacer|dcQrAutoriza|dcQrPing)$/.test(fn)) { await sleep(1200 * (i + 1)); continue; }
+      if (i < 2 && !/^(dcIa|dcFirmadoGuardar|dcSemanalHacer|dcQrAutoriza|dcQrPing)$/.test(fn)) { await sleep(1200 * (i + 1)); continue; }
       throw Object.assign(new Error('Sin conexión con el servidor. Revisa tu internet.'), { code: 'red' });
     } finally { if (!fondo) S.busy--; if (esc_) S.busyG--; renderSync(); }
     if (j && j.ok) return j.data;
@@ -1308,7 +1313,7 @@ async function enter() {
     let fs = 0; try { fs = FOL.sello || 0; } catch (_) { }
     const d = await call('dcInit', { fol: fs });
     const yaDentro = !!S.rapida && $('#gate').hidden && $('#inicio').hidden;
-    aplicarSesion(d.sesion); sesGuardar(d.sesion); S.ini = false; QRI.sync();
+    aplicarSesion(d.sesion); sesGuardar(d.sesion); S.ini = false; QRI.sync(); iaMudaLlave();
     S.lista = listaMezcla(sinBorrados(d.lista || [])); S.sl = d.sl || 0; setTimeout(reintentarBorrados, 3000);
     ['quirofano', 'consulta'].forEach(t => { if (d.ag && d.ag[t] && !AG_PEND[t]) S.ag[t] = d.ag[t]; });
     listaCacheGuardar(true); firmaSync(d.firma);
@@ -1323,6 +1328,7 @@ async function enter() {
 /* v1.14 · el título del membrete dice «Cirugía General» (no «Cirujano General») */
 function espCorrige(t) { return String(t || '').replace(/\bcirujano(\s+general)/gi, (m, g) => (m === m.toUpperCase() ? 'CIRUGÍA' : 'Cirugía') + g).replace(/\blaparoscopia\b/gi, m => m === m.toUpperCase() ? 'LAPAROSCOPÍA' : m[0] + 'aparoscopía'); }
 function aplicarSesion(s) {
+  setTimeout(iaPinta, 0);
   if (s && s.perfil && s.perfil.especialidad) s.perfil.especialidad = espCorrige(s.perfil.especialidad);
   S.ses = s; setTimeout(() => { try { pintaPie(); } catch (_) { } }, 0);
   if (s.pase && s.paseExp) tokSet(s.pase, s.paseExp);
@@ -1335,7 +1341,7 @@ function aplicarSesion(s) {
   document.title = QRS.on ? 'Expediente clínico' : (p.nombreCorto || 'Expediente Clínico') + ' · Expediente';   // con QR el nombre no queda en el historial del navegador
   $('#btnNew').hidden = true; $('#btnPanel').hidden = $('#btnDocs').hidden = !esMedico();
 }
-/* v1.68 · Al cerrar sesión (aquí o desde otro equipo) se borra de este equipo todo lo personal: lista de pacientes, agendas, folios, firma, llave de Gemini y datos de la cuenta.
+/* v1.68 · Al cerrar sesión (aquí o desde otro equipo) se borra de este equipo todo lo personal: lista de pacientes, agendas, folios, firma y datos de la cuenta.
    Solo quedan los avisos que faltan de mandar a la bitácora y las eliminaciones pendientes (claves internas, sin nombres) */
 function limpiaEquipo() {
   clearTimeout(LST_T); tokClear(); listaCacheBorrar(); folBorra();
@@ -3207,7 +3213,7 @@ function firmaProcesar(file) {
 function firmaCfg(C) {
   const f = firmaLee();
   C.innerHTML = `<div class="panel-sec"><h5>Firma digital</h5>
-    <p class="muted" style="font-size:12.5px;margin:-4px 0 12px">Se guarda en <b>tu carpeta privada de Google Drive</b> y aparece sola en todos tus equipos (no va a GitHub ni a Gemini). Sale impresa sobre «Firma del médico» <b>solo si eliges «Con firma»</b> arriba del documento, al imprimir, descargar o compartir. Cada documento abre en «Sin firma» y la línea queda en blanco para firmar a mano.</p>
+    <p class="muted" style="font-size:12.5px;margin:-4px 0 12px">Se guarda en <b>tu carpeta privada de Google Drive</b> y aparece sola en todos tus equipos (no va a GitHub ni a la inteligencia artificial). Sale impresa sobre «Firma del médico» <b>solo si eliges «Con firma»</b> arriba del documento, al imprimir, descargar o compartir. Cada documento abre en «Sin firma» y la línea queda en blanco para firmar a mano.</p>
     <div id="fmPrev" style="border:1px dashed var(--line2);border-radius:10px;background:#fff;min-height:110px;display:flex;align-items:center;justify-content:center;padding:12px;margin-bottom:12px">${f ? `<img src="${f}" alt="Firma guardada" style="max-width:100%;max-height:140px">` : '<span class="muted" style="font-size:12.5px">Sin firma en este equipo.</span>'}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="btn pri" style="cursor:pointer">${ic('camera')}${f ? 'Cambiar firma' : 'Subir firma'}<input type="file" id="fmFile" accept="image/png,image/jpeg,image/webp" hidden></label>${f ? '<button class="btn danger" id="fmDel">Quitar firma</button>' : ''}<span class="muted" style="font-size:12px">PNG transparente o foto sobre fondo claro: se quitan el fondo y los renglones.</span></div></div>`;
   $('#fmFile').onchange = async e => {
@@ -3721,7 +3727,7 @@ function menuCuenta() {
 function pideSalir(todos) {
   const c = cuentaG(), nm = c.nombre || (S.ses && S.ses.nombre) || '', em = c.email || (S.ses && S.ses.email) || '', foto = (S.ses && S.ses.foto) || c.foto;
   const ini = esc(norm(nm || em || '·').split(' ').map(w => w[0]).slice(0, 2).join(''));
-  return ask({ title: todos ? 'Cerrar en todos los equipos' : 'Cerrar sesión', text: QRS.on ? 'Se cierra tu sesión en esta computadora. Aquí no queda nada guardado y tu celular sigue con su sesión.' : (todos ? 'Se cierra en este y en todos tus equipos. En los demás, la lista de pacientes, tu firma y la llave de Gemini se borran la próxima vez que abran la app con internet. Si perdiste un equipo, quítalo también de tu cuenta de Google.' : 'Se borran de este equipo la lista de pacientes, tu firma y la llave de Gemini. Tu cuenta de Google sigue abierta.') + ' Al volver a entrar, tu firma regresa sola; la llave de Gemini se pega otra vez.', ok: 'Cerrar sesión', cls: 'ask-sal',
+  return ask({ title: todos ? 'Cerrar en todos los equipos' : 'Cerrar sesión', text: QRS.on ? 'Se cierra tu sesión en esta computadora. Aquí no queda nada guardado y tu celular sigue con su sesión.' : (todos ? 'Se cierra en este y en todos tus equipos. En los demás, la lista de pacientes y tu firma se borran la próxima vez que abran la app con internet. Si perdiste un equipo, quítalo también de tu cuenta de Google.' : 'Se borran de este equipo la lista de pacientes y tu firma. Tu cuenta de Google sigue abierta.') + ' Al volver a entrar, tu firma regresa sola.', ok: 'Cerrar sesión', cls: 'ask-sal',
     cab: `<div class="sal-c"><span class="sal-f">${foto ? `<img src="${esc(foto)}" alt="" referrerpolicy="no-referrer">` : ini}</span><div>${nm ? `<b>${esc(nm)}</b>` : ''}${em ? `<small>${esc(em)}</small>` : ''}</div></div>` });
 }
 
@@ -4070,7 +4076,7 @@ const SUB = (() => {
     if (!j.mano) { if (j.tr && (j.texto || LEC.letras(j.ent.ocr) >= 40)) await arqTranscribir(j.pid, j.id, r._b64, r._mime, j.ent.cat, null, j.texto); return; }
     toast('«' + (j.ent.desc || 'El documento') + '» trae letra a mano. Para transcribirla, tapa primero los datos del paciente.', 'warn', { ms: 20000, actions: [{ label: 'Revisar y transcribir', fn: () => manoAhora(j) }] });
   }).catch(() => { }); };
-  const manoAhora = async j => { if (await arqTranscribir(j.pid, j.id, '', '', j.ent.cat, null, '', Object.assign({ fs: j.fs }, j.mano))) toast('Letra a mano transcrita con Gemini: revisa dosis y cifras', 'warn', { ms: 9000, actions: [{ label: 'Revisar', fn: async () => { await expArchivos(j.pid); if (X.pac && X.pac.id === j.pid) verArchivo(j.id); } }] });
+  const manoAhora = async j => { if (await arqTranscribir(j.pid, j.id, '', '', j.ent.cat, null, '', Object.assign({ fs: j.fs }, j.mano))) toast('Letra a mano transcrita con ' + iaNom() + ': revisa dosis y cifras', 'warn', { ms: 9000, actions: [{ label: 'Revisar', fn: async () => { await expArchivos(j.pid); if (X.pac && X.pac.id === j.pid) verArchivo(j.id); } }] });
   };
   async function arranca() {
     if (corre || !S.ses) return; corre = true; PENDIENTES++; syncPill();
@@ -4184,7 +4190,7 @@ function dlgSubir(files, esFoto, esLink, dest) {
       ${ok && !res ? `<div class="su-ca2"><select data-s="cat" aria-label="Qué es"><option value="">¿Qué es?</option>${ARQ_CAT.map(c => `<option value="${c[0]}"${c[0] === x.cat ? ' selected' : ''}>${esc(c[1])}</option>`).join('')}</select><input data-s="fecha" value="${esc(x.fecha)}" placeholder="DD.MM.AA" maxlength="10" autocomplete="off" aria-label="Fecha del estudio"><input data-s="desc" class="up" value="${esc(x.desc)}" maxlength="90" autocomplete="off" placeholder="Descripción (opcional)" aria-label="Descripción"></div>` : ''}
       ${ok && x.ajeno ? `<div class="su-no2 fu mal"><span>${esc(x.ajTx)}${ajNo(x) ? '' : ' Confirmaste que se agregue a este paciente.'}</span></div>${x.ajPide ? `<div class="su-pide"><span>¿Agregarla de todos modos al expediente de ${esc(nombreDe(pac.datos))}?</span><button type="button" class="su-bt" data-s="ajsi">Sí, agregarla</button><button type="button" class="su-bt" data-s="ajno">No</button></div>` : ''}` : ''}
       ${ok && x.dup ? `<div class="su-no2${x.dup.fuerte ? ' fu' : ''}"><span>${esc(x.dup.t)}<b>${esc(x.dup.n)}</b></span></div>` : ''}
-      ${ok && !x.nada && conMano(x) ? `<div class="su-no2 su-ma">${gmIco()}<span><b>Letra a mano.</b> ${res ? 'Al integrarla, revisa dosis y cifras en el resumen.' : 'Gemini la transcribe al subirla; después revisa dosis y cifras.'}</span></div>` : ''}
+      ${ok && !x.nada && conMano(x) ? `<div class="su-no2 su-ma">${gmIco()}<span><b>Letra a mano.</b> ${res ? 'Al integrarla, revisa dosis y cifras en el resumen.' : iaNom() + ' la transcribe al subirla; después revisa dosis y cifras.'}</span></div>` : ''}
       ${x.av.concat(DEST === 'res' && !res && ok ? [lk ? 'Los links se guardan en el Archivo clínico.' : 'Este tipo de archivo se guarda en el Archivo clínico.'] : []).map(t => `<div class="su-no2"><span>${esc(t)}</span></div>`).join('')}
       ${ok && x.nada ? `<div class="su-no2 fu su-un"><span>${x.sinTx ? 'No se leyó texto en ' : ''}${x.pgs.length === 1 ? (x.sinTx ? 'esta hoja.' : 'Esta hoja no trae nombre.') : (x.sinTx ? 'estas hojas.' : 'Estas hojas no traen nombre.')} Márcala${x.pgs.length === 1 ? ' solo si es' : 's solo si son'} de este paciente.</span>${anterior(x) ? '<button type="button" class="su-bt" data-s="une">Unir a la anterior</button>' : ''}</div>` : ''}
       ${ok && x.part && !x.nada && x.pgs.length > 1 && !x.pgs[0].f ? `<div class="su-fo"><button type="button" class="su-bt" data-s="sepH">Separar en ${x.pgs.length} hojas</button></div>` : ''}
@@ -4388,7 +4394,7 @@ async function resAgregar(pid, docs) {
     const parts = []; for (const x of docs) { parts.push({ text: '--- DOCUMENTO (' + (x.cat ? catDe(x.cat)[1] : 'estudio') + ') ---' + (x.texto ? '\n' + x.texto : '') }); }
     const tit = resBloques(iaLimpia((p0.resIA || {}).txt || '', iaQuitar(p0))).filter(s => norm(s.t) === norm(RES_T[0])).flatMap(s => s.l).map(l => l.replace(/==\w\w:|==|\*\*/g, '').split(':')[0].trim()).filter(Boolean).slice(-60).join('\n');
     const r = await iaGemini({ pac: p0, ocr, sistema: RES_REGLAS.replace('{HOY}', dmy(hoyISO())) + 'TAREA: lee los DOCUMENTOS y extrae solo las entradas nuevas para las secciones PROTOCOLO y LABORATORIOS con esas reglas. Si un documento trae varias fechas de laboratorio, una entrada por fecha. No escribas nombre del paciente, expediente, CURP ni teléfonos. No repitas lo que ya está en el resumen:\n' + (tit || '(nada)') + '\n\nDevuelve SOLO JSON: {"protocolo":[{"fecha":"DD.MM.AA","tipo":"cirugia|quimioterapia|radioterapia|patologia|endoscopia|imagen|marcador|valoracion","titulo":"NOMBRE DEL ESTUDIO EN MAYÚSCULAS","texto":"conclusión y hallazgos relevantes"}],"laboratorios":[{"fecha":"DD.MM.AA","valores":"Hb **9.1** Hto 35 Plt 180"}]}', temp: 0.1, json: true, parts });
-    let o; try { o = JSON.parse(r.texto.replace(/^\s*```\w*\s*|\s*```\s*$/g, '')); } catch (_) { throw new Error('Gemini no devolvió datos legibles. Inténtalo de nuevo.'); }
+    let o; try { o = JSON.parse(r.texto.replace(/^\s*```\w*\s*|\s*```\s*$/g, '')); } catch (_) { throw new Error(iaNom() + ' no devolvió datos legibles. Inténtalo de nuevo.'); }
     const un = v => String(v == null ? '' : v).replace(/\s*\n\s*/g, ' ').trim(), sinF = [], F = e => { const f = parseDMY(e.fecha); if (!f) sinF.push(e); return f; };
     const prot = [].concat(o.protocolo || []).map(e => ({ f: F(e), tipo: un(e.tipo), titulo: un(e.titulo).replace(/[*=:]+/g, '').toUpperCase(), texto: un(e.texto).replace(/==/g, '') })).filter(e => e.f && e.titulo && e.texto), labs = [].concat(o.laboratorios || []).map(e => ({ f: F(e), valores: un(e.valores).replace(/==/g, '') })).filter(e => e.f && e.valores);
     if (!prot.length && !labs.length) { toast(sinF.length ? 'Los documentos no traen fecha legible: no se agregó nada al resumen.' : 'No se encontraron datos clínicos en los documentos.', 'warn'); return; }
@@ -4750,7 +4756,7 @@ const PERFIL_F = [['nombre', 'Nombre para el membrete', 'DR. NOMBRE APELLIDOS', 
 /* v1.76 · Configuración por apartados: [grupo, [[clave, nombre, icono, qué hay]]] */
 const CFG_SEC = [
   ['Tus documentos', [['perfil', 'Perfil y membrete', 'user', 'Nombre, cédulas y datos impresos'], ['firma', 'Firma', 'sign', 'La que sale al imprimir'], ['sedes', 'Lugares de trabajo', 'pin', 'Hospitales y consultorios'], ['rx', 'Recetas', 'receta', 'Formato y textos frecuentes']]],
-  ['Tu trabajo', [['age', 'Agenda y recordatorios', 'cal', 'Google Calendar y mensajes'], ['hon', 'Honorarios y aseguradoras', 'escudo', 'Precios, RFC y convenios'], ['ia', 'Inteligencia artificial', 'chip', 'Llave y modelo de Gemini']]],
+  ['Tu trabajo', [['age', 'Agenda y recordatorios', 'cal', 'Google Calendar y mensajes'], ['hon', 'Honorarios y aseguradoras', 'escudo', 'Precios, RFC y convenios'], ['ia', 'Inteligencia artificial', 'chip', 'Gemini o Claude, modelo y privacidad']]],
   ['Seguridad', [['acc', 'Acceso y versión', 'lock', 'Quién entra y qué versión usas'], ['bit', 'Bitácora', 'list', 'Accesos y cambios'], ['err', 'Errores', 'warn', 'Fallas registradas']]]
 ];
 function pnCfg() {
@@ -4963,12 +4969,12 @@ function verAviso(ini) {
 }
 
 /* =====================================================================
-   v1.03 · ENTRADA RÁPIDA E INTELIGENCIA ARTIFICIAL (Gemini con llave propia)
+   v1.03 · ENTRADA RÁPIDA E INTELIGENCIA ARTIFICIAL (Gemini, con la llave en el servidor)
    · La sesión (solo perfil, lugares y preferencias; nunca pacientes) se guarda en este equipo:
      al abrir se entra directo y los pacientes llegan detrás, sin la pantalla «Conectando…».
    · Si la ventana automática de Google no termina de cargar en 10 s, se cierra sola y queda el botón.
-   · La llave de Gemini se guarda SOLO en este dispositivo (localStorage). Nunca va al servidor ni al repositorio.
-     Las llamadas van directo del dispositivo a Gemini: no gastan conexiones del servidor.
+   · v1.87 · La llave de Gemini vive SOLO en el servidor (propiedad GEMINI_KEY del Apps Script). Nunca llega al navegador ni al repositorio.
+     Cada solicitud de IA pasa por dcIa, que exige la sesión del titular, y gasta una conexión del servidor (máximo 3 si Google está saturado).
    ===================================================================== */
 const SES_K = 'jcf-ses';
 function sesGuardar(s) { try { const o = Object.assign({}, s); delete o.pase; delete o.paseExp; localStorage.setItem(SES_K, JSON.stringify({ ts: Date.now(), s: o })); } catch (_) { } }
@@ -5026,83 +5032,57 @@ function gsiVigila(id) {
 }
 
 /* ---------- Gemini ---------- */
-const IA_K = 'jcf-gemini';
-const IA_MODELOS = [['auto', 'Automático (como HJM)'], ['gemini-flash-latest', 'Más fiel (Flash, lento)']];
-/* v1.22 · misma cadena que HJM (Codigo.gs 189–199, medida el 18.12.26): Helium con razonamiento mínimo y luego los Flash-Lite.
-   Un modelo saturado (5xx o sin respuesta) o un Helium que tardó más de 12 s se salta 10 minutos en este equipo. Máximo 3 llamadas por solicitud. */
-const IA_CADENA = ['gemini-helium', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest'];
-const IA_PENSAR = { 'gemini-helium': 'minimal' }, IA_LENTO_MS = 12000, IA_MAX = 3;
-const iaSat = { lee: () => { try { return JSON.parse(localStorage.getItem('jcf-gm-sat') || '{}') || {}; } catch (_) { return {}; } },
-  pon: m => { try { const o = iaSat.lee(); o[m] = Date.now() + 600000; localStorage.setItem('jcf-gm-sat', JSON.stringify(o)); } catch (_) { } } };
-const iaCfgLee = () => { try { return JSON.parse(localStorage.getItem(IA_K) || '{}') || {}; } catch (_) { return {}; } };
-const iaCfgPon = o => { try { localStorage.setItem(IA_K, JSON.stringify(Object.assign(iaCfgLee(), o))); } catch (_) { } };
-const iaLista = () => !!iaCfgLee().key;
+const IA_K = 'jcf-gemini';   // llave que guardaban las versiones anteriores; solo se lee para mudarla y borrarla
+/* Modelos por proveedor: [clave, nombre]. El orden de respaldo y los límites de espera están en el servidor (Codigo.gs). */
+const IA_PROV = {
+  gemini: { n: 'Gemini', de: 'Google', prop: 'GEMINI_KEY', pref: 'iaMod', mods: [['', 'Automático (como HJM)'], ['gemini-flash-latest', 'Más fiel (Flash, lento)']] },
+  claude: { n: 'Claude', de: 'Anthropic', prop: 'CLAUDE_KEY', pref: 'iaModC', mods: [['', 'Opus 5.6 (el más capaz)'], ['claude-sonnet-5-6', 'Sonnet 5.6 (más rápido, mitad de costo)'], ['claude-haiku-5-5', 'Haiku 5.5 (el más económico)']] }
+};
+const iaProv = () => prefsJ().iaProv === 'claude' ? 'claude' : 'gemini', iaNom = () => IA_PROV[iaProv()].n;
+/* S.ses.ia = { gemini, claude }: qué llaves tiene el servidor (solo sí o no). Sin el dato se intenta y el servidor contesta. */
+const iaLista = pv => !!S.ses && !(S.ses.ia && S.ses.ia[pv || iaProv()] === false);
+/* v1.87 · Mudanza única: si este equipo traía la llave y el servidor aún no tiene, se la entrega; después se borra de aquí. */
+async function iaMudaLlave() {
+  let o = null; try { o = JSON.parse(localStorage.getItem(IA_K) || 'null'); localStorage.removeItem('jcf-gm-sat'); } catch (_) { }
+  if (!o || !S.ses || !S.ses.ia || QRS.on) return;
+  const quita = () => { try { localStorage.removeItem(IA_K); } catch (_) { } };
+  if (S.ses.ia.gemini || !o.key) return quita();
+  try { await call('dcIaLlave', o.key); S.ses.ia.gemini = true; sesGuardar(S.ses); quita(); toast('Tu llave de Gemini ya quedó en el servidor: sirve en todos tus equipos', 'ok'); if ($('#iaProbar')) pnCfg(); }
+  catch (e) { if (e.code === 'iakey') quita(); }
+}
 /* Logo de Gemini (estrella de cuatro puntas) para los botones de IA */
 /* Llamada a Gemini. parts: [{ text }, { inline_data: { mime_type, data } }]. Reintenta con otro modelo si el elegido no responde. */
 /* pac: paciente del que se habla (obligatorio si va texto clínico) · tapado: las imágenes ya se revisaron con los datos tapados · ocr: el texto viene de lectura automática */
-async function iaGemini({ sistema, parts, temp = 0.3, json = false, señal, pac, tapado, ocr, prueba }) {
+async function iaGemini({ sistema, parts, temp = 0.3, json = false, señal, pac, tapado, ocr, prueba, prov }) {
   if (!prueba && !pac && !parts.some(x => x.inline_data && /^audio/.test(x.inline_data.mime_type))) throw new Error('No se envió: falta el paciente para quitar sus datos.');
   if (!tapado && parts.some(x => x.inline_data && !/^audio/.test(x.inline_data.mime_type))) throw new Error('No se envió: la imagen puede traer datos del paciente.');
   const DP = prueba ? null : iaDepura(pac, { ocr });
   if (DP) { parts = parts.map(x => x.text != null ? { text: DP.quita(x.text) } : x); if (DP.claves.length) sistema = (sistema || '') + '\n\nLos códigos como [[N1]] son nombres de médicos u hospitales retirados por privacidad: si corresponde escribirlos, cópialos exactamente igual. «[dato retirado]» no se escribe nunca.'; else sistema = (sistema || '') + '\n\nNunca escribas «[dato retirado]».'; }
-  const cf = iaCfgLee(); if (!cf.key) throw Object.assign(new Error('Falta tu llave de Gemini: Panel › Configuración › Inteligencia artificial.'), { code: 'iakey' });
-  const pref = cf.modelo && cf.modelo !== 'auto' && cf.modelo !== 'gemini-3.5-flash-lite' ? cf.modelo : '';
-  const base = (pref ? [pref] : []).concat(IA_CADENA).filter((m, i, a) => a.indexOf(m) === i), sat = iaSat.lee(), ya = Date.now();
-  const vivos = base.filter(m => !(sat[m] > ya)), modelos = (vivos.length ? vivos.concat(base.filter(m => sat[m] > ya)) : base).slice(0, IA_MAX);
-  let ult = null;
-  for (let k = 0; k < modelos.length; k++) {
-    const m = modelos[k], gc = { temperature: temp }, t0 = Date.now();
-    if (json) gc.responseMimeType = 'application/json';
-    if (IA_PENSAR[m]) gc.thinkingConfig = { thinkingLevel: IA_PENSAR[m] };
-    let r, j;
-    try {
-      r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cf.key }, credentials: 'omit', signal: señal,
-        body: JSON.stringify({ system_instruction: sistema ? { parts: [{ text: sistema }] } : undefined, contents: [{ role: 'user', parts }], generationConfig: gc }) });
-      j = await r.json().catch(() => ({}));
-    } catch (e) { if (e.name === 'AbortError') throw e; ult = new Error('Sin conexión con Gemini. Revisa tu internet.'); if (navigator.onLine !== false) iaSat.pon(m); continue; }
-    if (r.ok) {
-      const c = (j.candidates || [])[0] || {}, t = ((c.content || {}).parts || []).filter(x => !x.thought).map(x => x.text || '').join('').trim();
-      if (t) { if (k === 0 && m === IA_CADENA[0] && modelos.length > 1 && Date.now() - t0 > IA_LENTO_MS) iaSat.pon(m); return { texto: DP ? DP.vuelve(t) : t, modelo: m, tokens: (j.usageMetadata || {}).totalTokenCount || 0 }; }
-      ult = new Error(c.finishReason === 'SAFETY' ? 'Gemini no quiso responder a este contenido.' : 'Gemini respondió vacío.'); continue;
-    }
-    const msg = (j.error && j.error.message) || '';
-    if (r.status >= 500) iaSat.pon(m);
-    const noModelo = r.status === 404 || (r.status === 400 && /not found|not supported|is not available|unknown model|invalid model|no longer available|thinking/i.test(msg) && !/API key|API_KEY|mime/i.test(msg));
-    if (noModelo) { iaSat.pon(m); ult = new Error('Modelo no disponible: ' + m); continue; }
-    if (r.status === 400 && /API key|API_KEY/i.test(msg) || r.status === 401 || r.status === 403) throw Object.assign(new Error('Gemini rechazó la llave. Revisa que esté bien copiada (Panel › Configuración › Inteligencia artificial).'), { code: 'iakey' });
-    if (r.status === 429) ult = new Error('Se agotó el límite de uso de tu llave de Gemini por ahora. Intenta en unos minutos.');
-    else ult = Object.assign(new Error('Gemini no respondió (' + r.status + '). ' + msg.slice(0, 140)), { st: r.status });
-    if (r.status === 400) throw ult;
-    if (r.status >= 500 && k < modelos.length - 1) await sleep(k === 0 ? 1500 : 3000);
-  }
-  throw ult || new Error('Gemini no respondió.');
+  const pv = prov || (parts.some(x => x.inline_data && /^audio/.test(x.inline_data.mime_type)) ? 'gemini' : iaProv());   // la API de Claude no recibe audio: el dictado va siempre a Gemini
+  const r = await callCon(señal, 'dcIa', { prov: pv, sistema: sistema || '', parts, temp, json: !!json, modelo: prefsJ()[IA_PROV[pv].pref] || '' });
+  if (!r || r.error) { if (r && r.falta && S.ses && S.ses.ia) S.ses.ia[pv] = false; throw Object.assign(new Error((r && r.error) || IA_PROV[pv].n + ' no respondió.'), r && r.code ? { code: r.code, st: r.st } : { st: r && r.st }); }
+  return { texto: DP ? DP.vuelve(r.texto) : r.texto, modelo: r.modelo, tokens: r.tokens || 0 };
 }
 function iaCfg(C) {
-  const cf = iaCfgLee(), tiene = !!cf.key;
-  C.innerHTML = `<div class="panel-sec"><h5 style="display:flex;align-items:center;gap:8px">${gmIco()}Gemini con tu propia llave</h5>
-    <p class="muted" style="font-size:12.5px;margin:-4px 0 12px">Pega tu llave de la API de Gemini. Se guarda <b>solo en este dispositivo</b> (no va al servidor ni a GitHub); en cada equipo donde uses la app la pegas una vez. Consíguela gratis en <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">Google AI Studio</a>.</p>
-    <div class="grid"><div class="f s4"><label>Llave de la API</label><input id="iaKey" type="password" autocomplete="off" spellcheck="false" placeholder="${tiene ? 'Guardada · •••• ' + esc(cf.key.slice(-4)) : 'AIza…'}"></div>
-    <div class="f s2"><label>Modelo</label><select id="iaMod">${IA_MODELOS.map(([k, l]) => `<option value="${k}"${(cf.modelo || IA_MODELOS[0][0]) === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div></div>
-    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="iaSave">${ic('save')}Guardar y probar</button>${tiene ? `<button class="btn danger" id="iaDel">Quitar llave de este equipo</button>` : ''}<span id="iaSt" class="muted" style="font-size:12.5px;align-self:center">${tiene ? 'Llave guardada en este equipo.' : 'Sin llave: los botones de IA te pedirán una.'}</span></div></div>
-    <div class="panel-sec"><h5>Privacidad y consumo</h5><p class="muted" style="font-size:12.5px;margin:0">Todo texto pasa por un filtro en este equipo antes de salir: se quitan nombre, responsable, CURP, RFC, NSS, expediente, domicilio, teléfonos, correo y fecha de nacimiento (van la edad y el sexo). Los nombres de médicos y hospitales se cambian por claves y regresan a su lugar aquí. <b>Las fotos y los PDF no se envían</b>: los lee el lector de este equipo y sale solo el texto. La excepción es la letra a mano: ves la hoja, tapas lo que haga falta y tú decides enviarla. En el dictado sale tu voz, así que no digas el nombre del paciente. Se usa una llamada por nota, resumen, dictado o transcripción. Con la llave gratuita Google puede usar lo enviado para mejorar sus productos; con la facturación activada, no. Las condiciones de Google no permiten usar Gemini como apoyo en la práctica clínica, aun sin datos del paciente: revisa y decide tú cada texto.</p></div>`;
-  $('#iaMod').onchange = e => { iaCfgPon({ modelo: e.target.value }); toast('Modelo guardado', 'ok'); };
-  $('#iaSave').onclick = async () => {
-    const k = $('#iaKey').value.replace(/[\s\u200b\u00a0"'«»]+/g, ''), st = $('#iaSt');
-    if (k && !/^\S{20,300}$/.test(k)) { $('#iaSt').textContent = 'Esa llave no parece completa: cópiala otra vez, sin espacios.'; toast('Esa llave no parece completa', 'warn'); return; }
-    if (!k && !tiene) { toast('Pega tu llave primero', 'warn'); return; }
-    const prev = iaCfgLee().key; if (k) iaCfgPon({ key: k, modelo: $('#iaMod').value });
-    $('#iaSave').disabled = true; st.textContent = 'Probando con Gemini…';
-    try { const r = await iaGemini({ parts: [{ text: 'Responde solo: OK' }], temp: 0, prueba: true }); toast('Llave de Gemini lista', 'ok'); if (k) iaCfg(C); const s2 = $('#iaSt'); if (s2) s2.textContent = '✓ Funciona (' + r.modelo + ').'; }
-    catch (e) { if (k && e.code === 'iakey') { if (prev) iaCfgPon({ key: prev }); else { const o = iaCfgLee(); delete o.key; localStorage.setItem(IA_K, JSON.stringify(o)); } } st.textContent = e.message; toast(e.message, 'bad'); }
-    finally { const b = $('#iaSave'); if (b) b.disabled = false; }
+  const pv = iaProv(), P = IA_PROV[pv], hay = iaLista(pv), mod = prefsJ()[P.pref] || '', dicta = pv === 'claude' ? (iaLista('gemini') ? ' El dictado por voz sigue con Gemini, porque Claude no recibe audio.' : ' El dictado por voz necesita además la llave de Gemini, porque Claude no recibe audio.') : '';
+  C.innerHTML = `<div class="panel-sec"><h5>Qué inteligencia artificial usar</h5>
+    <div class="ia-sel" role="radiogroup" aria-label="Inteligencia artificial">${Object.keys(IA_PROV).map(k => `<button type="button" role="radio" class="ia-op ia-${k}${k === pv ? ' on' : ''}" aria-checked="${k === pv}" data-iapv="${k}">${iaIco(k)}<span><b>${IA_PROV[k].n}</b><small>${iaLista(k) ? 'Llave lista' : 'Falta la llave'}</small></span></button>`).join('')}</div>
+    <p class="muted" style="font-size:12.5px;margin:12px 0">${hay ? `La llave de ${P.n} está en tu servidor de Apps Script y sirve en todos tus equipos.` : `Falta la llave de ${P.n}. En Apps Script abre el proyecto <b>ExpedienteJCF</b> › Configuración del proyecto › Propiedades de la secuencia de comandos, agrega la propiedad <b>${P.prop}</b> y pega ahí tu llave. Se hace una sola vez.`}${dicta} <a href="https://script.google.com/home" target="_blank" rel="noopener">Abrir Apps Script</a></p>
+    <div class="grid"><div class="f s3"><label for="iaMod">Modelo de ${P.n}</label><select id="iaMod">${P.mods.map(([k, l]) => `<option value="${k}"${mod === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div></div>
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="iaProbar">Probar ${P.n}</button><span id="iaSt" class="muted" role="status" style="font-size:12.5px;align-self:center"></span></div></div>
+    <div class="panel-sec"><h5>Privacidad y consumo</h5><p class="muted" style="font-size:12.5px;margin:0">Todo texto pasa por un filtro en este equipo antes de salir: se quitan nombre, responsable, CURP, RFC, NSS, expediente, domicilio, teléfonos, correo y fecha de nacimiento (van la edad y el sexo). Los nombres de médicos y hospitales se cambian por claves y regresan a su lugar aquí. <b>Las fotos y los PDF no se envían</b>: los lee el lector de este equipo y sale solo el texto. La excepción es la letra a mano: ves la hoja, tapas lo que haga falta y tú decides enviarla. En el dictado sale tu voz, así que no digas el nombre del paciente. Todo pasa por tu servidor de Apps Script, que no guarda lo enviado. Se usa una llamada por nota, resumen, dictado o transcripción. ${pv === 'claude' ? 'Claude se cobra por uso en tu cuenta de Anthropic, aparte de tu suscripción de Claude. Opus 5.6 exige que Anthropic conserve lo enviado hasta 30 días.' : 'Con la llave gratuita Google puede usar lo enviado para mejorar sus productos; con la facturación activada, no. Las condiciones de Google no permiten usar Gemini como apoyo en la práctica clínica, aun sin datos del paciente.'} Revisa y decide tú cada texto.</p></div>`;
+  $$('[data-iapv]', C).forEach(b => b.onclick = async () => { if (b.dataset.iapv === iaProv()) return; $$('[data-iapv]', C).forEach(x => x.disabled = true); if (await cfgGuardar({ prefs: Object.assign({}, prefsJ(), { iaProv: b.dataset.iapv }) })) sesGuardar(S.ses); else iaCfg(C); });
+  $('#iaMod').onchange = async e => { if (await cfgGuardar({ prefs: Object.assign({}, prefsJ(), { [P.pref]: e.target.value }) })) sesGuardar(S.ses); };
+  $('#iaProbar').onclick = async () => {
+    const b = $('#iaProbar'), st = $('#iaSt'); b.disabled = true; st.textContent = 'Probando con ' + P.n + '…';
+    try { const r = await iaGemini({ parts: [{ text: 'Responde solo: OK' }], temp: 0, prueba: true, prov: pv }); if (S.ses.ia && !S.ses.ia[pv]) { S.ses.ia[pv] = true; sesGuardar(S.ses); iaCfg(C); } const s2 = $('#iaSt'); if (s2) s2.textContent = '✓ Funciona (' + r.modelo + ').'; }
+    catch (e) { st.textContent = e.message; } finally { b.disabled = false; }
   };
-  if ($('#iaDel')) $('#iaDel').onclick = async () => { if (!await ask({ title: 'Quitar llave', text: 'Se borra la llave de Gemini de este equipo. Los demás equipos no cambian.', ok: 'Quitar', danger: true })) return; const o = iaCfgLee(); delete o.key; localStorage.setItem(IA_K, JSON.stringify(o)); toast('Llave quitada', 'ok'); iaCfg(C); };
 }
-/* Pide la llave si falta: abre la sección de Configuración. Devuelve true si ya hay llave. */
-function iaAsegurar() {
-  if (iaLista()) return true;
-  toast('Primero pega tu llave de Gemini', 'warn');
+/* Si el servidor no tiene llave, abre la sección de Configuración que dice cómo ponerla. Devuelve true si ya hay llave. */
+function iaAsegurar(pv) {
+  if (iaLista(pv)) return true;
+  toast('Falta la llave de ' + IA_PROV[pv || iaProv()].n + ' en el servidor', 'warn');
   PN.tab = 'cfg'; PN.cfg = 'ia'; pintaPanel(); openDlg($('#dlgPanel'));
   return false;
 }
@@ -5455,7 +5435,7 @@ async function resumenIA(pid) {
     R.innerHTML = `<div class="dlg-h vh"><span class="vh-i">${gmIco()}</span><div class="t"><b class="vh-t">${esc(nombreDe(dd))}</b><small class="vh-s">${['Resumen', dd.fnac ? 'FN ' + dmy(dd.fnac) + ' (' + esc(edad(dd.fnac)) + ')' : '', hh.activo && hh.cama ? 'Cama ' + esc(hh.cama) : ''].filter(Boolean).join(' · ')}</small></div>
       <div class="vh-a">${edit ? '' : `<button type="button" class="vb" data-r="files">${ic('arch')}<span>Archivos</span></button>${ui ? `<button type="button" class="vb" data-r="abx" title="Antibióticos y nutrición parenteral">${ABX_IC}<span>Antibióticos</span></button><button type="button" class="vb" data-r="ind" title="Últimas indicaciones: ${dmy(ui.fecha)} ${esc(ui.hora || '')}">${ic('indic')}<span>Indicaciones</span></button>` : ''}`}</div><button type="button" class="vh-x" data-r="x" aria-label="Cerrar">${VH_X}</button></div>
       <div class="dlg-b">${edit ? `<textarea class="res-ta" id="resTa">${esc(r.txt || '')}</textarea>` : r.txt ? `<div class="res-doc">${iaMd(r.txt)}</div><div class="res-meta">Actualizado ${new Date(r.ts).toLocaleString('es-MX')}${r.modelo ? ' · ' + esc(r.modelo) : ''}. Revísalo: la IA puede equivocarse.</div>`
-        : `<div class="empty"><b>Aún no hay resumen</b>Toca «Generar con IA»: Gemini lo arma con la hoja de datos, las notas y los archivos transcritos del paciente (sin su nombre ni datos de contacto).</div>`}</div>
+        : `<div class="empty"><b>Aún no hay resumen</b>Toca «Generar con IA»: ${iaNom()} lo arma con la hoja de datos, las notas y los archivos transcritos del paciente (sin su nombre ni datos de contacto).</div>`}</div>
       <div class="dlg-f">${edit ? `<button class="btn" data-r="cancel">Cancelar</button><button class="btn pri" data-r="save">${ic('save')}Guardar</button>`
         : `<button class="btn" data-r="add" style="margin-right:auto">${ic('plus')}Agregar</button>${r.txt ? `<button class="btn" data-r="copy">${ic('copy')}Copiar</button><button class="btn" data-r="edit">${ic('edit')}Editar</button>` : ''}<button class="btn ia" data-r="gen">${gmIco()}${r.txt ? 'Actualizar con IA' : 'Generar con IA'}</button>`}</div>`;
   };
@@ -5534,8 +5514,15 @@ const IA_ED = { undo: null };
 /* Botón «Generar nota» como en HJM: en la barra de herramientas del mismo campo donde se escribe */
 let GM_N = 0;
 /* Logo de Gemini como el de HJM (rojo arriba, amarillo izq., verde abajo, azul der.) */
-const gmIco = () => { const g = 'gm' + (++GM_N); return '<svg class="gm-ico" viewBox="0 0 24 24" aria-hidden="true" shape-rendering="geometricPrecision"><defs><clipPath id="' + g + 'c"><path d="M12 .5C13.2 5.2 18.8 10.8 23.5 12 18.8 13.2 13.2 18.8 12 23.5 10.8 18.8 5.2 13.2 .5 12 5.2 10.8 10.8 5.2 12 .5Z"/></clipPath><filter id="' + g + 'f" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2"/></filter></defs><g clip-path="url(#' + g + 'c)"><rect width="24" height="24" fill="#3186FF"/><g filter="url(#' + g + 'f)"><path d="M3 -3H21L11 10Z" fill="#F84645"/><path d="M-3 3V21L10 12Z" fill="#F8BD14"/><path d="M3 27H21L11 14Z" fill="#10B866"/><circle cx="6" cy="6" r="3.5" fill="#F27D2E"/><circle cx="6" cy="18" r="3.5" fill="#8CC63F"/></g></g></svg>'; };
-const GM_BTN = (lbl, attr) => `<button type="button" class="gm-gen" ${attr} title="Redacta con Gemini a partir de lo escrito y del expediente (sin nombre ni datos de contacto)">${gmIco()}<span>${lbl}</span></button>`;
+const gmIcoG = () => { const g = 'gm' + (++GM_N); return '<svg class="gm-ico" viewBox="0 0 24 24" aria-hidden="true" shape-rendering="geometricPrecision"><defs><clipPath id="' + g + 'c"><path d="M12 .5C13.2 5.2 18.8 10.8 23.5 12 18.8 13.2 13.2 18.8 12 23.5 10.8 18.8 5.2 13.2 .5 12 5.2 10.8 10.8 5.2 12 .5Z"/></clipPath><filter id="' + g + 'f" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2"/></filter></defs><g clip-path="url(#' + g + 'c)"><rect width="24" height="24" fill="#3186FF"/><g filter="url(#' + g + 'f)"><path d="M3 -3H21L11 10Z" fill="#F84645"/><path d="M-3 3V21L10 12Z" fill="#F8BD14"/><path d="M3 27H21L11 14Z" fill="#10B866"/><circle cx="6" cy="6" r="3.5" fill="#F27D2E"/><circle cx="6" cy="18" r="3.5" fill="#8CC63F"/></g></g></svg>'; };
+/* v1.87 · Logo de Claude y el que toca según lo elegido en Configuración. La clase dice de quién es, para poder cambiarlo sin repintar la ventana */
+const clIco = () => '<svg class="gm-ico cl-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="#D97757" d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></svg>';
+const iaIco = k => k === 'claude' ? clIco() : gmIcoG(), gmIco = () => iaIco(iaProv());
+function iaPinta() {
+  const c = iaProv() === 'claude'; document.documentElement.classList.toggle('ia-claude', c);
+  $$('svg.gm-ico').forEach(x => { if (x.classList.contains('cl-ico') !== c && !x.closest('.ia-op')) x.outerHTML = gmIco(); });
+}
+const GM_BTN = (lbl, attr) => `<button type="button" class="gm-gen" ${attr} title="Redacta con ${iaNom()} a partir de lo escrito y del expediente (sin nombre ni datos de contacto)">${gmIco()}<span>${lbl}</span></button>`;
 const GM_UNDO = attr => `<button type="button" class="gm-undo" ${attr} title="Recuperar el texto anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Deshacer</span></button>`;
 function iaEditorBox() {
   const d = D.doc; if (!d || D.ro || d.est === 'anulado' || !(d.tipo === 'nota' || d.tipo === 'alta')) return;
@@ -5601,7 +5588,7 @@ async function iaGenerar(b) {
     IA_ED.undo = { id: d.id, c: clone(d.c) };
     if (alta) {
       let o; try { o = JSON.parse(out); } catch (_) { const m = out.match(/\{[\s\S]*\}/); o = m ? JSON.parse(m[0]) : null; }
-      if (!o) throw new Error('Gemini no devolvió la nota de alta completa. Vuelve a intentar.');
+      if (!o) throw new Error(iaNom() + ' no devolvió la nota de alta completa. Vuelve a intentar.');
       ['dxIng', 'dxEgr', 'resumen', 'indic', 'cita'].forEach(k => { const v = String(o[k] || '').replace(/\*\*/g, '').trim(); if (v) d.c[k] = k === 'dxIng' || k === 'dxEgr' ? v.toUpperCase() : v; });
     } else {
       if (pp) out = out.replace(/^\s*(\*\*)?\s*NOTA (PRE|POST)OPERATORIA\s*(\*\*)?\s*\n+/i, '').replace(/^#+\s*/gm, '');
@@ -5609,7 +5596,7 @@ async function iaGenerar(b) {
       d.c.txt = out;
     }
     refrescaForm(); leerForm(); marcar();
-    toast((pp ? 'Nota completada' : 'Nota redactada') + ' con Gemini · revísala antes de guardar', 'ok');
+    toast((pp ? 'Nota completada' : 'Nota redactada') + ' con ' + iaNom() + ' · revísala antes de guardar', 'ok');
   } catch (er) { toast(er.message, 'bad'); b.disabled = false; b.classList.remove('busy'); b.innerHTML = lbl; }
 }
 (function () {
@@ -5622,10 +5609,16 @@ async function iaGenerar(b) {
 .ia-a{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}.ia-a .grow{flex:1}.ia-a small{font-size:11.5px}
 .gm-gen,.gm-undo{display:inline-flex!important;align-items:center;gap:6px;white-space:nowrap;font-weight:700!important;cursor:pointer;height:32px;padding:0 12px!important;border-radius:9px!important;font-size:13px}
 .gm-gen{margin-left:auto}
+/* v1.87 · con Claude elegido, el mismo botón con sus colores */
+.ia-sel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:460px}.ia-op{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 14px;border-radius:12px;border:1.5px solid #D3DAE4;background:#fff;cursor:pointer;text-align:left;font:inherit;color:#344054}.ia-op svg{width:24px;height:24px;flex:none}.ia-op b{display:block;font-size:14.5px}.ia-op small{color:var(--mute);font-size:12px}.ia-op:disabled{opacity:.7;cursor:progress}
+.ia-op.on{border-color:transparent;box-shadow:0 1px 4px rgba(16,24,40,.12)}.ia-op.ia-gemini.on{background:linear-gradient(#fff,#fff) padding-box,linear-gradient(110deg,#F0464A,#9B72CB,#3186FF) border-box}.ia-op.ia-claude.on{background:linear-gradient(#FFFCFA,#FFFCFA) padding-box,linear-gradient(110deg,#D97757,#E8A88F,#C15F3C) border-box}
 /* v1.36 · Todos los botones de IA con el marco de HJM (rojo, morado, azul); trabajando, el fondo se anima */
 .gm-gen,.btn.ia{background:linear-gradient(#fff,#fff) padding-box,linear-gradient(110deg,#F0464A,#9B72CB,#3186FF) border-box!important;border:1.5px solid transparent!important;color:#1F3B73!important}
 .gm-gen:hover,.btn.ia:hover{background:linear-gradient(#F6F8FC,#F6F8FC) padding-box,linear-gradient(110deg,#F0464A,#9B72CB,#3186FF) border-box!important}
 .gm-gen.busy,.btn.ia.busy{background:linear-gradient(110deg,#EAF2FF,#FFF7DA,#FFE6E7,#E7F7EE,#EAF2FF) padding-box,linear-gradient(110deg,#33B76C,#E2C028,#F0464A,#3186FF) border-box!important;background-size:300% 100%,100% 100%!important;animation:gmFillBg 1.6s linear infinite}
+html.ia-claude .gm-gen,html.ia-claude .btn.ia{background:linear-gradient(#fff,#fff) padding-box,linear-gradient(110deg,#D97757,#E8A88F,#C15F3C) border-box!important;color:#7A3B22!important}
+html.ia-claude .gm-gen:hover,html.ia-claude .btn.ia:hover{background:linear-gradient(#FDF7F3,#FDF7F3) padding-box,linear-gradient(110deg,#D97757,#E8A88F,#C15F3C) border-box!important}
+html.ia-claude .gm-gen.busy,html.ia-claude .btn.ia.busy{background:linear-gradient(110deg,#FDF1EB,#FBE3D8,#FFF8F2,#FDF1EB) padding-box,linear-gradient(110deg,#D97757,#E8A88F,#C15F3C) border-box!important;background-size:300% 100%,100% 100%!important}
 @keyframes gmFillBg{to{background-position:-300% 0,0 0}}@media (prefers-reduced-motion:reduce){.gm-gen.busy,.btn.ia.busy{animation:none}}
 .gm-gen:disabled,.btn.ia:disabled{opacity:.85;cursor:progress}.btn.ia.busy svg{animation:gmSpin 1.4s linear infinite}.gm-gen svg{width:16px;height:16px;flex:none}.gm-gen.busy svg{animation:gmSpin 1.4s linear infinite}@keyframes gmSpin{to{transform:rotate(360deg)}}
 .gm-undo{background:#fff!important;border:1px solid #D0D5DD!important;color:#344054!important}.gm-undo svg{width:14px;height:14px}
@@ -5790,7 +5783,7 @@ window.addEventListener('click', e => {
   if (!q('#dcForm .dic-b')) return;
   e.preventDefault(); e.stopPropagation();
   const g = $('#dcForm .gm-gen[data-ia="gen"]'); if (!D.doc || D.ro || (g && g.classList.contains('busy'))) return;
-  if (!DIC.estado() && !iaAsegurar()) return;
+  if (!DIC.estado() && !iaAsegurar('gemini')) return;
   const ta = dicTa(); if (!ta) return; DIC.toca({ id: D.doc.id, pid: D.pac.id, v: ta.value, pos: ta._dic ? ta.selectionEnd : null });
 }, true);
 { const _pe = pintaEditor; pintaEditor = function () { const r = _pe.apply(this, arguments); try { dicBtn(); } catch (e) { console.error(e); } return r; }; }
@@ -6002,7 +5995,7 @@ async function consIA(b) {
     if (t('transf').toUpperCase() === 'NA') c.transf = 'NA'; else if (c.transf === 'NA') c.transf = 'SI';
     if (c.pato !== 'NO') { if (t('pato').toUpperCase() === 'NA') c.pato = 'NA'; else if (t('pato')) c.pato = 'SI'; }
     refrescaForm(); leerForm(); marcar();
-    toast('Consentimiento completado con Gemini · revísalo antes de guardar', 'ok');
+    toast('Consentimiento completado con ' + iaNom() + ' · revísalo antes de guardar', 'ok');
   } catch (er) { toast(er.message, 'bad'); b.disabled = false; b.classList.remove('busy'); b.innerHTML = lbl; }
 }
 async function consIAHosp(b) {
@@ -6025,7 +6018,7 @@ async function consIAHosp(b) {
     if (!String(c.hEst || '').trim() && t('hEst')) c.hEst = t('hEst').toUpperCase();
     if (t('transf').toUpperCase() === 'NA') c.transf = 'NA'; else if (c.transf === 'NA') c.transf = 'SI';
     refrescaForm(); leerForm(); marcar();
-    toast('Consentimiento completado con Gemini · revísalo antes de guardar', 'ok');
+    toast('Consentimiento completado con ' + iaNom() + ' · revísalo antes de guardar', 'ok');
   } catch (er) { toast(er.message, 'bad'); b.disabled = false; b.classList.remove('busy'); b.innerHTML = lbl; }
 }
 document.addEventListener('click', e => {
@@ -6113,7 +6106,7 @@ async function manoLee(cat, m, pac) {
   const re = /^[ \t]*=+\s*HOJA\s+(\d+)\s*=+[ \t]*$/gmi, ms = [], hs = q.map(() => ''); let z; while ((z = re.exec(t))) ms.push({ n: +z[1] - 1, a: z.index, b: re.lastIndex });
   if (!ms.length) { if (hs.length === 1) hs[0] = t.trim(); } else ms.forEach((x, i) => { if (x.n >= 0 && x.n < hs.length) hs[x.n] = (hs[x.n] + '\n' + t.slice(x.b, i + 1 < ms.length ? ms[i + 1].a : t.length)).trim(); });
   let n = 0; const N = m.hj.length, pg = m.pg.slice(); q.forEach((i, k) => { if (LEC.letras(hs[k]) >= 15) { pg[i] = hs[k]; n++; } else hs[k] = ''; });
-  if (!n) throw new Error('trae letra a mano y Gemini no la pudo leer.');
+  if (!n) throw new Error('trae letra a mano y ' + iaNom() + ' no la pudo leer.');
   const trans = N === 1 ? pg[0] : pg.map((x, i) => `[Hoja ${i + 1}${a.includes(i) ? hs[q.indexOf(i)] ? ' · a mano' : ' · a mano, sin transcribir' : ''}]\n${x || '(sin texto)'}`).join('\n\n');
   return { trans: trans + (m.total > N ? `\n\n[Se revisaron ${N} de ${m.total} hojas]` : ''), desc, n };
 }
@@ -6154,14 +6147,14 @@ async function archLeeLocal(fs) {
   if (!mano && LEC.letras(texto) < 40) { if (!hj.length) throw new Error('no se encontró texto en el documento.'); hj.forEach((h, i) => { hj[i] = Object.assign({ ids: [] }, h, { mano: true }); }); mano = true; }
   return { texto, fuente, mano: mano ? { fs, hj, pg, total } : null };
 }
-const TM_AVISO = 'Letra a mano transcrita con Gemini: revisa dosis, cifras y lo marcado como [ilegible].';
+const TM_AVISO = 'Letra a mano transcrita con IA: revisa dosis, cifras y lo marcado como [ilegible].';
 /* Panel de transcripción en el visor */
 function trPinta(aid) {
   const box = $('#visTr'); if (!box || box.dataset.aid !== aid) return;
   const a = ((ARQ.pac || {}).archivos || []).find(x => x.id === aid) || {}, busy = TR_ACT.has(aid);
   const puede = !a.url && TR_OK(a.mime);
   box.innerHTML = `<div class="tr-h"><b>Transcripción</b>${a.transTs ? `<small>${new Date(a.transTs).toLocaleString('es-MX')}</small>` : ''}<span class="grow"></span>${a.trans ? `<button type="button" class="btn sm" data-tr="copy">${ic('copy')}Copiar</button><button type="button" class="btn sm" data-tr="edit">${ic('edit')}Editar</button>` : ''}${puede ? `<button type="button" class="gm-gen${busy ? ' busy' : ''}" data-tr="gen"${busy || !box.dataset.ok ? ' disabled' : ''}>${gmIco()}<span>${busy ? 'Transcribiendo…' : a.trans ? 'Volver a transcribir' : 'Transcribir con IA'}</span></button>` : ''}</div>
-    ${a.trans && a.transMano ? `<div class="tr-av"><span>${TM_AVISO}</span><button type="button" class="btn sm" data-tr="ok">Ya la revisé</button></div>` : ''}${a.trans ? `<pre class="tr-t">${esc(a.trans)}</pre>` : `<p class="muted tr-v">${busy ? 'Gemini está leyendo el documento…' : puede ? 'Sin transcripción. Usa «Transcribir con IA» (fotos y PDF).' : 'Este tipo de archivo no se puede transcribir.'}</p>`}`;
+    ${a.trans && a.transMano ? `<div class="tr-av"><span>${TM_AVISO}</span><button type="button" class="btn sm" data-tr="ok">Ya la revisé</button></div>` : ''}${a.trans ? `<pre class="tr-t">${esc(a.trans)}</pre>` : `<p class="muted tr-v">${busy ? iaNom() + ' está leyendo el documento…' : puede ? 'Sin transcripción. Usa «Transcribir con IA» (fotos y PDF).' : 'Este tipo de archivo no se puede transcribir.'}</p>`}`;
 }
 (function () {
   const st = document.createElement('style');
@@ -6248,7 +6241,7 @@ document.addEventListener('click', async e => {
     if (!out) throw new Error('No llegó la receta. Vuelve a intentar.');
     RX_IA.undo = { id: d.id, k, v: d.c[k] };
     d.c[k] = out; refrescaForm(); leerForm(); marcar();
-    toast('Receta completada con Gemini · revísala antes de guardar', 'ok');
+    toast('Receta completada con ' + iaNom() + ' · revísala antes de guardar', 'ok');
   } catch (er) { toast(er.message, 'bad'); b.disabled = false; b.classList.remove('busy'); b.innerHTML = lbl; }
 }, true);
 (function () {
@@ -6506,7 +6499,7 @@ document.addEventListener('click', async e => {
     const c = { dx: (s(o.dx) || escrito).toUpperCase(), cie11: cod ? (cod + (tit ? ' · ' + tit : '')).toUpperCase() : (p.datos.cie11 || ''), etapa, etapaPor: s(o.explicacion), dxAct: dmy(hoyISO()) + ' ' + ahoraHM() };
     if (X.pac && X.pac.id === pid) { xDxGuardar(c); XDX.por = false; }
     else mutarPac(pid, x => Object.assign(x.datos, c), { accion: 'editar diagnóstico' }, p);
-    toast('Diagnóstico actualizado con Gemini · revísalo, puedes editarlo', 'ok');
+    toast('Diagnóstico actualizado con ' + iaNom() + ' · revísalo, puedes editarlo', 'ok');
   } catch (er) { toast(er.message, 'bad'); }
   finally { XDX.busy = false; const box = $('#xDx'); if (box) { box.remove(); xDxPinta(); } }
 }, true);
@@ -7963,7 +7956,7 @@ pintaXList = function () {
     if (x.k === 'arch') {
       const a = x.a, pv = xPlano(a.trans || a.ocr || '').slice(0, 220), img = /^image\//.test(a.mime || ''), ext = a.url ? 'LINK' : /pdf/.test(a.mime || '') ? 'PDF' : img ? 'FOTO' : (/\.([a-z0-9]{2,4})$/i.exec(a.nombre || '') || [])[1] || ''; let host = ''; if (a.url) try { host = new URL(a.url).hostname.replace(/^www\./, ''); } catch (_) { }
       const can = archCan(a); return `<article class="xa-row${can ? ' anul' : ''}" style="--c:${T[2]}"><span class="xa-ic">${ic(a.url ? 'link' : img ? 'imagen' : 'file')}</span><div class="xd-t" data-xav="${a.id}"><div class="xa-t"><b>${esc(a.desc || a.nombre || 'Archivo')}</b>${ext ? `<em class="xa-ext">${esc(ext.toUpperCase())}</em>` : ''}<em class="xa-kd">${esc(catDe(a.cat)[1])}</em></div>
-        <div class="xa-m"><b>${a.fecha ? dmy(a.fecha) : 'Sin fecha'}</b>${host ? `<span>${esc(host)}</span>` : a.size ? `<span>${tam(a.size)}</span>` : ''}${can ? `<span><b class="bad-t">CANCELADO</b>: ${esc(a.borrado.motivo || '')}</span>` : ''}${a.trans && a.transMano ? '<span class="xa-ma" title="Letra a mano transcrita con Gemini">Revisa dosis y cifras</span>' : ''}</div>${pv ? `<p class="xa-pv">${esc(pv)}</p>` : ''}</div>
+        <div class="xa-m"><b>${a.fecha ? dmy(a.fecha) : 'Sin fecha'}</b>${host ? `<span>${esc(host)}</span>` : a.size ? `<span>${tam(a.size)}</span>` : ''}${can ? `<span><b class="bad-t">CANCELADO</b>: ${esc(a.borrado.motivo || '')}</span>` : ''}${a.trans && a.transMano ? '<span class="xa-ma" title="Letra a mano transcrita con IA">Revisa dosis y cifras</span>' : ''}</div>${pv ? `<p class="xa-pv">${esc(pv)}</p>` : ''}</div>
         <div class="xa-a">${a.url ? `<a class="xa-b" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">${ic('ext')}<span>Abrir</span></a>` + xB('', 'copy', 'Copiar', `data-lkcopy="${esc(a.url)}"`) : xB('', 'eye', 'Ver', `data-xav="${a.id}"`) + (!can && (img || /pdf/.test(a.mime || '')) ? xB('', 'print', 'Imprimir', `data-xap="${a.id}"`) : '')}${esMedico() ? xMas(`data-xka="${a.id}"`) : ''}</div></article>`;
     }
     const d = x.d, an = d.est === 'anulado', pv = an ? '' : xPrevia(d), tit = tituloDoc(d), lugar = sedeNom(d.sede) || (d.amb === 'hosp' ? 'Hospitalización' : 'Consulta externa');
