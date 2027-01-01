@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="application-version" content="1.88">
+<meta name="application-version" content="1.89">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Expediente clínico</title>
@@ -1010,7 +1010,7 @@ document.addEventListener('focusin',function(e){var x=e.target;if(x&&x.matches&&
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.88', APP_FECHA = '01.01.27';
+const APP_VERSION = '1.89', APP_FECHA = '01.01.27';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth 
 
@@ -2223,7 +2223,7 @@ const FMT_CAT = [
   ['Estudios', 'est', 'lab', [['lab', '', 'Laboratorio', 'lab'], ['gab', '', 'Gabinete', 'gab']]],
   ['Cirugía', 'cx', 'qx', [['nota', 'preop', 'Nota preoperatoria', 'nota'], ['consent', '', 'Consentimiento de cirugía', 'sign', { ctipo: 'CX' }], ['postqx', '', 'Nota postoperatoria', 'postqx']]],
   ['Hospitalización', 'hosp', 'bed', [['nota', 'ingreso', 'Nota de ingreso', 'nota'], ['consent', '', 'Consentimiento de hospitalización', 'sign', { ctipo: 'HOSP' }], ['nota', 'evol', 'Nota de evolución', 'nota'], ['indic', '', 'Indicaciones médicas', 'indic', { amb: 'hosp' }], ['alta', '', 'Nota de alta', 'alta']]],
-  ['Avisos y constancias', 'cons', 'lock', [['consent', '', 'Privacidad y expediente electrónico', 'lock', { ctipo: 'EXP' }], ['consent', '', 'Egreso voluntario', 'alta', { ctipo: 'EGR' }], ['consent', '', 'Aviso al Ministerio Público', 'mp', { ctipo: 'MP' }], ['consent', '', 'Urgencia sin familiar', 'warn', { ctipo: 'URG' }]]],
+  ['Avisos y constancias', 'cons', 'lock', [['consent', '', 'Egreso voluntario', 'alta', { ctipo: 'EGR' }], ['consent', '', 'Aviso al Ministerio Público', 'mp', { ctipo: 'MP' }], ['consent', '', 'Urgencia sin familiar', 'warn', { ctipo: 'URG' }]]],
   ['Aseguradoras y cobros', 'ase', 'escudo', [['consent', '', 'Informe médico', 'escudo', { ctipo: 'INF' }], ['nota', 'resumen', 'Resumen clínico', 'nota'], ['consent', '', 'Presupuesto quirúrgico', 'dinero', { ctipo: 'PRE' }], ['consent', '', 'Nota final de cobro', 'receta', { ctipo: 'NOT' }], ['@cob', 'tr', 'Trámites y reclamaciones', 'arch'], ['@cob', 'co', 'Cobros y recibos', 'dinero'], ['@cob', 'fa', 'Datos para factura', 'factura']]]
 ];
 /* v1.82 · índice completo: arriba lo de todos los días y abajo cinco apartados. La receta entra directo con el formato elegido en Configuración › Preferencias */
@@ -2231,7 +2231,7 @@ const FMT_TOP = [['nota', '', 'Nota médica', 'nota'], ['receta', '', 'Receta', 
 const FMT_IDX = [
   ['Consulta', 'con', 'nota', [['nota', 'cons1', 'Primera vez'], ['nota', 'cons2', 'Subsecuente'], ['nota', 'interc', 'Interconsulta'], ['nota', 'urg', 'Valoración de urgencias'], ['nota', 'ref', 'Referencia o traslado'], ['nota', 'agregada', 'Nota agregada']]],
   ['Cirugía', 'cx', 'qx', [['@cita', '', 'Programar cirugía'], ['nota', 'preop', 'Nota preoperatoria'], ['consent', '', 'Consentimiento de cirugía', '', { ctipo: 'CX' }], ['postqx', '', 'Nota postoperatoria'], ['nota', 'diferimiento', 'Diferir la cirugía']]],
-  ['Avisos y constancias', 'cons', 'lock', [['consent', '', 'Privacidad y expediente', '', { ctipo: 'EXP' }], ['consent', '', 'Egreso voluntario', '', { ctipo: 'EGR' }], ['consent', '', 'Aviso al Ministerio Público', '', { ctipo: 'MP' }], ['consent', '', 'Urgencia sin familiar', '', { ctipo: 'URG' }]]],
+  ['Avisos y constancias', 'cons', 'lock', [['consent', '', 'Egreso voluntario', '', { ctipo: 'EGR' }], ['consent', '', 'Aviso al Ministerio Público', '', { ctipo: 'MP' }], ['consent', '', 'Urgencia sin familiar', '', { ctipo: 'URG' }]]],
   ['Hospitalización', 'hosp', 'bed', [['nota', 'ingreso', 'Nota de ingreso'], ['consent', '', 'Consentimiento de ingreso', '', { ctipo: 'HOSP' }], ['nota', 'evol', 'Nota de evolución'], ['indic', '', 'Indicaciones médicas', '', { amb: 'hosp' }], ['nota', 'gravedad', 'Nota de gravedad'], ['nota', 'reingreso', 'Reingreso a piso'], ['alta', '', 'Nota de alta'], ['nota', 'defuncion', 'Nota de defunción']]],
   ['Aseguradoras y cobros', 'ase', 'escudo', FMT_CAT.find(g => g[1] === 'ase')[3]]
 ];
@@ -2510,7 +2510,7 @@ const GAB_PRE = [
   ['SEGD', 'SERIE ESÓFAGO-GASTRO-DUODENAL'], ['Endoscopia superior', 'PANENDOSCOPIA (ENDOSCOPIA SUPERIOR)'], ['Colonoscopia', 'COLONOSCOPIA'], ['CPRE', 'COLANGIOPANCREATOGRAFÍA RETRÓGRADA ENDOSCÓPICA (CPRE)'],
   ['Electrocardiograma', 'ELECTROCARDIOGRAMA DE 12 DERIVACIONES'], ['PET-CT', 'PET-CT CON 18F-FDG']
 ];
-const CONS_RIESGOS = 'Riesgos generales: sangrado, infección de la herida o de la cavidad, dolor, cicatrización anormal, hernia de la herida, trombosis venosa profunda, tromboembolia pulmonar, reacciones a medicamentos o a la anestesia, complicaciones cardiopulmonares y, excepcionalmente, la muerte.\nRiesgos específicos del procedimiento: lesión de órganos o estructuras vecinas (intestino, vía biliar, vasos sanguíneos), fuga o dehiscencia de suturas o anastomosis, colecciones o abscesos, íleo prolongado, necesidad de convertir a cirugía abierta o de una nueva intervención.';
+const CONS_RIESGOS = 'Riesgos generales: sangrado, infección de la herida o de la cavidad que puede llegar a ser grave, dolor, cicatrización anormal, hernia de la herida, trombosis venosa profunda, tromboembolia pulmonar, reacciones a medicamentos, a la anestesia o a los materiales e implantes que se utilicen, complicaciones cardiopulmonares, necesidad de terapia intensiva y, excepcionalmente, secuelas permanentes o la muerte.\nRiesgos específicos del procedimiento: lesión de órganos o estructuras vecinas (intestino, vía biliar, vasos sanguíneos), fuga o dehiscencia de suturas o anastomosis, colecciones o abscesos, íleo prolongado, necesidad de convertir a cirugía abierta o de una nueva intervención.';
 const CONS_BEN = 'Diagnóstico y/o tratamiento de la enfermedad, alivio de los síntomas y mejoría de la calidad de vida.';
 const SV = [['ta', 'T.A.'], ['fc', 'F.C.'], ['fr', 'F.R.'], ['temp', 'Temp.'], ['sat', 'SpO₂'], ['glu', 'Glucosa'], ['peso', 'Peso (kg)'], ['talla', 'Talla (m)']];
 const SV_U = { ta: ' mmHg', fc: ' lpm', fr: ' rpm', temp: ' °C', sat: ' %', glu: ' mg/dL', peso: ' kg', talla: ' m' };
@@ -2532,15 +2532,16 @@ function firmarMeta(d) {
 /* Contenido como [etiqueta, texto] para el archivo clínico y la búsqueda (incluye formatos anteriores) */
 function camposDoc(d) {
   const c = d.c || {}, out = [], add = (l, v) => { v = String(v == null ? '' : v).trim(); if (v) out.push([l, v]); };
+  const campPriv = () => { if (c.fRec == null) return; [['nube', 'Expediente electrónico'], ['fRec', 'Recordatorios y seguimiento'], ['fDoc', 'Enseñanza e investigación sin identificar'], ['fTra', 'Informes a su aseguradora']].forEach(([k, l]) => add(l, c[k] === 'SI' ? 'Autoriza' : c[k] === 'NO' ? 'No autoriza' : 'Se marca en la hoja firmada')); add('Personas autorizadas para recibir informes', c.autInf); };
   if (d.tipo === 'nota' || d.tipo === 'postqx') { if (c.txt != null) add('Contenido', c.txt); else Object.keys(c).forEach(k => add(k, c[k])); }
   else if (d.tipo === 'indic') { INDIC_F.forEach(([k, l]) => add(l, k === 'meds' && d.meds && !c.meds ? medsTxt(d.meds) : c[k])); }
   else if (d.tipo === 'alta') { add('Fechas', [c.fIng && 'Ingreso ' + dmy(c.fIng), c.fEgr && 'Egreso ' + dmy(c.fEgr)].filter(Boolean).join(' · ')); add('Tratamiento', (c.trat || []).join(', ')); ALTA_F.forEach(([k, l]) => add(l, c[k] || (k === 'dxEgr' ? c.dxFin : ''))); add('Egreso por', c.motEgr); }
   else if (d.tipo === 'receta') { add('Receta', c.r1); if (c.modo === 'otro') add('Segunda receta', c.r2); }
   else if (d.tipo === 'lab' || d.tipo === 'gab') { add('Estudios solicitados', c.txt || (c.sel || []).join('\n')); add('Diagnóstico', c.dx); add('Indicaciones', c.obs); }
-  else if (d.tipo === 'consent' && c.ctipo === 'HOSP') { add('Lugar de hospitalización', c.hLugar); add('Fecha de ingreso', dmy(c.hFecha || '')); add('Estancia estimada', c.hEst); add('Diagnóstico', c.dx); add('Motivo', c.motivo); add('Tratamiento previsto', c.plan); add('Beneficios', c.benefH); add('Riesgos', c.riesgos); add('Alternativas', c.altH); add('Representante legal', [c.rep, c.parent].filter(Boolean).join(' · ')); add('Firmantes', consFirm(c).filter(x => x.n).map(x => x.r + ': ' + x.n).join(' · ')); }
-  else if (d.tipo === 'consent' && c.ctipo === 'EXP') { [['nube', 'Expediente electrónico'], ['fRec', 'Recordatorios y seguimiento'], ['fDoc', 'Enseñanza e investigación sin identificar'], ['fTra', 'Informes a su aseguradora']].forEach(([k, l]) => add(l, c[k] === 'SI' ? 'Autoriza' : c[k] === 'NO' ? 'No autoriza' : 'Se marca en la hoja firmada')); add('Personas autorizadas para recibir informes', c.autInf); add('Representante legal', [c.rep, c.parent].filter(Boolean).join(' · ')); }
+  else if (d.tipo === 'consent' && c.ctipo === 'HOSP') { add('Lugar de hospitalización', c.hLugar); add('Fecha de ingreso', dmy(c.hFecha || '')); add('Estancia estimada', c.hEst); add('Diagnóstico', c.dx); add('Motivo', c.motivo); if (c.pv) add('Procedimiento previsto', c.proc); add('Tratamiento previsto', c.plan); add('Beneficios', c.benefH); add('Riesgos', c.riesgos); add('Alternativas', c.altH); campPriv(); add('Representante legal', [c.rep, c.parent].filter(Boolean).join(' · ')); add('Firmantes', consFirm(c).filter(x => x.n).map(x => x.r + ': ' + x.n).join(' · ')); }
+  else if (d.tipo === 'consent' && c.ctipo === 'EXP') { campPriv(); add('Representante legal', [c.rep, c.parent].filter(Boolean).join(' · ')); }
   else if (d.tipo === 'consent' && HOJAS[c.ctipo]) { HOJAS[c.ctipo].f.forEach(([k, l, r]) => { if (k !== 'h') add(l.replace(/ · opcional$/, ''), r === 'd' ? dmy(c[k] || '') : r === '$' ? (num$(c[k]) ? mx$(c[k]) : '') : c[k]); }); add('Representante legal', [c.rep, c.parent].filter(Boolean).join(' · ')); add('Firmantes', consFirm(c).filter(x => x.n).map(x => x.r + ': ' + x.n).join(' · ')); }
-  else if (d.tipo === 'consent') { add('Procedimiento autorizado', c.proc); add('Diagnóstico', c.dx); add('Anestesia', c.anest); add('En qué consiste', c.desc); add('Beneficios', c.benef); add('Riesgos', c.riesgos); add('Riesgos por su condición', c.riesgosP); add('Alternativas', c.alt); add('Si no se realiza', c.noHacer); add('Representante legal', [c.rep, c.parent].filter(Boolean).join(' · ')); add('Firmantes', consFirm(c).filter(x => x.n).map(x => x.r + ': ' + x.n).join(' · ')); }
+  else if (d.tipo === 'consent') { add('Procedimiento autorizado', c.proc); add('Diagnóstico', c.dx); add('Anestesia', c.anest); add('En qué consiste', c.desc); add('Beneficios', c.benef); add('Riesgos', c.riesgos); add('Riesgos por su condición', c.riesgosP); add('Alternativas', c.alt); add('Si no se realiza', c.noHacer); campPriv(); add('Representante legal', [c.rep, c.parent].filter(Boolean).join(' · ')); add('Firmantes', consFirm(c).filter(x => x.n).map(x => x.r + ': ' + x.n).join(' · ')); }
   else if (d.tipo === 'hc') HOJA.hc.f.forEach(f => { if (f[0][0] === '#' || f[0][0] === '=' || f[0] === '_' || f[0] === 'hc.fecha') return; add(f[1], c[f[0].slice(3)]); });
   return out;
 }
@@ -2586,7 +2587,7 @@ function docNuevo(tipo, opt, pac) {
   if (tipo === 'receta') Object.assign(d.c, { modo: rxDef(), r1: '• ', r2: '• ' });
   if (tipo === 'lab' || tipo === 'gab') Object.assign(d.c, { txt: '', dx, obs: tipo === 'lab' ? 'AYUNO DE 8 HORAS' : '' });
   if (tipo === 'consent') { const cx = cxDe(pac); Object.assign(d.c, { proc: pre.cx || cx.planeada || '', dx, clase: 'MAYOR', anest: pre.anest || cx.anest || '', desc: '', benef: CONS_BEN, riesgos: CONS_RIESGOS, riesgosP: '', alt: '', noHacer: '', transf: 'SI', pato: 'SI', foto: 'NO', rep: '', parent: '', firm: consTest(pac) }); d.c.t1 = d.c.firm[0].n; d.c.t2 = d.c.firm[1].n;
-    d.c.ctipo = 'CX'; d.c.nube = consExpHay(pac) ? 'NA' : 'SI'; d.c.mutil = 'NO'; if (opt.ctipo && opt.ctipo !== 'CX') consTipo(d, opt.ctipo, pac); }
+    d.c.ctipo = 'CX'; d.c.mutil = 'NO'; consPriv(d.c); if (opt.ctipo && opt.ctipo !== 'CX') consTipo(d, opt.ctipo, pac); }
   if (opt.ref) { d.c.ref = opt.ref; d.amb = opt.amb || d.amb; }
   return d;
 }
@@ -2754,7 +2755,7 @@ function formDoc(d) {
     const sel = (k, l, ops, w) => `<div class="f s${w}"><label>${l}</label><select data-c="${k}">${ops.map(([v, t]) => `<option value="${v}"${(c[k] || ops[0][0]) === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
     const pill = l => l.map(([v, t, i]) => `<button type="button" role="radio" data-ctipo="${v}" aria-checked="${(c.ctipo || 'CX') === v}" class="${(c.ctipo || 'CX') === v ? 'on' : ''}"${D.ro ? ' disabled' : ''}>${ic(i)}${t}</button>`).join('');
     h += esAse(d) ? `<div class="ctipo-seg" role="radiogroup" aria-label="Formato"><span>Formato</span>${pill([['INF', 'Informe médico', 'escudo'], ['PRE', 'Presupuesto', 'dinero'], ['NOT', 'Nota final', 'receta']].concat(c.ctipo === 'REC' ? [['REC', 'Recibo', 'receta']] : []))}</div>`
-      : `<div class="ctipo-seg ct-2" role="radiogroup" aria-label="Formato"><div><span>Consentimientos</span>${pill([['CX', 'Cirugía o procedimiento', 'qx'], ['HOSP', 'Hospitalización', 'bed'], ['EXP', 'Privacidad y expediente', 'lock']])}</div><div><span>Avisos</span>${pill([['EGR', 'Egreso voluntario', 'alta'], ['MP', 'Ministerio Público', 'mp'], ['URG', 'Urgencia sin familiar', 'warn']])}</div></div>`;
+      : `<div class="ctipo-seg ct-2" role="radiogroup" aria-label="Formato"><div><span>Consentimientos</span>${pill([['CX', 'Cirugía o procedimiento', 'qx'], ['HOSP', 'Hospitalización', 'bed']].concat(c.ctipo === 'EXP' ? [['EXP', 'Privacidad y expediente', 'lock']] : []))}</div><div><span>Avisos</span>${pill([['EGR', 'Egreso voluntario', 'alta'], ['MP', 'Ministerio Público', 'mp'], ['URG', 'Urgencia sin familiar', 'warn']])}</div></div>`;
     if (c.ctipo === 'HOSP') h += consHospForm(c, sel);
     else if (c.ctipo === 'EXP') h += consExpForm(c, sel);
     else if (HOJAS[c.ctipo]) h += hojaForm(c, sel);
@@ -2767,8 +2768,8 @@ function formDoc(d) {
       ${sel('transf', 'Transfusión de sangre si se requiere', [['SI', 'Acepta'], ['NO', 'No acepta'], ['NA', 'No aplica (no se imprime)']], 2)}
       ${sel('pato', 'Estudio histopatológico de tejidos', [['SI', 'Autoriza'], ['NO', 'No autoriza'], ['NA', 'No aplica (no se imprime)']], 2)}
       ${sel('foto', 'Fotografía o video clínico', [['NO', 'No se imprime'], ['SI', 'Autoriza'], ['NEG', 'No autoriza']], 2)}
-      ${sel('mutil', 'Implica retirar un órgano o parte del cuerpo de forma permanente', [['NO', 'No'], ['SI', 'Sí: se imprime la declaración especial']], 3)}${selNube(sel)}</div>
-      <div class="sub">Firmas <span class="sub-h">· el paciente y el médico que informa van siempre; los testigos son opcionales y, sin nombre, sale la línea para escribirlo</span></div><div class="grid">
+      ${sel('mutil', 'Implica retirar un órgano o parte del cuerpo de forma permanente', [['NO', 'No'], ['SI', 'Sí: se imprime la declaración especial']], 6)}</div>${consPrivForm(c, sel)}
+      <div class="sub">Firmas <span class="sub-h">· en la hoja siempre salen el paciente, el médico y dos renglones de testigos; sin nombre quedan en blanco para llenarlos a mano</span></div><div class="grid">
       <div class="f s3"><label>Representante legal / familiar (si el paciente no firma)</label><input data-c="rep" class="up" value="${esc(c.rep || '')}"></div><div class="f s3"><label>Parentesco</label><input data-c="parent" class="up" value="${esc(c.parent || '')}"></div></div>
       <div id="cfList" class="cf-list">${consFirmRows(c)}</div>
       ${D.ro ? '' : `<div class="cf-add"><button type="button" class="btn sm" data-cfa="Testigo">${ic('plus')}Testigo</button><button type="button" class="btn sm" data-cfa="Médico">${ic('plus')}Otro médico</button><button type="button" class="btn sm" data-cfa="Anestesiólogo">${ic('plus')}Anestesiólogo</button><button type="button" class="btn sm" data-cfa="Familiar">${ic('plus')}Familiar</button></div>`}`;
@@ -2839,7 +2840,7 @@ async function accionCabecera(act) {
     emitir(D.pac, par, { dblver: 'ver', dblprint: 'imprimir', dblpdf: 'pdf', dbldrive: 'drive' }[act], D.firma); return;
   }
   if (act === 'restaurar') { restaurarDoc(D.pac.id, d.id); return; }
-  if (act === 'copy') { const n = clone(d); Object.assign(n, { id: uid('d'), est: 'nuevo', fecha: hoyISO(), hora: ahoraHM(), firmadoTs: 0, autor: '', anul: null, ver: [], cita: null }); ['ef', 'mod', 'edTs', 'edPor', 'por', 'restaurado', 'adendas'].forEach(k => delete n[k]); if (n.c) delete n.c.ref; D.doc = n; D.ro = false; D.dirty = true; pintaEditor(); return; }
+  if (act === 'copy') { const n = clone(d); Object.assign(n, { id: uid('d'), est: 'nuevo', fecha: hoyISO(), hora: ahoraHM(), firmadoTs: 0, autor: '', anul: null, ver: [], cita: null }); ['ef', 'mod', 'edTs', 'edPor', 'por', 'restaurado', 'adendas'].forEach(k => delete n[k]); if (n.c) { delete n.c.ref; delete n.c.gen; if (n.tipo === 'consent' && ['CX', 'HOSP'].includes(n.c.ctipo || 'CX')) consPriv(n.c); } D.doc = n; D.ro = false; D.dirty = true; pintaEditor(); return; }
 }
 /* Botones Ver · Editar · Imprimir · Cancelar · Restaurar (lista lateral y archivo clínico) */
 async function accionRegistro(t, pac, enEditor) {
@@ -3110,7 +3111,7 @@ html,body{margin:0;padding:0;background:#fff;color:#1b2536;font-family:Manrope,A
 .sol,.sol.serif{white-space:pre-wrap;font-family:Manrope,Arial,sans-serif;font-weight:500;font-size:11.5pt;line-height:1.7;padding:2px}
 .rxdx{font-size:8.8pt;color:#3c4a60}
 .cons p{font-size:9.2pt;line-height:1.42;text-align:justify;margin:6px 0}.cons .nom{font-size:7.6pt;color:#555}
-.cons .sec div{font-size:9pt;line-height:1.38}.cons .raya{display:block;height:1.7em;border-bottom:.5px solid #98A2B0}.cons .cnube{border:.5px solid #B4BAC2;padding:4px 8px;font-size:8pt;line-height:1.36;text-align:justify;margin:8px 0;color:#333}.cons .cnube b{color:${INK}}.cons .cdecl{font-size:8.6pt}.cons .chk{font-size:8.8pt;margin:3px 0}
+.cons .sec div{font-size:9pt;line-height:1.38}.cons .raya{display:block;height:1.7em;border-bottom:.5px solid #98A2B0}.cons .cnube{border:.5px solid #B4BAC2;padding:4px 8px;font-size:8pt;line-height:1.36;text-align:justify;margin:8px 0;color:#333}.cons .cnube b{color:${INK}}.cons .cnube .chk{font-size:inherit;line-height:inherit;margin:2px 0}.cons .cdecl{font-size:8.6pt}.cons .chk{font-size:8.8pt;margin:3px 0}
 .cfs{display:grid;grid-template-columns:1fr 1fr;gap:.42in .6in;margin-top:.42in}.cfs.c3{grid-template-columns:1fr 1fr 1fr;gap:.4in .35in}
 .cz1 .cons p{font-size:8.6pt;line-height:1.34;margin:4px 0}.cz1 .cons .sec div{font-size:8.5pt;line-height:1.32}.cz1 .cfs{margin-top:.34in;row-gap:.34in}
 .cz2 .cons p{font-size:8pt;line-height:1.28;margin:3px 0}.cz2 .cons .sec div{font-size:7.9pt;line-height:1.26}.cz2 .cons .cnube{font-size:7.4pt}.cz2 .cfs{margin-top:.3in;row-gap:.3in}
@@ -4947,7 +4948,7 @@ function avisoSecciones(a) {
 function avisoFirma() { return '<div class="aviso-f"><div><i></i>Nombre y firma del paciente o representante</div><div><i></i>Fecha</div></div>'; }
 function avisoHTML(tipo, sedeId) {
   const a = avisoDatos(sedeId);
-  if (tipo === 'int') return `<div class="aviso"><h2>Aviso de privacidad integral</h2>${avisoSecciones(a).map(([t, x]) => `<p><b>${t}.</b> ${x}</p>`).join('')}<p class="muted">Conforme a la ${AV_LEY}. Última actualización: ${AV_FECHA}.</p>${avisoFirma()}</div>`;
+  if (tipo === 'int') return `<div class="aviso"><h2>Aviso de privacidad integral</h2>${avisoSecciones(a).map(([t, x]) => `<p><b>${t}.</b> ${x}</p>`).join('')}<p class="muted">Conforme a la ${AV_LEY}. Última actualización: ${AV_FECHA}.</p><p><b>Autorización del paciente.</b></p>${consChk(null, 'que mis datos sensibles se traten con las finalidades necesarias y que mi expediente se conserve en medios electrónicos.')}${consChk(null, 'recibir recordatorios y seguimiento por teléfono o mensaje.')}${consChk(null, 'el uso de información e imágenes que no permitan identificarme para enseñanza o investigación.')}${consChk(null, 'que se entreguen informes de mi atención a mi aseguradora.')}${avisoFirma()}</div>`;
   return `<div class="aviso"><h2>Aviso de privacidad simplificado</h2>
     <p><b>${esc(a.n)}</b>${a.dom ? ', con domicilio en ' + esc(a.dom) : ''}, es responsable del tratamiento de sus datos personales, incluidos los <b>datos sensibles</b> sobre su salud.</p>
     <p><b>Para qué se usan:</b> brindarle atención médica y quirúrgica; integrar y conservar su expediente clínico en papel y en medios electrónicos; programar citas, estudios y cirugías; emitir recetas, notas, solicitudes y constancias, y cumplir obligaciones legales y sanitarias.</p>
@@ -4960,7 +4961,7 @@ function avisoHTML(tipo, sedeId) {
 /* Ventana del pie de página: el simplificado para el consultorio y el integral para entregar */
 function verAviso(ini) {
   let t = ini === 'int' || ini === 'seg' ? ini : 'sim';
-  const cont = () => t === 'seg' ? segHTML() : avisoHTML(t), nota = { sim: 'Va a la vista en el consultorio.', int: 'Se entrega a quien lo pida. Para que un paciente lo acepte por escrito, usa «Consentimiento › Privacidad y expediente electrónico».', seg: 'Imprímelo, fírmalo y guárdalo con los documentos del consultorio.' };
+  const cont = () => t === 'seg' ? segHTML() : avisoHTML(t), nota = { sim: 'Va a la vista en el consultorio.', int: 'Se entrega a quien lo pida. Los consentimientos de cirugía y de hospitalización ya incluyen la autorización; si un paciente es solo de consulta, imprime este y que lo firme.', seg: 'Imprímelo, fírmalo y guárdalo con los documentos del consultorio.' };
   const cuerpo = () => `<div class="seg av-seg" style="margin-bottom:10px">${[['sim', 'Aviso simplificado'], ['int', 'Aviso integral'], ['seg', 'Gestión de seguridad']].map(([k, l]) => `<button type="button" data-avt="${k}" class="${t === k ? 'on' : ''}">${l}</button>`).join('')}</div>${cont()}<p class="muted" style="font-size:12px;margin:10px 0 0">${nota[t]}</p>`;
   const toca = e => { const b = e.target.closest('#avCaja [data-avt]'); if (!b) return; e.preventDefault(); e.stopPropagation(); t = b.dataset.avt; $('#avCaja').innerHTML = cuerpo(); };
   document.addEventListener('click', toca, true);
@@ -5825,10 +5826,14 @@ const consFam = pac => { const d = (pac && pac.datos) || {}; return [['responsab
 const consTest = pac => consFam(pac).concat([{ r: 'Testigo', n: '', s: '' }, { r: 'Testigo', n: '', s: '' }]).slice(0, 2);
 /* Nadie ha escrito firmantes: están vacíos o son los familiares que puso la app */
 const consSinTocar = (c, pac) => { const f = consFam(pac).map(x => x.n); return consFirm(c).every(x => !x.n || (x.r === 'Testigo' && f.includes(x.n))); };
+/* v1.89 · Testigos: se imprime con ninguno, uno o dos, pero se avisa cuántos faltan (NOM-004, 10.1.1.10) */
+const consFaltaT = c => Math.max(0, 2 - consFirm(c).filter(x => x.r === 'Testigo' && String(x.n || '').trim()).length);
+const consTesHTML = c => { if (!['CX', 'HOSP', 'EGR'].includes(c.ctipo || 'CX')) return ''; const n = consFaltaT(c); if (!n) return ''; const t = n === 2 ? 'Faltan los 2 testigos' : 'Falta 1 testigo';
+  return `<span class="cf-tes${c.mutil === 'SI' && (c.ctipo || 'CX') === 'CX' ? ' alto' : ''}"><b>${t}</b>${c.mutil === 'SI' && (c.ctipo || 'CX') === 'CX' ? 'Al retirar un órgano o parte del cuerpo el Reglamento pide dos. Recábalos antes de operar.' : 'Puedes imprimir así y completarlo en la hoja.'}</span>`; };
 function consFirmRows(c) {
   const dd = (D.doc && D.doc.dsnap) || (D.pac && D.pac.datos) || {}, p = perfil(), ro = D.ro ? ' disabled' : '';
   return `<div class="cf-fijo">${c.ctipo === 'MP' || c.ctipo === 'URG' ? '' : `<span><b>${c.rep ? 'Representante' : 'Paciente'}:</b> ${esc(c.rep || nombreDe(dd))}</span>`}<span><b>${{ MP: 'Médico que notifica', URG: 'Médico que valora', EGR: 'Médico que emite la hoja' }[c.ctipo] || 'Médico que informa'}:</b> ${esc(p.nombre || 'tu nombre del perfil')}${p.cedulas ? ' · Céd. ' + esc(p.cedulas) : ''}</span></div>` +
-    consFirm(c).map((f, i) => `<div class="cfr"><select data-cfr="r"${ro}>${CONS_ROLES.concat(CONS_ROLES.includes(f.r) ? [] : [f.r]).map(r => `<option${r === f.r ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select><input data-cfr="n" class="up" placeholder="Nombre completo" value="${esc(f.n || '')}"${ro}><input data-cfr="s" class="up" placeholder="Cédula, servicio o parentesco (opcional)" value="${esc(f.s || '')}"${ro}>${D.ro ? '' : `<button type="button" class="btn sm cf-x" data-cfd="${i}" title="Quitar">×</button>`}</div>`).join('');
+    consFirm(c).map((f, i) => `<div class="cfr"><select data-cfr="r"${ro}>${CONS_ROLES.concat(CONS_ROLES.includes(f.r) ? [] : [f.r]).map(r => `<option${r === f.r ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select><input data-cfr="n" class="up" placeholder="Nombre completo" value="${esc(f.n || '')}"${ro}><input data-cfr="s" class="up" placeholder="Cédula, servicio o parentesco (opcional)" value="${esc(f.s || '')}"${ro}>${D.ro ? '' : `<button type="button" class="btn sm cf-x" data-cfd="${i}" title="Quitar">×</button>`}</div>`).join('') + `<div id="cfTes" aria-live="polite">${consTesHTML(c)}</div>`;
 }
 function consCuerpo(pac, d) {
   if (d.c && d.c.ctipo === 'HOSP') return consCuerpoHosp(pac, d);
@@ -5840,6 +5845,9 @@ function consCuerpo(pac, d) {
   const decl = ['se me explicó en lenguaje claro mi diagnóstico, el propósito y la naturaleza del procedimiento, sus beneficios, riesgos y alternativas, incluida la de no realizarlo, y se resolvieron todas mis dudas',
     'entiendo que la medicina es una obligación de medios y que no se me ha garantizado un resultado',
     'he informado con veracidad sobre mi salud, alergias, medicamentos y hábitos, y me comprometo a seguir las indicaciones médicas'];
+  if (c.pv) decl.push('sé que en mi atención pueden participar otros médicos y personal de salud, y que se utilizarán medicamentos, materiales o implantes que pueden causar reacciones aun usados correctamente',
+    'si se presenta una complicación que rebase la capacidad del establecimiento, autorizo mi traslado a terapia intensiva o a otra unidad con mayor capacidad',
+    'tuve tiempo para decidir, puedo solicitar una copia de este documento y firmarlo no significa renunciar a mis derechos');
   if (an && an !== 'LOCAL') decl.push('la anestesia será valorada, explicada y consentida por separado con el médico anestesiólogo');
   if (c.pato !== 'NA' && c.pato !== 'NO') decl.push('autorizo que los tejidos, órganos o muestras que se obtengan se envíen a estudio histopatológico y que, concluido éste, se dispongan conforme a la normatividad sanitaria');
   /* v1.21 · «No autoriza» estudio histopatológico: queda por escrito que se le explicó lo que implica */
@@ -5855,12 +5863,15 @@ function consCuerpo(pac, d) {
     ${c.transf === 'SI' || c.transf === 'NO' ? consChk(c.transf === 'SI', 'la transfusión de sangre o sus componentes si durante o después del procedimiento llegara a ser necesaria para preservar mi vida o mi salud.') : ''}
     ${c.foto === 'SI' || c.foto === 'NEG' ? consChk(c.foto === 'SI', 'el registro fotográfico o en video del procedimiento, con fines exclusivos de documentación clínica, sin mostrar mi rostro ni datos que me identifiquen.') : ''}
     <p class="kn">Por lo anterior, <b>otorgo mi consentimiento libre, informado y por escrito</b> para el procedimiento señalado y <b>autorizo</b> al médico tratante y a su equipo a atender las contingencias y urgencias que se deriven del acto autorizado, incluida la ampliación o modificación del procedimiento cuando sea indispensable para salvaguardar mi vida o mi salud, conforme al principio de libertad prescriptiva.</p>
-    ${consNube(c)}
+    ${consNube(c, d)}
     <p class="nom kn">Con fundamento en la Ley General de Salud; su Reglamento en materia de prestación de servicios de atención médica (artículos 80 a 83); la NOM-004-SSA3-2012, Del expediente clínico (numerales 4.2 y 10.1), y la ${AV_LEY}.</p>
     ${consFirmas(c, quien, p)}</div>`;
 }
-/* v1.53 · Privacidad y expediente electrónico: un consentimiento aparte que se firma una vez; en los demás se puede repetir o dejar fuera */
-const consExpDe = pac => (pac.docs || []).filter(x => x.tipo === 'consent' && x.est === 'firmado' && x.c && x.c.ctipo === 'EXP').sort((a, b) => String(b.fecha).localeCompare(a.fecha))[0];
+/* v1.89 · Privacidad y expediente electrónico va dentro de cirugía y hospitalización (c.pv); ya no se hace aparte. Los EXP firmados antes siguen valiendo y se pueden ver */
+const consPriv = c => { c.pv = 2; c.nube = c.nube === 'NO' ? 'NO' : 'SI'; ['fRec', 'fDoc', 'fTra'].forEach(k => { if (!c[k]) c[k] = 'BL'; }); };
+const consPrivForm = (c, sel) => c.pv ? `<details class="cpriv"><summary>${ic('lock')}<span><b>Privacidad y expediente electrónico</b><small>Ya va incluido en la hoja; el paciente marca ahí sus respuestas</small></span></summary><div class="grid">${sel('nube', 'Resguardo en expediente electrónico', [['SI', 'Autoriza'], ['NO', 'No autoriza']], 3)}${CONS_AUT.map(([k, l]) => sel(k, l, [['BL', 'Lo marca el paciente en la hoja'], ['SI', 'Autoriza'], ['NO', 'No autoriza']], 3)).join('')}${fld('autInf', 'Personas que pueden recibir informes (nombre y parentesco) · opcional', c.autInf, 1)}</div></details>` : `<div class="grid">${selNube(sel)}</div>`;
+const CONS_AUT = [['fRec', 'Recordatorios y seguimiento por teléfono o mensaje'], ['fDoc', 'Enseñanza e investigación sin identificarlo'], ['fTra', 'Informes a su aseguradora']];
+const consExpDe = pac => (pac.docs || []).filter(x => x.tipo === 'consent' && x.est === 'firmado' && x.c && (x.c.ctipo === 'EXP' || x.c.pv && ['CX', 'HOSP'].includes(x.c.ctipo))).sort((a, b) => String(b.fecha).localeCompare(a.fecha))[0];
 const consExpHay = pac => { const d = consExpDe(pac); return !!d && d.c.nube !== 'NO' && !!escaneoDe(pac, d.id); };
 const selNube = sel => sel('nube', 'Resguardo en expediente electrónico', [['SI', 'Autoriza'], ['NO', 'No autoriza'], ['NA', 'Ya lo firmó aparte (no se imprime)']], 3);
 function consExpForm(c, sel) {
@@ -5874,6 +5885,7 @@ function consExpForm(c, sel) {
 /* Firmas de la hoja. Los testigos son opcionales: salen los renglones que estén en el formato; sin nombre queda la línea para escribirlo a mano */
 function consFirmas(c, quien, p) {
   const firma = (t, n, im = '') => `<div class="cf">${im}<i></i><b>${esc(n || '')}</b><span>${esc(t)}</span></div>`, t = c.ctipo, l = consFirm(c).filter(x => t !== 'EXP' || x.n), f = [];
+  if (c.pv) while (l.filter(x => x.r === 'Testigo').length < 2) l.push({ r: 'Testigo', n: '', s: '' });
   if (t !== 'MP' && t !== 'URG') f.push(firma(c.rep ? 'Representante legal o familiar' + (c.parent ? ' (' + c.parent + ')' : '') + ' · nombre y firma' : (t === 'EGR' ? 'Paciente que solicita su egreso' : 'Paciente') + ' · nombre y firma', quien));
   f.push(firma(({ EXP: 'Médico responsable', EGR: 'Médico que emite la hoja', MP: 'Médico que notifica', URG: 'Médico que valora' }[t] || 'Médico que informa y recaba el consentimiento') + (p.cedulas ? ' · Céd. prof. ' + p.cedulas : ''), p.nombre || '', firmaImg()));
   if (t === 'EGR' && c.resM) f.push(firma('Médico que otorga la responsiva' + (c.resC ? ' · Céd. prof. ' + c.resC : ''), c.resM));
@@ -5900,7 +5912,12 @@ function consCuerpoExp(pac, d) {
     ${consFirmas(c, quien, p)}</div>`;
 }
 /* v1.13 · Consentimiento de HOSPITALIZACIÓN (NOM-004-SSA3-2012, 10.1.2.1 ingreso hospitalario) en el mismo formato */
-function consNube(c) {
+function consNube(c, d) {
+  if (c && c.pv) { const a = avisoDatos((d || {}).sede), no = c.nube === 'NO';
+    return `<div class="cnube kn"><b>PRIVACIDAD Y EXPEDIENTE ELECTRÓNICO.</b> Responsable de mis datos: ${esc(a.n)}${a.dom ? ', ' + esc(a.dom) : ''}. Mis datos personales y de salud (datos sensibles) se usan para mi atención, para integrar mi expediente clínico y para cumplir la ley. Se comparten solo con quienes participan en mi atención, con la autoridad competente o con quien yo autorice. El expediente se conserva al menos cinco años desde el último acto médico, en un servicio de almacenamiento en la nube con acceso restringido, transmisión cifrada y copias de seguridad. Puedo ejercer mis derechos de acceso, rectificación, cancelación y oposición (ARCO), o revocar estas autorizaciones, ${esc(a.medio)}, donde también está el aviso de privacidad integral.
+    <p class="chk">${no ? '☐' : '☒'} Acepto &nbsp; ${no ? '☒' : '☐'} No acepto &nbsp; que mis datos sensibles se traten con esos fines y que este documento y mi expediente se conserven en medios electrónicos.</p>
+    ${consChk(consOp(c.fRec), 'recibir recordatorios y seguimiento por teléfono o mensaje (opcional).')}${consChk(consOp(c.fDoc), 'el uso de información e imágenes que no permitan identificarme para enseñanza o investigación (opcional).')}${consChk(consOp(c.fTra), 'que se entreguen informes de mi atención a mi aseguradora (opcional).')}
+    Personas que pueden recibir informes sobre mi salud: ${String(c.autInf || '').trim() ? '<b>' + esc(c.autInf) + '</b>' : '______________________________________________'}</div>`; }
   if (c && c.nube === 'NA') return '';
   const si = !c || c.nube !== 'NO';
   return `<div class="cnube kn"><b>EXPEDIENTE CLÍNICO ELECTRÓNICO Y DATOS PERSONALES.</b> ${si ? '☒' : '☐'} Autorizo &nbsp; ${si ? '☐' : '☒'} No autorizo que este documento y la información derivada de mi atención (notas, estudios, imágenes y resultados) se integren y conserven en el expediente clínico electrónico del médico tratante, alojado en un servicio de almacenamiento en la nube con acceso restringido mediante credenciales personales, transmisión cifrada y copias de seguridad. Se me informó que el expediente se conserva al menos cinco años a partir del último acto médico; que mis datos personales y sensibles se tratan de forma confidencial, solo para mi atención y para cumplir la ley; que se comparten únicamente con quienes participan en mi atención, con la autoridad competente o con mi autorización; que tuve a mi disposición el aviso de privacidad integral, y que puedo ejercer mis derechos de acceso, rectificación, cancelación y oposición (ARCO) o revocar esta autorización ante el médico tratante.</div>`;
@@ -5912,9 +5929,9 @@ const CONS_ALT_H = 'Manejo ambulatorio con vigilancia en casa cuando sea seguro,
 const CONS_PLAN_H = 'Valoración y vigilancia médica y de enfermería, toma de signos vitales, colocación de catéter venoso periférico, administración de soluciones y medicamentos por vía oral, intravenosa, intramuscular o subcutánea, toma de muestras de laboratorio, estudios de imagen y, en caso necesario, colocación de sondas, curaciones y valoración por otras especialidades.';
 function consTipo(d, t, pac) {
   const c = d.c; pac = pac || D.pac || {}; const h = pac.hosp || {};
-  c.ctipo = t;
-  if (t === 'EXP') { if (consSinTocar(c, pac)) { c.firm = []; c.t1 = c.t2 = ''; } c.nube = c.fRec = c.fDoc = c.fTra = 'BL'; return; }
-  if (c.nube === 'BL') c.nube = consExpHay(pac) ? 'NA' : 'SI';
+  c.ctipo = t; delete c.gen;
+  if (t === 'EXP') { delete c.pv; if (consSinTocar(c, pac)) { c.firm = []; c.t1 = c.t2 = ''; } c.nube = c.fRec = c.fDoc = c.fTra = 'BL'; return; }
+  if (HOJAS[t]) { delete c.pv; if (c.nube === 'BL') c.nube = 'SI'; } else consPriv(c);
   if (HOJAS[t]) { hojaTipo(d, t, pac); return; }
   if (consSinTocar(c, pac)) c.firm = consTest(pac);
   if (t === 'HOSP') {
@@ -5934,12 +5951,12 @@ function consHospForm(c, sel) {
       ${fld('hLugar', 'Dónde se hospitaliza (hospital, servicio, piso o cama)', c.hLugar, 1)}
       <div class="f s3"><label>Fecha de ingreso <span class="mini" data-hoy="chFecha">Hoy</span></label><input id="chFecha" data-c="hFecha" data-date value="${dmy(c.hFecha || '')}" placeholder="DD.MM.AA"></div>
       <div class="f s3"><label>Estancia estimada</label><input data-c="hEst" class="up" value="${esc(c.hEst || '')}" placeholder="P. EJ. 3 A 5 DÍAS"></div>
-      ${fld('dx', 'Diagnóstico', c.dx, 1)}${fld('motivo', 'Motivo de la hospitalización', c.motivo, 1)}
+      ${fld('dx', 'Diagnóstico', c.dx, 1)}${fld('proc', 'Cirugía o procedimiento previsto · opcional', c.proc, 1)}${fld('motivo', 'Motivo de la hospitalización', c.motivo, 1)}
       ${fld('plan', 'Tratamiento y procedimientos previstos durante la estancia', c.plan, 3)}</div>
       <div class="sub">Información proporcionada</div><div class="grid">${fld('benefH', 'Beneficios esperados', c.benefH, 2)}${fld('riesgos', 'Riesgos de la hospitalización y del tratamiento', c.riesgos, 4)}${fld('riesgosP', 'Riesgos relacionados con su condición (edad, enfermedades, hábitos) · opcional', c.riesgosP, 2)}${fld('altH', 'Alternativas (manejo ambulatorio, otro hospital u otro tratamiento)', c.altH, 2)}${fld('noHacer', 'Consecuencias de no hospitalizarse · opcional', c.noHacer, 2)}${fld('informes', 'Informes sobre su estado de salud', c.informes, 2)}</div>
       <div class="sub">Autorizaciones adicionales</div><div class="grid">
-      ${sel('transf', 'Transfusión de sangre si se requiere', [['SI', 'Acepta'], ['NO', 'No acepta'], ['NA', 'No aplica (no se imprime)']], 3)}${selNube(sel)}</div>
-      <div class="sub">Firmas <span class="sub-h">· el paciente y el médico que informa van siempre; los testigos son opcionales y, sin nombre, sale la línea para escribirlo</span></div><div class="grid">
+      ${sel('transf', 'Transfusión de sangre si se requiere', [['SI', 'Acepta'], ['NO', 'No acepta'], ['NA', 'No aplica (no se imprime)']], 3)}</div>${consPrivForm(c, sel)}
+      <div class="sub">Firmas <span class="sub-h">· en la hoja siempre salen el paciente, el médico y dos renglones de testigos; sin nombre quedan en blanco para llenarlos a mano</span></div><div class="grid">
       <div class="f s3"><label>Representante legal / familiar (si el paciente no firma)</label><input data-c="rep" class="up" value="${esc(c.rep || '')}"></div><div class="f s3"><label>Parentesco</label><input data-c="parent" class="up" value="${esc(c.parent || '')}"></div></div>
       <div id="cfList" class="cf-list">${consFirmRows(c)}</div>
       ${D.ro ? '' : `<div class="cf-add"><button type="button" class="btn sm" data-cfa="Testigo">${ic('plus')}Testigo</button><button type="button" class="btn sm" data-cfa="Médico">${ic('plus')}Otro médico</button><button type="button" class="btn sm" data-cfa="Familiar">${ic('plus')}Familiar</button></div>`}`;
@@ -5951,13 +5968,13 @@ function consCuerpoHosp(pac, d) {
   return `<div class="cons">
     <p>${consDonde(d)}, ${consQuien(pac, d)}, declaro que el médico tratante, <b>${esc(p.nombre || '')}</b>${p.cedulas ? ', con cédula profesional ' + esc(p.cedulas) : ''}, me informó de manera clara y suficiente sobre mi estado de salud, la necesidad de mi <b>ingreso hospitalario</b>, el tratamiento previsto, sus beneficios, riesgos y alternativas, y que se resolvieron todas mis dudas.</p>
     <div class="sec"><h3>Hospitalización autorizada</h3><div><b>${esc(donde || '________________________')}</b></div></div>
-    ${sec('Diagnóstico', c.dx)}${sec('Motivo de la hospitalización', c.motivo)}${sec('Tratamiento y procedimientos previstos durante la estancia', c.plan)}${sec('Beneficios esperados', c.benefH)}${sec('Riesgos y posibles complicaciones', c.riesgos)}${sec('Riesgos relacionados con mi condición', c.riesgosP)}${sec('Alternativas', c.altH)}${sec('Consecuencias de no hospitalizarme', c.noHacer)}${sec('Informes', c.informes)}
+    ${sec('Diagnóstico', c.dx)}${sec('Motivo de la hospitalización', c.motivo)}${c.pv ? sec('Cirugía o procedimiento previsto (se autoriza en su propio consentimiento)', c.proc) : ''}${sec('Tratamiento y procedimientos previstos durante la estancia', c.plan)}${sec('Beneficios esperados', c.benefH)}${sec('Riesgos y posibles complicaciones', c.riesgos)}${sec('Riesgos relacionados con mi condición', c.riesgosP)}${sec('Alternativas', c.altH)}${sec('Consecuencias de no hospitalizarme', c.noHacer)}${sec('Informes', c.informes)}
     <p class="cdecl"><b>Mis derechos durante la estancia.</b> Recibir atención adecuada y trato digno; información suficiente, clara, oportuna y veraz; decidir libremente y otorgar o no mi consentimiento para cada procedimiento; obtener una segunda opinión; confidencialidad; contar con un expediente clínico; ser atendido(a) en caso de urgencia, y presentar inconformidades.</p>
     <p class="cdecl"><b>Mis compromisos.</b> Dar información veraz y completa sobre mi salud, alergias y medicamentos; seguir las indicaciones médicas y de enfermería; respetar el reglamento del hospital y a su personal; no ingerir alimentos ni medicamentos no indicados, y cubrir los gastos convenidos con el hospital.</p>
-    <p class="cdecl"><b>Egreso voluntario y revocación.</b> Puedo revocar este consentimiento por escrito o solicitar mi egreso voluntario en cualquier momento; en ese caso se me explicarán los riesgos y firmaré la hoja correspondiente, sin perder mi derecho a recibir atención posterior.</p>
+    <p class="cdecl"><b>Egreso voluntario y revocación.</b> Puedo revocar este consentimiento por escrito o solicitar mi egreso voluntario en cualquier momento; en ese caso se me explicarán los riesgos y firmaré la hoja correspondiente, sin perder mi derecho a recibir atención posterior.${c.pv ? ' Puedo solicitar una copia de este documento y firmarlo no significa renunciar a mis derechos.' : ''}</p>
     ${c.transf === 'SI' || c.transf === 'NO' ? consChk(c.transf === 'SI', 'la transfusión de sangre o sus componentes si durante mi estancia llegara a ser necesaria para preservar mi vida o mi salud.') : ''}
-    <p class="kn">Por lo anterior, <b>otorgo mi consentimiento libre, informado y por escrito</b> para mi ingreso hospitalario y <b>autorizo</b> al médico tratante y a su equipo a realizar la valoración, los estudios, el tratamiento y los procedimientos de rutina que requiera mi atención, así como a atender las contingencias y urgencias que se deriven del acto autorizado, conforme al principio de libertad prescriptiva. Toda cirugía, procedimiento con anestesia general o regional, o de alto riesgo requerirá un consentimiento específico por separado.</p>
-    ${consNube(c)}
+    <p class="kn">Por lo anterior, <b>otorgo mi consentimiento libre, informado y por escrito</b> para mi ingreso hospitalario y <b>autorizo</b> al médico tratante y a su equipo a realizar la valoración, los estudios, el tratamiento y los procedimientos de rutina que requiera mi atención, así como a atender las contingencias y urgencias que se deriven del acto autorizado${c.pv ? ', incluido mi traslado a terapia intensiva o a otra unidad con mayor capacidad si una complicación lo hiciera necesario' : ''}, conforme al principio de libertad prescriptiva. Toda cirugía, procedimiento con anestesia general o regional, o de alto riesgo requerirá un consentimiento específico por separado.</p>
+    ${consNube(c, d)}
     <p class="nom kn">Con fundamento en la Ley General de Salud; su Reglamento en materia de prestación de servicios de atención médica (artículos 80 a 83); la NOM-004-SSA3-2012, Del expediente clínico (numerales 4.2, 10.1.1 y 10.1.2, ingreso hospitalario), y la ${AV_LEY}.</p>
     ${consFirmas(c, quien, p)}</div>`;
 }
@@ -5969,59 +5986,57 @@ document.addEventListener('click', e => {
   consTipo(D.doc, b.dataset.ctipo); refrescaForm(); leerForm(); marcar();
 }, true);
 /* Leer firmantes al leer el formulario */
-{ const _lf = leerForm; leerForm = function () { _lf.apply(this, arguments); try { const d = D.doc; if (!D.ro && d && d.tipo === 'consent' && $('#cfList')) { d.c.firm = $$('#cfList .cfr').map(r => ({ r: $('[data-cfr="r"]', r).value, n: $('[data-cfr="n"]', r).value.toUpperCase().trim(), s: $('[data-cfr="s"]', r).value.toUpperCase().trim() })); const t = d.c.firm.filter(x => x.r === 'Testigo'); d.c.t1 = (t[0] || {}).n || ''; d.c.t2 = (t[1] || {}).n || ''; } } catch (e) { console.error(e); } }; }
+{ const _lf = leerForm; leerForm = function () { _lf.apply(this, arguments); try { const d = D.doc; if (!D.ro && d && d.tipo === 'consent' && $('#cfList')) { d.c.firm = $$('#cfList .cfr').map(r => ({ r: $('[data-cfr="r"]', r).value, n: $('[data-cfr="n"]', r).value.toUpperCase().trim(), s: $('[data-cfr="s"]', r).value.toUpperCase().trim() })); const t = d.c.firm.filter(x => x.r === 'Testigo'); d.c.t1 = (t[0] || {}).n || ''; d.c.t2 = (t[1] || {}).n || ''; const tx = $('#cfTes'), h = consTesHTML(d.c); if (tx && tx._h !== h) { tx._h = h; tx.innerHTML = h; } } } catch (e) { console.error(e); } }; }
 /* Llenado con IA desde el procedimiento */
 const CONS_IA = { undo: null };
-const IA_CONS = 'Eres cirujano en México (cirugía general, laparoscopia avanzada y oncología quirúrgica). Redacta el contenido de una CARTA DE CONSENTIMIENTO BAJO INFORMACIÓN conforme a la NOM-004-SSA3-2012 para el procedimiento indicado. Español de México, lenguaje claro y comprensible para el paciente, tono profesional; si usas un término médico necesario, explícalo brevemente entre paréntesis. Sin markdown, sin mayúsculas sostenidas. Nunca inventes datos del paciente.\nDevuelve SOLO un objeto JSON con estas claves (todas texto):\n- clase: "MAYOR" o "MENOR" (respeta el tipo indicado por el médico salvo que sea claramente incorrecto).\n- anest: anestesia habitual para este procedimiento, una de: GENERAL BALANCEADA, REGIONAL (BLOQUEO NEUROAXIAL), SEDACIÓN, LOCAL, LOCAL CON SEDACIÓN (si el médico ya la indicó, devuélvela igual).\n- desc: 2 a 4 enunciados: en qué consiste, abordaje (abierto o laparoscópico), qué se extrae o repara, duración aproximada y estancia hospitalaria esperada.\n- benef: 1 a 3 enunciados con los beneficios esperados.\n- riesgos: dos párrafos separados por salto de línea: «Riesgos generales: …» y «Riesgos específicos de [procedimiento]: …», con las complicaciones más frecuentes y las graves aunque raras; menciona según aplique conversión a cirugía abierta, necesidad de estoma, reintervención, hospitalización prolongada y, excepcionalmente, la muerte. Frecuencias aproximadas solo si son bien conocidas.\n- riesgosP: riesgos aumentados por las condiciones del paciente que se dan (edad, enfermedades, tabaquismo, obesidad, medicamentos); cadena vacía si no hay datos relevantes.\n- alt: alternativas reales de tratamiento, incluida la vigilancia o no tratar cuando aplique.\n- noHacer: consecuencias previsibles de no realizarlo, 1 o 2 enunciados.\n- transf: "SI" si el procedimiento tiene riesgo razonable de requerir transfusión; si no, "NA".\n- pato: "SI" si se obtiene tejido o muestra para estudio histopatológico; si no, "NA".\nLa carta debe caber en dos páginas: en total no más de 380 palabras.';
-const IA_CONS_H = 'Eres cirujano en México (cirugía general, laparoscopia avanzada y oncología quirúrgica). Redacta el contenido de una CARTA DE CONSENTIMIENTO BAJO INFORMACIÓN PARA INGRESO HOSPITALARIO conforme a la NOM-004-SSA3-2012. Español de México, lenguaje claro y comprensible para el paciente, tono profesional; si usas un término médico necesario, explícalo brevemente entre paréntesis. Sin markdown, sin mayúsculas sostenidas. Nunca inventes datos del paciente.\nDevuelve SOLO un objeto JSON con estas claves (todas texto):\n- motivo: motivo de la hospitalización en una línea (respeta el que indicó el médico si existe).\n- hEst: estancia estimada breve (p. ej. «3 a 5 días»); cadena vacía si no es razonable estimarla.\n- plan: 2 a 3 enunciados con el tratamiento y los procedimientos previstos durante la estancia (vigilancia, medicamentos, estudios, procedimientos o cirugía programada si se menciona, que requerirá su propio consentimiento).\n- riesgos: 1 párrafo con los riesgos de la hospitalización y del tratamiento previsto (infecciones asociadas a la atención, flebitis, reacciones a medicamentos, caídas, trombosis y los específicos del padecimiento).\n- riesgosP: riesgos aumentados por las condiciones del paciente que se dan; cadena vacía si no hay datos relevantes.\n- noHacer: consecuencias previsibles de no hospitalizarse, 1 o 2 enunciados.\n- transf: "SI" si hay riesgo razonable de requerir transfusión; si no, "NA".\nLa carta debe caber en dos páginas: en total no más de 300 palabras.';
+const IA_CONS = 'Eres cirujano en México (cirugía general, laparoscopia avanzada y oncología quirúrgica). Redacta el contenido de una CARTA DE CONSENTIMIENTO BAJO INFORMACIÓN conforme a la NOM-004-SSA3-2012 para el procedimiento indicado. Español de México, lenguaje claro y comprensible para el paciente, tono profesional; si usas un término médico necesario, explícalo brevemente entre paréntesis. Sin markdown, sin mayúsculas sostenidas. Nunca inventes datos del paciente ni afirmes que ya se hizo una valoración, estudio o explicación que no conste. Todo el contenido se deriva del DIAGNÓSTICO y del PROCEDIMIENTO que indica el médico: beneficios, riesgos, alternativas y consecuencias deben ser los propios de ese diagnóstico tratado con ese procedimiento. Prohibido el texto genérico que serviría igual para otra cirugía. \nDevuelve SOLO un objeto JSON con estas claves (todas texto):\n- clase: "MAYOR" o "MENOR" (respeta el tipo indicado por el médico salvo que sea claramente incorrecto).\n- anest: anestesia habitual para este procedimiento, una de: GENERAL BALANCEADA, REGIONAL (BLOQUEO NEUROAXIAL), SEDACIÓN, LOCAL, LOCAL CON SEDACIÓN (si el médico ya la indicó, devuélvela igual).\n- desc: 2 a 4 enunciados: en qué consiste, abordaje (abierto o laparoscópico), qué se extrae o repara, duración aproximada y estancia hospitalaria esperada.\n- benef: 1 a 3 enunciados con los beneficios esperados.\n- riesgos: dos párrafos separados por salto de línea: «Riesgos generales: …» y «Riesgos específicos de [procedimiento]: …», con las complicaciones más frecuentes y las graves aunque raras; menciona según aplique conversión a cirugía abierta, necesidad de estoma, infección grave, reacciones a medicamentos, materiales o implantes, reintervención, terapia intensiva, hospitalización prolongada, secuelas permanentes o pérdida de función (di cuáles) y, excepcionalmente, la muerte. Frecuencias aproximadas solo si son bien conocidas.\n- riesgosP: riesgos aumentados por las condiciones del paciente que se dan (edad, enfermedades, tabaquismo, obesidad, medicamentos); cadena vacía si no hay datos relevantes.\n- alt: alternativas reales para este diagnóstico, incluida la vigilancia o no tratar cuando aplique.\n- noHacer: consecuencias previsibles de no realizarlo, 1 o 2 enunciados.\n- transf: "SI" si el procedimiento tiene riesgo razonable de requerir transfusión; si no, "NA".\n- pato: "SI" si se obtiene tejido o muestra para estudio histopatológico; si no, "NA".\n- mutil: "SI" si el procedimiento retira de forma permanente un órgano o una parte del cuerpo y deja un cambio físico o de función permanente (p. ej. mastectomía, gastrectomía, amputación, estoma definitivo); si no, "NO".\n- aviso: si el procedimiento no corresponde al diagnóstico o falta un dato indispensable (p. ej. el lado), dilo al médico en una línea; si todo concuerda, cadena vacía.\nLa carta debe caber en dos páginas: en total no más de 380 palabras.';
+const IA_CONS_H = 'Eres cirujano en México (cirugía general, laparoscopia avanzada y oncología quirúrgica). Redacta el contenido de una CARTA DE CONSENTIMIENTO BAJO INFORMACIÓN PARA INGRESO HOSPITALARIO conforme a la NOM-004-SSA3-2012. Español de México, lenguaje claro y comprensible para el paciente, tono profesional; si usas un término médico necesario, explícalo brevemente entre paréntesis. Sin markdown, sin mayúsculas sostenidas. Nunca inventes datos del paciente ni afirmes que ya se hizo una valoración, estudio o explicación que no conste. Todo el contenido se deriva del DIAGNÓSTICO y, si se indica, del PROCEDIMIENTO PREVISTO: nada de texto genérico que serviría igual para otro padecimiento.\nDevuelve SOLO un objeto JSON con estas claves (todas texto):\n- motivo: motivo de la hospitalización en una línea (respeta el que indicó el médico si existe).\n- hEst: estancia estimada breve (p. ej. «3 a 5 días»); cadena vacía si no es razonable estimarla.\n- plan: 2 a 3 enunciados con el tratamiento y los procedimientos previstos durante la estancia (vigilancia, medicamentos, estudios, procedimientos o cirugía programada si se menciona, que requerirá su propio consentimiento).\n- benefH: 1 o 2 enunciados con los beneficios esperados de hospitalizarse por este diagnóstico.\n- altH: alternativas reales a hospitalizarse para este diagnóstico.\n- riesgos: 1 párrafo con los riesgos de la hospitalización y del tratamiento previsto (infecciones asociadas a la atención, flebitis, reacciones a medicamentos, caídas, trombosis, infección grave, terapia intensiva y los propios de este diagnóstico y del tratamiento previsto).\n- riesgosP: riesgos aumentados por las condiciones del paciente que se dan; cadena vacía si no hay datos relevantes.\n- noHacer: consecuencias previsibles de no hospitalizarse, 1 o 2 enunciados.\n- transf: "SI" si hay riesgo razonable de requerir transfusión; si no, "NA".\n- aviso: si el procedimiento previsto o el motivo no corresponden al diagnóstico, dilo al médico en una línea; si concuerdan, cadena vacía.\nLa carta debe caber en dos páginas: en total no más de 300 palabras.';
+const IA_CONS_X = {
+  EGR: 'Eres cirujano en México. Redacta dos apartados de una HOJA DE EGRESO VOLUNTARIO (NOM-004-SSA3-2012, 10.2) para un paciente que pide irse sin que el médico lo indique. Lenguaje claro para el paciente, sin markdown ni mayúsculas sostenidas. Derívalo todo del DIAGNÓSTICO y del tratamiento que recibe; nada de texto genérico. Nunca inventes datos.\nDevuelve SOLO un objeto JSON con estas claves (texto):\n- rgE: riesgos y consecuencias de suspender la hospitalización con este diagnóstico y este tratamiento, incluidas las graves, las secuelas permanentes y la muerte si aplican; un párrafo de máximo 90 palabras.\n- recE: medidas recomendadas para proteger su salud, signos de alarma propios de este diagnóstico por los que debe acudir a urgencias y cuándo revisarse; máximo 90 palabras. No indiques dosis ni medicamentos que el médico no haya escrito.',
+  URG: 'Eres cirujano en México. Redacta dos apartados de una CONSTANCIA DE URGENCIA SIN FAMILIAR DISPONIBLE (Ley General de Salud, 51 Bis 2; Reglamento, 80 y 81). Tono médico, claro y sobrio, sin markdown ni mayúsculas sostenidas. Derívalo todo del DIAGNÓSTICO y del PROCEDIMIENTO; nada de texto genérico. Nunca inventes hallazgos, cifras ni datos del paciente.\nDevuelve SOLO un objeto JSON con estas claves (texto):\n- just: por qué este diagnóstico no permite esperar y qué puede ocurrir si se retrasa el procedimiento; máximo 80 palabras.\n- rgU: riesgos, beneficios y alternativas de este procedimiento en este diagnóstico; máximo 110 palabras.'
+};
+/* v1.89 · Todo consentimiento se genera desde el diagnóstico y el procedimiento. c.gen guarda con qué se generó: si después cambian, se avisa, y lo que puso la IA se renueva */
+const consClave = c => norm([c.dx, c.proc].map(x => String(x || '').trim()).join('|')), consCambio = c => !!(c && c.gen && c.gen.k !== consClave(c));
+const consInfo = pac => { const dd = pac.datos || {}, hc = pac.hc || {}; return { sexo: SEXO[dd.sexo] || '', edad: dd.fnac ? edad(dd.fnac) : '', peso: dd.peso || '', talla: dd.talla || '', alergias: dd.alergias || '', enfermedades: hc.cronicos || '', cirugiasPrevias: hc.quirurgicos || '', tabaquismo: [hc.tabaco, hc.tabacoDet].filter(Boolean).join(' '), alcohol: hc.alcohol || '', medicamentos: hc.medicamentos || '' }; };
 async function consIA(b) {
   if (!iaAsegurar()) return;
   leerForm();
-  const d = D.doc, c = d.c, pac = D.pac;
-  if (c.ctipo === 'HOSP') return consIAHosp(b);
-  if (!String(c.proc || '').trim()) { toast('Escribe primero el procedimiento que se autoriza', 'warn'); const e = $('[data-c="proc"]'); if (e) e.focus(); return; }
-  const dd = pac.datos || {}, hc = pac.hc || {}, rx = iaQuitar(pac);
-  const info = { sexo: SEXO[dd.sexo] || '', edad: dd.fnac ? edad(dd.fnac) : '', peso: dd.peso || '', talla: dd.talla || '', alergias: dd.alergias || '', enfermedades: hc.cronicos || '', cirugiasPrevias: hc.quirurgicos || '', tabaquismo: [hc.tabaco, hc.tabacoDet].filter(Boolean).join(' '), alcohol: hc.alcohol || '', medicamentos: hc.medicamentos || '' };
-  const txt = 'PROCEDIMIENTO: ' + iaLimpia(c.proc, rx) + '\nDIAGNÓSTICO: ' + iaLimpia(c.dx || '', rx) + '\nTIPO INDICADO POR EL MÉDICO: ' + (c.clase === 'MENOR' ? 'procedimiento menor' : 'cirugía mayor') + '\nANESTESIA INDICADA: ' + (c.anest || '(no indicada)') + '\nDATOS CLÍNICOS DEL PACIENTE (sin identificadores): ' + JSON.stringify(iaLimpia(info, rx));
+  const d = D.doc, c = d.c, pac = D.pac, tp = c.ctipo || 'CX', rx = iaQuitar(pac), L = v => iaLimpia(String(v || ''), rx), v = k => String(c[k] || '').trim();
+  /* lo que puso la IA la vez pasada no cuenta como indicado por el médico */
+  const med = k => c.gen && c.gen[k] && c.gen[k] === c[k] ? '' : v(k);
+  const falta = [['dx', 'el diagnóstico'], ['proc', tp === 'URG' ? 'el procedimiento que se realiza' : 'el procedimiento que se autoriza']].filter(([k]) => !v(k) && (k === 'dx' || tp === 'CX' || tp === 'URG'));
+  if (falta.length) { toast('Escribe primero ' + falta.map(x => x[1]).join(' y ') + ': de ahí se genera el contenido', 'warn'); const e = $(`#dcForm [data-c="${falta[0][0]}"]`); if (e) e.focus(); return; }
+  const cab = 'DIAGNÓSTICO: ' + L(c.dx) + '\n', dat = '\nDATOS CLÍNICOS DEL PACIENTE (sin identificadores): ' + JSON.stringify(iaLimpia(consInfo(pac), rx));
+  const txt = tp === 'HOSP' ? cab + 'PROCEDIMIENTO PREVISTO: ' + (L(c.proc) || '(ninguno indicado)') + '\nMOTIVO INDICADO POR EL MÉDICO: ' + (L(med('motivo')) || '(no indicado)') + '\nTRATAMIENTO PREVISTO ESCRITO POR EL MÉDICO: ' + (c.plan !== CONS_PLAN_H && L(med('plan')) || '(no indicado)') + '\nESTANCIA INDICADA: ' + (med('hEst') || '(no indicada)') + dat
+    : tp === 'EGR' ? cab + 'MOTIVO DE LA ATENCIÓN: ' + (L(c.rMot) || '(no indicado)') + '\nTRATAMIENTO RECIBIDO: ' + (L(c.rTer) || '(no indicado)') + '\nRAZONES DEL EGRESO: ' + (L(c.motE) || '(no indicadas)') + dat
+    : tp === 'URG' ? cab + 'PROCEDIMIENTO: ' + L(c.proc) + '\nESTADO DEL PACIENTE: ' + (L(c.edoP) || '(no indicado)') + dat
+    : cab + 'PROCEDIMIENTO: ' + L(c.proc) + '\nTIPO INDICADO POR EL MÉDICO: ' + (c.clase === 'MENOR' ? 'procedimiento menor' : 'cirugía mayor') + '\nANESTESIA INDICADA: ' + (med('anest') || '(no indicada)') + dat;
   if (b.classList.contains('busy')) return;
   const lbl = b.innerHTML; b.disabled = true; b.classList.add('busy'); b.innerHTML = gmIco() + '<span>Generando…</span>';
   try {
-    const r = await iaGemini({ pac, sistema: IA_CONS, temp: 0.3, json: true, parts: [{ text: txt }] });
+    const r = await iaGemini({ pac, sistema: tp === 'HOSP' ? IA_CONS_H : IA_CONS_X[tp] || IA_CONS, temp: 0.3, json: true, parts: [{ text: txt }] });
     const out = r.texto.replace(/^\s*```\w*\s*|\s*```\s*$/g, '').trim();
     let o; try { o = JSON.parse(out); } catch (_) { const m = out.match(/\{[\s\S]*\}/); o = m ? JSON.parse(m[0]) : null; }
     if (!o) throw new Error('No llegó el consentimiento completo. Vuelve a intentar.');
     CONS_IA.undo = { id: d.id, c: clone(c) };
-    const t = k => String(o[k] || '').replace(/\*\*/g, '').trim();
-    ['desc', 'benef', 'riesgos', 'riesgosP', 'alt', 'noHacer'].forEach(k => { if (t(k) || k === 'riesgosP' || k === 'noHacer') c[k] = t(k); });
-    if (/^(MAYOR|MENOR)$/.test(t('clase').toUpperCase())) c.clase = t('clase').toUpperCase();
-    if (!c.anest && t('anest')) c.anest = t('anest').toUpperCase();
-    if (t('transf').toUpperCase() === 'NA') c.transf = 'NA'; else if (c.transf === 'NA') c.transf = 'SI';
-    if (c.pato !== 'NO') { if (t('pato').toUpperCase() === 'NA') c.pato = 'NA'; else if (t('pato')) c.pato = 'SI'; }
+    const t = k => String(o[k] || '').replace(/\*\*/g, '').trim(), gen = { k: consClave(c) };
+    const pon = (l, vac = []) => l.forEach(k => { if (t(k) || vac.includes(k)) c[k] = t(k); }), sug = k => { if (!med(k) && t(k)) gen[k] = c[k] = t(k).toUpperCase(); };
+    if (tp === 'EGR') pon(['rgE', 'recE']);
+    else if (tp === 'URG') pon(['just', 'rgU']);
+    else {
+      if (tp === 'HOSP') { pon(['plan', 'benefH', 'riesgos', 'riesgosP', 'altH', 'noHacer'], ['riesgosP', 'noHacer']); gen.plan = c.plan; sug('motivo'); sug('hEst'); }
+      else {
+        pon(['desc', 'benef', 'riesgos', 'riesgosP', 'alt', 'noHacer'], ['riesgosP', 'noHacer']); sug('anest');
+        if (/^(MAYOR|MENOR)$/.test(t('clase').toUpperCase())) c.clase = t('clase').toUpperCase();
+        if (c.pato !== 'NO') { if (t('pato').toUpperCase() === 'NA') c.pato = 'NA'; else if (t('pato')) c.pato = 'SI'; }
+        if (/^(SI|NO)$/.test(t('mutil').toUpperCase())) c.mutil = t('mutil').toUpperCase();
+      }
+      if (t('transf').toUpperCase() === 'NA') c.transf = 'NA'; else if (c.transf === 'NA') c.transf = 'SI';
+    }
+    c.gen = gen;
     refrescaForm(); leerForm(); marcar();
-    toast('Consentimiento completado con ' + iaNom() + ' · revísalo antes de guardar', 'ok');
-  } catch (er) { toast(er.message, 'bad'); b.disabled = false; b.classList.remove('busy'); b.innerHTML = lbl; }
-}
-async function consIAHosp(b) {
-  const d = D.doc, c = d.c, pac = D.pac;
-  if (!String(c.motivo || c.dx || '').trim()) { toast('Escribe primero el diagnóstico o el motivo de la hospitalización', 'warn'); const e = $('[data-c="motivo"]'); if (e) e.focus(); return; }
-  const dd = pac.datos || {}, hc = pac.hc || {}, rx = iaQuitar(pac);
-  const info = { sexo: SEXO[dd.sexo] || '', edad: dd.fnac ? edad(dd.fnac) : '', peso: dd.peso || '', talla: dd.talla || '', alergias: dd.alergias || '', enfermedades: hc.cronicos || '', tabaquismo: [hc.tabaco, hc.tabacoDet].filter(Boolean).join(' '), medicamentos: hc.medicamentos || '', cirugiaPlaneada: (pac.cx || {}).planeada || '' };
-  const txt = 'DIAGNÓSTICO: ' + iaLimpia(c.dx || '', rx) + '\nMOTIVO INDICADO POR EL MÉDICO: ' + iaLimpia(c.motivo || '(no indicado)', rx) + '\nTRATAMIENTO PREVISTO ESCRITO POR EL MÉDICO: ' + (c.plan && c.plan !== CONS_PLAN_H ? iaLimpia(c.plan, rx) : '(no indicado)') + '\nESTANCIA INDICADA: ' + (c.hEst || '(no indicada)') + '\nDATOS CLÍNICOS DEL PACIENTE (sin identificadores): ' + JSON.stringify(iaLimpia(info, rx));
-  if (b.classList.contains('busy')) return;
-  const lbl = b.innerHTML; b.disabled = true; b.classList.add('busy'); b.innerHTML = gmIco() + '<span>Generando…</span>';
-  try {
-    const r = await iaGemini({ pac, sistema: IA_CONS_H, temp: 0.3, json: true, parts: [{ text: txt }] });
-    const out = r.texto.replace(/^\s*```\w*\s*|\s*```\s*$/g, '').trim();
-    let o; try { o = JSON.parse(out); } catch (_) { const m = out.match(/\{[\s\S]*\}/); o = m ? JSON.parse(m[0]) : null; }
-    if (!o) throw new Error('No llegó el consentimiento completo. Vuelve a intentar.');
-    CONS_IA.undo = { id: d.id, c: clone(c) };
-    const t = k => String(o[k] || '').replace(/\*\*/g, '').trim();
-    ['plan', 'riesgos', 'riesgosP', 'noHacer'].forEach(k => { if (t(k) || k === 'riesgosP' || k === 'noHacer') c[k] = t(k); });
-    if (!String(c.motivo || '').trim() && t('motivo')) c.motivo = t('motivo').toUpperCase();
-    if (!String(c.hEst || '').trim() && t('hEst')) c.hEst = t('hEst').toUpperCase();
-    if (t('transf').toUpperCase() === 'NA') c.transf = 'NA'; else if (c.transf === 'NA') c.transf = 'SI';
-    refrescaForm(); leerForm(); marcar();
-    toast('Consentimiento completado con ' + iaNom() + ' · revísalo antes de guardar', 'ok');
+    if (t('aviso')) toast('Revisa: ' + t('aviso').slice(0, 220), 'warn', { ms: 12000 });
+    else toast('Generado según el diagnóstico' + (tp === 'EGR' || !v('proc') ? '' : ' y el procedimiento') + ' con ' + iaNom() + ' · revísalo antes de guardar', 'ok');
   } catch (er) { toast(er.message, 'bad'); b.disabled = false; b.classList.remove('busy'); b.innerHTML = lbl; }
 }
 document.addEventListener('click', e => {
@@ -6038,7 +6053,10 @@ document.addEventListener('click', e => {
 }, true);
 (function () {
   const st = document.createElement('style');
-  st.textContent = `.cexp-n{margin:0 0 10px;font-size:13px;color:var(--mute)}.cf-list{margin-top:10px}.cf-fijo{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mute);margin:2px 0 8px}.cf-fijo b{color:var(--ink);font-weight:600}
+  st.textContent = `.cpriv{margin:12px 0 4px;border:1px solid var(--line2);border-radius:12px;background:#F7F9FC}.cpriv summary{display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;list-style:none}.cpriv summary::-webkit-details-marker{display:none}.cpriv summary .ic{width:18px;height:18px;flex:none;color:#3B6FB6}.cpriv summary span{flex:1;min-width:0}.cpriv summary b{display:block;font-size:13.5px;color:var(--ink)}.cpriv summary small{display:block;font-size:12.5px;color:var(--mute)}.cpriv summary::after{content:'';width:8px;height:8px;flex:none;border:solid #6B7688;border-width:0 2px 2px 0;transform:rotate(45deg);margin:-4px 4px 0 0}.cpriv[open] summary::after{transform:rotate(-135deg);margin-top:4px}.cpriv>.grid{padding:4px 14px 14px}
+#dcForm .sub-f{flex-wrap:wrap;row-gap:6px}
+.cf-tes{display:inline-flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;margin:4px 0 2px;padding:6px 12px;border-radius:10px;background:#FFF6E0;color:#6E4B00;font-size:12.5px}.cf-tes b{font-weight:700}.cf-tes.alto{background:#FDEBE8;color:#8A1C12}
+.cexp-n{margin:0 0 10px;font-size:13px;color:var(--mute)}.cf-list{margin-top:10px}.cf-fijo{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mute);margin:2px 0 8px}.cf-fijo b{color:var(--ink);font-weight:600}
 .cfr{display:grid;grid-template-columns:150px minmax(0,1.3fr) minmax(0,1fr) 34px;gap:8px;margin:6px 0;align-items:center}
 .cfr select,.cfr input{border:1px solid var(--line2);border-radius:10px;padding:8px 10px;background:#fff;width:100%;font:inherit;font-size:14px}
 .ctipo-seg{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px;padding:8px 10px;border:1px solid var(--line2);border-radius:12px;background:#F7F9FC}
@@ -8296,7 +8314,7 @@ function hojaTipo(d, t, pac) {
 }
 function hojaForm(c, sel) {
   if (HOJAS[c.ctipo].ase) return asForm(c);
-  const H0 = HOJAS[c.ctipo]; let h = `<div class="sub">${H0.l}</div><div class="grid">`;
+  const H0 = HOJAS[c.ctipo]; let h = `<div class="sub sub-f">${H0.l} <span class="grow"></span>${D.ro || !IA_CONS_X[c.ctipo] ? '' : GM_BTN('Generar', 'data-cia="gen"') + (CONS_IA.undo && CONS_IA.undo.id === D.doc.id ? GM_UNDO('data-cia="undo"') : '')}</div><div class="grid">`;
   H0.f.forEach(([k, l, r]) => { h += k === 'h' ? `</div><div class="sub">${l}</div><div class="grid">` : r === 'd' ? `<div class="f s3"><label>${l}</label><input data-c="${k}" data-date value="${dmy(c[k] || '')}" placeholder="DD.MM.AA"></div>` : fld(k, l, c[k], r); });
   h += '</div>';
   if (c.ctipo === 'EGR') h += `<div class="grid">${selNube(sel)}</div>`;
@@ -8361,7 +8379,8 @@ function avisosDoc(d, pac) {
     else if (c.ctipo === 'HOSP') [['hLugar', 'Dónde se hospitaliza'], ['dx', 'Diagnóstico'], ['motivo', 'Motivo de la hospitalización'], ['plan', 'Tratamiento previsto'], ['benefH', 'Beneficios'], ['altH', 'Alternativas']].forEach(([k, l]) => falta(l, c[k]));
     else if (c.ctipo !== 'EXP') [['dx', 'Diagnóstico'], ['anest', 'Tipo de anestesia'], ['desc', 'En qué consiste el procedimiento'], ['benef', 'Beneficios'], ['alt', 'Alternativas']].forEach(([k, l]) => falta(l, c[k]));
     if (v(c.rep)) falta('Parentesco del representante', c.parent);
-    if (c.ctipo === 'URG') { if (!consFirm(c).some(x => x.r === 'Médico' && v(x.n))) o.push('Nombre del segundo médico'); } else if (c.ctipo !== 'EXP' && c.ctipo !== 'MP' && !esAse(d) && tes < 2) o.push('Nombre de los testigos (opcional)');
+    if (c.ctipo === 'URG') { if (!consFirm(c).some(x => x.r === 'Médico' && v(x.n))) o.push('Nombre del segundo médico'); } else if (c.ctipo !== 'EXP' && c.ctipo !== 'MP' && !esAse(d) && tes < 2) o.push((tes ? 'Falta 1 testigo' : 'Faltan los 2 testigos') + (c.mutil === 'SI' && (c.ctipo || 'CX') === 'CX' ? ': recábalos antes de operar' : ' (puedes imprimir así)'));
+    if (['CX', 'HOSP'].includes(c.ctipo || 'CX')) { if (consCambio(c)) o.unshift('Cambió el diagnóstico o el procedimiento: vuelve a generar'); else if (c.riesgos === CONS_RIESGOS || c.riesgos === CONS_RIESGOS_H) o.push('Riesgos propios de este caso: siguen los generales, usa «Generar consentimiento»'); }
   }
   falta('Hora', d.hora); falta('Lugar de atención', d.sede); falta('Fecha de nacimiento del paciente', dd.fnac); falta('Sexo del paciente', dd.sexo); if (!sol) falta('Domicilio del paciente', dd.domicilio);
   if (!perfil().cedulas) o.push('Tu cédula profesional (Panel › Configuración)');
@@ -9092,7 +9111,7 @@ function asCampo(c, [k, l, r, , w, ops]) {
 /* Qué pide la aseguradora elegida */
 function asPide(c, pac) {
   const a = asegDe(c.ase), e = pac && consExpDe(pac), li = [];
-  if (e && e.c.fTra === 'NO') li.push('<li class="mal">El paciente no autorizó entregar informes a su aseguradora.</li>'); else if (!e) li.push('<li>Falta su autorización para dar informes a la aseguradora: está en «Privacidad y expediente electrónico».</li>');
+  if (e && e.c.fTra === 'NO') li.push('<li class="mal">El paciente no autorizó entregar informes a su aseguradora.</li>'); else if (!e) li.push('<li>Falta su autorización para dar informes a la aseguradora: viene en el consentimiento de cirugía o de hospitalización.</li>');
   if (!a) return `<b>Elige la aseguradora para ver lo que pide</b>${li.length ? `<ul>${li.join('')}</ul>` : ''}`;
   return `<b>${esc(a.n === 'Otra' ? 'Antes de enviarlo' : 'Qué pide ' + a.n)}</b><ul>${a.ojo.map(x => `<li>${esc(x)}</li>`).join('')}<li>Sin tachaduras ni espacios vacíos, y con firma a mano.</li>${li.join('')}</ul>
     <p>${a.n === 'Otra' || a.x === 2 ? 'Confirma con la aseguradora si acepta este informe o pide su propio formato.' : 'Normalmente pide su propio formato: usa este informe para copiarlo o anexarlo.'}${a.of ? ` <a href="${esc(a.of)}" target="_blank" rel="noopener noreferrer">Abrir su sitio oficial</a>` : ''}</p>`;
