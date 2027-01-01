@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="application-version" content="1.87">
+<meta name="application-version" content="1.88">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Expediente clínico</title>
@@ -1010,7 +1010,7 @@ document.addEventListener('focusin',function(e){var x=e.target;if(x&&x.matches&&
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.87', APP_FECHA = '01.01.27';
+const APP_VERSION = '1.88', APP_FECHA = '01.01.27';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth 
 
@@ -5033,11 +5033,14 @@ function gsiVigila(id) {
 
 /* ---------- Gemini ---------- */
 const IA_K = 'jcf-gemini';   // llave que guardaban las versiones anteriores; solo se lee para mudarla y borrarla
-/* Modelos por proveedor: [clave, nombre]. El orden de respaldo y los límites de espera están en el servidor (Codigo.gs). */
+/* Modelos por proveedor: [clave, nombre]; el primero (clave vacía) es el principal. El orden de respaldo y los límites de espera están en el servidor (Codigo.gs). */
 const IA_PROV = {
-  gemini: { n: 'Gemini', de: 'Google', prop: 'GEMINI_KEY', pref: 'iaMod', mods: [['', 'Automático (como HJM)'], ['gemini-flash-latest', 'Más fiel (Flash, lento)']] },
-  claude: { n: 'Claude', de: 'Anthropic', prop: 'CLAUDE_KEY', pref: 'iaModC', mods: [['', 'Opus 5.6 (el más capaz)'], ['claude-sonnet-5-6', 'Sonnet 5.6 (más rápido, mitad de costo)'], ['claude-haiku-5-5', 'Haiku 5.5 (el más económico)']] }
+  gemini: { n: 'Gemini', de: 'Google', prop: 'GEMINI_KEY', pref: 'iaMod', mods: [['', 'Gemini 3.5 Flash-Lite'], ['gemini-3.1-flash-lite', 'Gemini 3.1 Flash-Lite'], ['gemini-helium', 'Gemini Helium']] },
+  claude: { n: 'Claude', de: 'Anthropic', prop: 'CLAUDE_KEY', pref: 'iaModC', mods: [['', 'Claude Opus 5.6'], ['claude-sonnet-5-6', 'Claude Sonnet 5.6'], ['claude-haiku-5-5', 'Claude Haiku 5.5']] }
 };
+/* v1.88 · modelo elegido (una clave que ya no está en la lista vale como el principal) y nombre legible del que contestó */
+const iaMod = pv => { const m = prefsJ()[IA_PROV[pv].pref] || ''; return IA_PROV[pv].mods.some(x => x[0] === m) ? m : ''; };
+const iaModNom = id => { const s = String(id || ''), x = s === 'gemini-3.5-flash-lite' ? IA_PROV.gemini.mods[0] : /^claude-opus-5-6/.test(s) ? IA_PROV.claude.mods[0] : [].concat(IA_PROV.gemini.mods, IA_PROV.claude.mods).find(m => m[0] && s.startsWith(m[0])); return x ? x[1] : s; };
 const iaProv = () => prefsJ().iaProv === 'claude' ? 'claude' : 'gemini', iaNom = () => IA_PROV[iaProv()].n;
 /* S.ses.ia = { gemini, claude }: qué llaves tiene el servidor (solo sí o no). Sin el dato se intenta y el servidor contesta. */
 const iaLista = pv => !!S.ses && !(S.ses.ia && S.ses.ia[pv || iaProv()] === false);
@@ -5059,23 +5062,23 @@ async function iaGemini({ sistema, parts, temp = 0.3, json = false, señal, pac,
   const DP = prueba ? null : iaDepura(pac, { ocr });
   if (DP) { parts = parts.map(x => x.text != null ? { text: DP.quita(x.text) } : x); if (DP.claves.length) sistema = (sistema || '') + '\n\nLos códigos como [[N1]] son nombres de médicos u hospitales retirados por privacidad: si corresponde escribirlos, cópialos exactamente igual. «[dato retirado]» no se escribe nunca.'; else sistema = (sistema || '') + '\n\nNunca escribas «[dato retirado]».'; }
   const pv = prov || (parts.some(x => x.inline_data && /^audio/.test(x.inline_data.mime_type)) ? 'gemini' : iaProv());   // la API de Claude no recibe audio: el dictado va siempre a Gemini
-  const r = await callCon(señal, 'dcIa', { prov: pv, sistema: sistema || '', parts, temp, json: !!json, modelo: prefsJ()[IA_PROV[pv].pref] || '' });
+  const r = await callCon(señal, 'dcIa', { prov: pv, sistema: sistema || '', parts, temp, json: !!json, modelo: iaMod(pv) });
   if (!r || r.error) { if (r && r.falta && S.ses && S.ses.ia) S.ses.ia[pv] = false; throw Object.assign(new Error((r && r.error) || IA_PROV[pv].n + ' no respondió.'), r && r.code ? { code: r.code, st: r.st } : { st: r && r.st }); }
   return { texto: DP ? DP.vuelve(r.texto) : r.texto, modelo: r.modelo, tokens: r.tokens || 0 };
 }
 function iaCfg(C) {
-  const pv = iaProv(), P = IA_PROV[pv], hay = iaLista(pv), mod = prefsJ()[P.pref] || '', dicta = pv === 'claude' ? (iaLista('gemini') ? ' El dictado por voz sigue con Gemini, porque Claude no recibe audio.' : ' El dictado por voz necesita además la llave de Gemini, porque Claude no recibe audio.') : '';
+  const pv = iaProv(), P = IA_PROV[pv], hay = iaLista(pv), mod = iaMod(pv), fijo = pv === 'gemini' && +(S.ses.version || 0) < 20, dicta = pv === 'claude' ? (iaLista('gemini') ? ' El dictado por voz sigue con Gemini, porque Claude no recibe audio.' : ' El dictado por voz necesita además la llave de Gemini, porque Claude no recibe audio.') : '';
   C.innerHTML = `<div class="panel-sec"><h5>Qué inteligencia artificial usar</h5>
     <div class="ia-sel" role="radiogroup" aria-label="Inteligencia artificial">${Object.keys(IA_PROV).map(k => `<button type="button" role="radio" class="ia-op ia-${k}${k === pv ? ' on' : ''}" aria-checked="${k === pv}" data-iapv="${k}">${iaIco(k)}<span><b>${IA_PROV[k].n}</b><small>${iaLista(k) ? 'Llave lista' : 'Falta la llave'}</small></span></button>`).join('')}</div>
     <p class="muted" style="font-size:12.5px;margin:12px 0">${hay ? `La llave de ${P.n} está en tu servidor de Apps Script y sirve en todos tus equipos.` : `Falta la llave de ${P.n}. En Apps Script abre el proyecto <b>ExpedienteJCF</b> › Configuración del proyecto › Propiedades de la secuencia de comandos, agrega la propiedad <b>${P.prop}</b> y pega ahí tu llave. Se hace una sola vez.`}${dicta} <a href="https://script.google.com/home" target="_blank" rel="noopener">Abrir Apps Script</a></p>
-    <div class="grid"><div class="f s3"><label for="iaMod">Modelo de ${P.n}</label><select id="iaMod">${P.mods.map(([k, l]) => `<option value="${k}"${mod === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div></div>
+    <div class="grid"><div class="f s3"><label for="iaMod">Modelo de ${P.n}</label><select id="iaMod" aria-describedby="iaModAy"${fijo ? ' disabled' : ''}>${P.mods.map(([k, l]) => `<option value="${k}"${mod === k ? ' selected' : ''}>${l}</option>`).join('')}</select><small id="iaModAy" class="muted" style="display:block;margin-top:6px;font-size:12.5px">${fijo ? 'Podrás cambiarlo cuando se actualice el servidor.' : pv === 'gemini' ? 'Si está saturado, sigue solo con ' + P.mods.filter(x => x[0] !== mod).map(x => x[1]).join(' y después con ') + '.' : ''}</small></div></div>
     <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="iaProbar">Probar ${P.n}</button><span id="iaSt" class="muted" role="status" style="font-size:12.5px;align-self:center"></span></div></div>
     <div class="panel-sec"><h5>Privacidad y consumo</h5><p class="muted" style="font-size:12.5px;margin:0">Todo texto pasa por un filtro en este equipo antes de salir: se quitan nombre, responsable, CURP, RFC, NSS, expediente, domicilio, teléfonos, correo y fecha de nacimiento (van la edad y el sexo). Los nombres de médicos y hospitales se cambian por claves y regresan a su lugar aquí. <b>Las fotos y los PDF no se envían</b>: los lee el lector de este equipo y sale solo el texto. La excepción es la letra a mano: ves la hoja, tapas lo que haga falta y tú decides enviarla. En el dictado sale tu voz, así que no digas el nombre del paciente. Todo pasa por tu servidor de Apps Script, que no guarda lo enviado. Se usa una llamada por nota, resumen, dictado o transcripción. ${pv === 'claude' ? 'Claude se cobra por uso en tu cuenta de Anthropic, aparte de tu suscripción de Claude. Opus 5.6 exige que Anthropic conserve lo enviado hasta 30 días.' : 'Con la llave gratuita Google puede usar lo enviado para mejorar sus productos; con la facturación activada, no. Las condiciones de Google no permiten usar Gemini como apoyo en la práctica clínica, aun sin datos del paciente.'} Revisa y decide tú cada texto.</p></div>`;
   $$('[data-iapv]', C).forEach(b => b.onclick = async () => { if (b.dataset.iapv === iaProv()) return; $$('[data-iapv]', C).forEach(x => x.disabled = true); if (await cfgGuardar({ prefs: Object.assign({}, prefsJ(), { iaProv: b.dataset.iapv }) })) sesGuardar(S.ses); else iaCfg(C); });
-  $('#iaMod').onchange = async e => { if (await cfgGuardar({ prefs: Object.assign({}, prefsJ(), { [P.pref]: e.target.value }) })) sesGuardar(S.ses); };
+  $('#iaMod').onchange = async e => { if (await cfgGuardar({ prefs: Object.assign({}, prefsJ(), { [P.pref]: e.target.value }) })) sesGuardar(S.ses); iaCfg(C); };
   $('#iaProbar').onclick = async () => {
     const b = $('#iaProbar'), st = $('#iaSt'); b.disabled = true; st.textContent = 'Probando con ' + P.n + '…';
-    try { const r = await iaGemini({ parts: [{ text: 'Responde solo: OK' }], temp: 0, prueba: true, prov: pv }); if (S.ses.ia && !S.ses.ia[pv]) { S.ses.ia[pv] = true; sesGuardar(S.ses); iaCfg(C); } const s2 = $('#iaSt'); if (s2) s2.textContent = '✓ Funciona (' + r.modelo + ').'; }
+    try { const r = await iaGemini({ parts: [{ text: 'Responde solo: OK' }], temp: 0, prueba: true, prov: pv }); if (S.ses.ia && !S.ses.ia[pv]) { S.ses.ia[pv] = true; sesGuardar(S.ses); iaCfg(C); } const s2 = $('#iaSt'); if (s2) s2.textContent = '✓ Funciona (' + iaModNom(r.modelo) + ').'; }
     catch (e) { st.textContent = e.message; } finally { b.disabled = false; }
   };
 }
