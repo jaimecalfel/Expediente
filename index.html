@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="application-version" content="1.91">
+<meta name="application-version" content="1.92">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Expediente clínico</title>
@@ -1010,7 +1010,7 @@ document.addEventListener('focusin',function(e){var x=e.target;if(x&&x.matches&&
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.91', APP_FECHA = '02.01.27';
+const APP_VERSION = '1.92', APP_FECHA = '02.01.27';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth 
 
@@ -2218,39 +2218,64 @@ function hjCx() {
 }
 /* v1.51 · los formatos se abren con un botón, en una ventana encima de la hoja de datos */
 /* v1.76 · un solo catálogo para «Formatos», el panel rápido y el editor: [apartado, clave, icono, [[tipo, sub, nombre, icono, opciones]]]. '@cob' abre Cobros y aseguradora; '@cita', la agenda */
+/* v1.92 · un solo orden y los mismos nombres e iconos en el índice, el panel rápido, el editor y el archivo clínico */
+const FMT_ASE = [['consent', '', 'Informe médico', 'escudo', { ctipo: 'INF' }], ['consent', '', 'Presupuesto quirúrgico', 'dinero', { ctipo: 'PRE' }], ['@cob', 'tr', 'Trámites y reclamaciones', 'arch'], ['@cob', 'co', 'Cobros y recibos', 'dinero'], ['consent', '', 'Nota final de cobro', 'factura', { ctipo: 'NOT' }], ['@cob', 'fa', 'Datos para factura', 'factura']];
 const FMT_CAT = [
-  ['Consulta', 'con', 'nota', [['nota', '', 'Nota médica', 'nota'], ['receta', '', 'Receta', 'receta']]],
+  ['Consulta', 'con', 'cons', [['nota', '', 'Nota médica', 'nota'], ['receta', '', 'Receta', 'receta']]],
   ['Estudios', 'est', 'lab', [['lab', '', 'Laboratorio', 'lab'], ['gab', '', 'Gabinete', 'gab']]],
-  ['Cirugía', 'cx', 'qx', [['nota', 'preop', 'Nota preoperatoria', 'nota'], ['consent', '', 'Consentimiento de cirugía', 'sign', { ctipo: 'CX' }], ['postqx', '', 'Nota postoperatoria', 'postqx']]],
-  ['Hospitalización', 'hosp', 'bed', [['nota', 'ingreso', 'Nota de ingreso', 'nota'], ['consent', '', 'Consentimiento de hospitalización', 'sign', { ctipo: 'HOSP' }], ['nota', 'evol', 'Nota de evolución', 'nota'], ['indic', '', 'Indicaciones médicas', 'indic', { amb: 'hosp' }], ['alta', '', 'Nota de alta', 'alta']]],
-  ['Avisos y constancias', 'cons', 'lock', [['consent', '', 'Egreso voluntario', 'alta', { ctipo: 'EGR' }], ['consent', '', 'Aviso al Ministerio Público', 'mp', { ctipo: 'MP' }], ['consent', '', 'Urgencia sin familiar', 'warn', { ctipo: 'URG' }]]],
-  ['Aseguradoras y cobros', 'ase', 'escudo', [['consent', '', 'Informe médico', 'escudo', { ctipo: 'INF' }], ['nota', 'resumen', 'Resumen clínico', 'nota'], ['consent', '', 'Presupuesto quirúrgico', 'dinero', { ctipo: 'PRE' }], ['consent', '', 'Nota final de cobro', 'receta', { ctipo: 'NOT' }], ['@cob', 'tr', 'Trámites y reclamaciones', 'arch'], ['@cob', 'co', 'Cobros y recibos', 'dinero'], ['@cob', 'fa', 'Datos para factura', 'factura']]]
+  ['Aseguradoras y cobros', 'ase', 'escudo', FMT_ASE]
 ];
-/* v1.82 · índice completo: arriba lo de todos los días y abajo cinco apartados. La receta entra directo con el formato elegido en Configuración › Preferencias */
+/* v1.82 · índice completo: arriba lo de todos los días y abajo cinco apartados en el orden en que se usan. La receta entra directo con el formato elegido en Configuración › Preferencias */
 const FMT_TOP = [['nota', '', 'Nota médica', 'nota'], ['receta', '', 'Receta', 'receta'], ['lab', '', 'Laboratorio', 'lab'], ['gab', '', 'Gabinete', 'gab']];
 const FMT_IDX = [
-  ['Consulta', 'con', 'nota', [['nota', 'cons1', 'Primera vez'], ['nota', 'cons2', 'Subsecuente'], ['nota', 'interc', 'Interconsulta'], ['nota', 'urg', 'Valoración de urgencias'], ['nota', 'ref', 'Referencia o traslado'], ['nota', 'agregada', 'Nota agregada']]],
-  ['Cirugía', 'cx', 'qx', [['@cita', '', 'Programar cirugía'], ['nota', 'preop', 'Nota preoperatoria'], ['consent', '', 'Consentimiento de cirugía', '', { ctipo: 'CX' }], ['postqx', '', 'Nota postoperatoria'], ['nota', 'diferimiento', 'Diferir la cirugía']]],
-  ['Avisos y constancias', 'cons', 'lock', [['consent', '', 'Egreso voluntario', '', { ctipo: 'EGR' }], ['consent', '', 'Aviso al Ministerio Público', '', { ctipo: 'MP' }], ['consent', '', 'Urgencia sin familiar', '', { ctipo: 'URG' }]]],
-  ['Hospitalización', 'hosp', 'bed', [['nota', 'ingreso', 'Nota de ingreso'], ['consent', '', 'Consentimiento de ingreso', '', { ctipo: 'HOSP' }], ['nota', 'evol', 'Nota de evolución'], ['indic', '', 'Indicaciones médicas', '', { amb: 'hosp' }], ['nota', 'gravedad', 'Nota de gravedad'], ['nota', 'reingreso', 'Reingreso a piso'], ['alta', '', 'Nota de alta'], ['nota', 'defuncion', 'Nota de defunción']]],
-  ['Aseguradoras y cobros', 'ase', 'escudo', FMT_CAT.find(g => g[1] === 'ase')[3]]
+  ['Consulta', 'con', 'cons', [['@hc', '', 'Historia clínica'], ['nota', 'cons1', 'Primera vez'], ['nota', 'cons2', 'Subsecuente'], ['nota', 'interc', 'Interconsulta'], ['nota', 'urg', 'Urgencias'], ['nota', 'ref', 'Referencia o traslado'], ['nota', 'resumen', 'Resumen clínico'], ['nota', 'constancia', 'Constancia médica']]],
+  ['Cirugía', 'cx', 'qx', [['@cita', '', 'Programar cirugía'], ['nota', 'preop', 'Nota preoperatoria'], ['consent', '', 'Consentimiento de cirugía', '', { ctipo: 'CX' }], ['postqx', '', 'Nota postoperatoria'], ['gab', 'pat', 'Solicitud de patología'], ['nota', 'diferimiento', 'Diferimiento de cirugía']]],
+  ['Hospitalización', 'hosp', 'bed', [['nota', 'ingreso', 'Nota de ingreso'], ['consent', '', 'Consentimiento de hospitalización', '', { ctipo: 'HOSP' }], ['indic', '', 'Indicaciones médicas', '', { amb: 'hosp' }], ['nota', 'evol', 'Nota de evolución'], ['nota', 'gravedad', 'Nota de gravedad'], ['nota', 'reingreso', 'Reingreso a piso'], ['alta', '', 'Nota de alta'], ['nota', 'defuncion', 'Nota de defunción']]],
+  ['Avisos legales', 'cons', 'mp', [['consent', '', 'Egreso voluntario', '', { ctipo: 'EGR' }], ['consent', '', 'Urgencia sin familiar', '', { ctipo: 'URG' }], ['consent', '', 'Aviso al Ministerio Público', '', { ctipo: 'MP' }]]],
+  ['Aseguradoras y cobros', 'ase', 'escudo', FMT_ASE]
 ];
+/* Otras palabras con las que se busca cada formato */
+const FMT_SIN = { 'Nota médica': 'consulta evolucion', 'Receta': 'medicamento tratamiento prescripcion rx', 'Laboratorio': 'labs sangre estudios examenes biometria quimica orina solicitud', 'Gabinete': 'imagen rayos radiografia rx tac tomografia ultrasonido usg resonancia rm endoscopia colonoscopia electrocardiograma solicitud estudios',
+  'Historia clínica': 'hc antecedentes expediente ficha', 'Primera vez': 'nota consulta inicial', 'Subsecuente': 'nota consulta seguimiento control revision', 'Interconsulta': 'nota valoracion respuesta', 'Urgencias': 'nota valoracion', 'Referencia o traslado': 'nota contrarreferencia envio', 'Resumen clínico': 'informe', 'Constancia médica': 'certificado justificante incapacidad reposo asistencia salud acompanante escuela trabajo',
+  'Programar cirugía': 'agenda quirofano cita', 'Nota preoperatoria': 'prequirurgica preqx riesgo', 'Consentimiento de cirugía': 'informado procedimiento anestesia transfusion privacidad firma carta autorizacion', 'Nota postoperatoria': 'postquirurgica postqx posoperatoria reporte quirurgico', 'Solicitud de patología': 'biopsia histopatologia pieza citologia transoperatorio laminillas inmunohistoquimica', 'Diferimiento de cirugía': 'nota diferir suspender cancelar posponer',
+  'Nota de ingreso': 'hospitalizar internar', 'Consentimiento de hospitalización': 'informado ingreso privacidad firma carta autorizacion', 'Indicaciones médicas': 'dieta soluciones ordenes', 'Nota de evolución': 'diaria', 'Nota de gravedad': 'grave', 'Reingreso a piso': 'nota terapia', 'Nota de alta': 'egreso', 'Nota de defunción': 'muerte fallecimiento',
+  'Egreso voluntario': 'alta hoja', 'Urgencia sin familiar': 'constancia consentimiento', 'Aviso al Ministerio Público': 'mp notificacion lesiones legal', 'Informe médico': 'seguro gastos', 'Presupuesto quirúrgico': 'cotizacion honorarios seguro', 'Trámites y reclamaciones': 'seguro reembolso', 'Cobros y recibos': 'honorarios pago dinero', 'Nota final de cobro': 'honorarios cuenta', 'Datos para factura': 'sat rfc fiscal' };
 const FMT_TODOS = FMT_TOP.concat(FMT_IDX.flatMap(g => g[3]));
-const idxBtn = (f, i) => `<button type="button" class="fmt-i" data-fc="${FMT_TODOS.indexOf(f)}">${i ? `<span class="ti">${ic(f[3])}</span>` : ''}<b>${f[2]}</b></button>`;
+const idxBtn = (f, i) => `<button type="button" class="fmt-i" data-fc="${FMT_TODOS.indexOf(f)}" data-s="${FMT_SIN[f[2]] || ''}">${i ? `<span class="ti">${ic(f[3])}</span>` : ''}<b>${f[2]}</b></button>`;
 const idxHTML = () => `<label class="search idx-q">${ic('search')}<input type="search" data-idxq placeholder="Buscar formato…" aria-label="Buscar formato" autocomplete="off"></label>
   <div class="idx-top idx-s" data-n="">${FMT_TOP.map(f => idxBtn(f, 1)).join('')}</div>
   <div class="idx-g">${FMT_IDX.map(([g, k, icn, l]) => `<section class="idx-s" data-g="${k}" data-n="${g}"><h4><span class="ti">${ic(icn)}</span>${g}</h4>${l.map(f => idxBtn(f)).join('')}</section>`).join('')}</div><p class="idx-0" hidden>Ningún formato con ese nombre.</p>`;
+/* v1.92 · busca por el principio de cada palabra, en cualquier orden y sin acentos; si nada empieza así, busca en medio y, al final, perdona una letra mal escrita. Lo que más se parece se marca y abre con Enter */
+const idxPal = t => norm(t).split(/[^A-Z0-9]+/).filter(Boolean);
+function casi(a, b) { /* ¿b empieza como a, con una sola letra cambiada, de más, de menos o volteada? */
+  if (a.length < 4) return false; const L = a.length;
+  for (let i = 0; i < L; i++) { if (a[i] === b[i]) continue; const r = a.slice(i + 1); return b.slice(i + 1).startsWith(r) || b.slice(i).startsWith(r) || b.slice(i + 1).startsWith(a.slice(i)) || (a[i] === b[i + 1] && a[i + 1] === b[i] && b.slice(i + 2).startsWith(a.slice(i + 2))); }
+  return true;
+}
+function idxNota(q, nom, sin, grupo) {
+  const N = idxPal(nom), todo = N.concat(idxPal(grupo), idxPal(sin)), pega = N.join(''), j = q.join('');
+  if (q.every(w => N.some(x => x.startsWith(w)))) return 90 + (N[0].startsWith(q[0]) ? 5 : 0) - N.length / 10;
+  if (j.length > 2 && pega.startsWith(j)) return 85;
+  if (q.every(w => todo.some(x => x.startsWith(w)))) return 60 + q.filter(w => N.some(x => x.startsWith(w))).length;
+  if (q.every(w => w.length > 2 && todo.some(x => x.includes(w)))) return 30;
+  if (q.every(w => todo.some(x => x.startsWith(w) || casi(w, x)))) return 10;
+  return 0;
+}
 function idxFiltra(inp) {
-  const R = inp.closest('.hjf,.dlg'), q = norm(inp.value).split(/\s+/).filter(Boolean); let n = 0;
-  R.querySelectorAll('.idx-s').forEach(g => { let v = 0; const tg = norm(g.dataset.n); g.querySelectorAll('.fmt-i').forEach(b => { const t = norm(b.textContent) + ' ' + tg, ok = q.every(w => t.includes(w)); b.hidden = !ok; v += ok; }); g.hidden = !v; n += v; });
-  R.querySelector('.idx-0').hidden = !!n;
+  const R = inp.closest('.hjf,.dlg'), q = idxPal(inp.value); let top = 0, mejor = null;
+  const B = $$('.idx-s .fmt-i', R).map(b => { const n = q.length ? idxNota(q, b.textContent, b.dataset.s || '', b.closest('.idx-s').dataset.n) : 1; if (q.length && n > top) { top = n; mejor = b; } b.classList.remove('idx-1'); return [b, n]; });
+  const min = top >= 60 ? 60 : top >= 30 ? 30 : 1;
+  B.forEach(([b, n]) => { b.hidden = n < min; }); if (mejor) mejor.classList.add('idx-1');
+  R.querySelectorAll('.idx-s').forEach(g => { g.hidden = !g.querySelector('.fmt-i:not([hidden])'); });
+  R.querySelector('.idx-0').hidden = !q.length || !!top;
 }
 document.addEventListener('input', e => { if (e.target.matches && e.target.matches('[data-idxq]')) idxFiltra(e.target); });
-document.addEventListener('keydown', e => { if (e.key !== 'Enter' || !e.target.matches || !e.target.matches('[data-idxq]')) return; e.preventDefault(); const b = e.target.value.trim() && e.target.closest('.hjf,.dlg').querySelector('.idx-s:not([hidden]) .fmt-i:not([hidden])'); if (b) b.click(); });
+document.addEventListener('keydown', e => { if (e.key !== 'Enter' || !e.target.matches || !e.target.matches('[data-idxq]')) return; e.preventDefault(); const b = e.target.value.trim() && e.target.closest('.hjf,.dlg').querySelector('.idx-1'); if (b) b.click(); });
 P.mp = '<path d="M4 9.3L12 4l8 5.3zM4 20h16M7 12.2v4.9M12 12.2v4.9M17 12.2v4.9"/>';
 const FMT_TONO = { con: 'nota', est: 'lab', cx: 'postqx', hosp: 'indic', cons: 'consent', ase: 'ase' };
 function fmtAbre(pid, f, listo) {
   if (f[0] === '@cob') { abrirCobros(pid, f[1]); return; }
+  if (f[0] === '@hc') { verHC(pid); return; }
   if (f[0] === '@cita') { abrirCita('quirofano', null, { pac: pid, _directo: true }); return; }
   abrirDoc(pid, f[0], fmtOpt(f), listo);
 }
@@ -2277,7 +2302,7 @@ async function abrirHoja(id, opt = {}) {
       <button type="button" class="btn" id="hjCons">${ic('cal')}Agendar consulta</button><button type="button" class="btn" id="hjProg2">${ic('qx')}Programar cirugía</button></div></div>
       <div class="hgrp" id="hjRes"></div></div>`,
     datos: '',
-    hc: `<div class="hc-nav"><button type="button" class="btn" data-hcmov="-1">‹ Anterior</button><span class="muted" id="hjHcUlt"></span><button type="button" class="btn" id="hjHcPrev">${ic('print')}Vista previa</button><button type="button" class="btn" id="hjHcFirm">${ic('save')}Guardar en el archivo clínico</button><button type="button" class="btn pri" data-hcmov="1">Siguiente ›</button></div>`
+    hc: `<div class="hc-nav"><button type="button" class="btn" data-hcmov="-1">‹ Anterior</button><span class="muted" id="hjHcUlt"></span><button type="button" class="btn" id="hjHcPrev">${ic('eye')}Ver e imprimir</button><button type="button" class="btn" id="hjHcFirm">${ic('save')}Archivar copia</button><button type="button" class="btn pri" data-hcmov="1">Siguiente ›</button></div>`
   };
   /* v1.52 · toda la altura para capturar: paciente, apartados y acciones van en un panel a la izquierda; en pantallas angostas el encabezado se va al deslizar y solo queda la fila de apartados */
   const nav = (at, l, c, icn, dot) => `<button type="button" ${at}>${icn ? ic(icn) : ''}<span class="l">${l}</span><span class="c">${c}</span><i class="hjdot" ${dot}></i></button>`;
@@ -2316,7 +2341,7 @@ async function abrirHoja(id, opt = {}) {
     if (t.closest('#hjSave')) { await hjGuardar(); return; }
     if (t.closest('[data-cxag]') || t.closest('#hjProg2')) { if (!await hjAsegurar()) return; const p = H.pac, dd = p.datos;
       abrirCita('quirofano', null, { desde: { pac: p.id, n: nombreDe(dd), ap: dd.apPaterno, am: dd.apMaterno, no: dd.nombres, fn: dd.fnac, t: dd.tel1, dx: dd.dx, ...(x => x.cita ? {} : { cx: x.planeada || '', tcx: x.tipo || '', fecha: x.fecha || '', sede: x.sede || sedeDef() })(cxDe(p)) } }); return; }
-    if (t.closest('#hjHcPrev')) { imprimirDoc(H.pac, docHC(H.pac, 'borrador')); return; }
+    if (t.closest('#hjHcPrev')) { if (await hjAsegurar()) verHC(H.pac.id, clone(H.pac)); return; }
     if (t.closest('#hjHcFirm')) { await hjFirmarHC(); return; }
     const fc = t.closest('[data-fc]'); if (fc) { if (!await hjAsegurar()) return; fmtAbre(H.pac.id, FMT_TODOS[+fc.dataset.fc], true); return; }
     const dt = t.closest('[data-dtipo]'); if (dt) { if (!await hjAsegurar()) return; abrirDoc(H.pac.id, dt.dataset.dtipo, { sub: dt.dataset.dsub || '' }, true); return; }
@@ -2437,13 +2462,26 @@ async function hjEliminar() {
 function docHC(p, est) {
   return { id: uid('d'), tipo: 'hc', fecha: p.hc.fecha || hoyISO(), hora: ahoraHM(), sede: '', est, c: clone(p.hc), dsnap: clone(p.datos) };
 }
+/* v1.92 · la historia clínica se llena en la Hoja de datos y se ve, imprime, comparte o guarda como documento. Solo se archiva una copia nueva si algo cambió desde la última */
+const hcVacia = p => !Object.entries(p.hc || {}).some(([k, v]) => !['fecha', 'interr', 'informante'].includes(k) && String(v || '').trim());
+async function verHC(pid, pac) {
+  if (!pac) { pac = pacVig(pid); if (!pac) { cargando(true, 'Abriendo…'); try { pac = await leerPac(pid); } catch (e) { toast(e.message, 'bad'); return; } finally { cargando(false); } } }
+  if (hcVacia(pac)) { toast('La historia clínica está vacía: llénala aquí y se arma sola como documento', 'warn'); if ($('#dlgPac').open && H.pac && H.pac.id === pac.id) { hjTab('hc'); hjHcPag('ant'); } else abrirHoja(pac.id, { sec: 'hc' }); return; }
+  verDoc(pac, docHC(pac, 'borrador'));
+}
+function hcArchiva(pac) {
+  const n = docHC(pac, 'firmado'), J = d => JSON.stringify([d.c, d.dsnap], (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().filter(x => v[x] !== '' && v[x] != null).map(x => [x, v[x]])) : v);
+  const u = (pac.docs || []).filter(x => x.tipo === 'hc' && x.est === 'firmado').sort((a, b) => (b.firmadoTs || 0) - (a.firmadoTs || 0))[0];
+  if (u && J(u) === J(n)) return [u, false];
+  firmarMeta(n); n.mod = Date.now();
+  const nv = mutarPac(pac.id, x => { x.docs = x.docs || []; x.docs.push(clone(n)); }, { accion: 'guardar documento', detalle: 'hc' }, pac);
+  pac.docs = nv.docs; if (H.pac && H.pac.id === pac.id) { H.pac.docs = clone(nv.docs); if ($('#dlgPac').open) hjResumen(); } if ($('#dlgExp').open && X.pac && X.pac.id === pac.id) pintaExp();
+  return [n, true];
+}
 async function hjFirmarHC() {
   if (!hjCompleto.hc(H.pac) && !await ask({ title: 'Historia clínica incompleta', text: 'Faltan padecimiento actual, exploración física o diagnósticos. ¿Guardarla de todos modos?', ok: 'Guardar' })) return;
   if (!await hjAsegurar()) return;
-  
-  const d = docHC(H.pac, 'firmado'); firmarMeta(d); d.mod = Date.now();
-  const nv = mutarPac(H.pac.id, x => { x.docs = x.docs || []; x.docs.push(clone(d)); }, { accion: 'guardar documento', detalle: 'hc' }, H.pac);
-  H.pac.docs = nv.docs; hjResumen(); toast('Historia clínica archivada', 'ok'); imprimirDoc(H.pac, d);
+  toast(hcArchiva(H.pac)[1] ? 'Historia clínica guardada en el archivo clínico' : 'Ya estaba guardada: no hay cambios desde la última copia', 'ok');
 }
 $('#btnNew').onclick = () => nuevoPaciente('');
 
@@ -2479,11 +2517,12 @@ const NOTAS = {
   postqx: { l: 'Nota postoperatoria', t: 'Diagnóstico de ingreso: \nDiagnóstico de egreso: \nCirugía programada: \nCirugía realizada: \nCirujano: \nAyudantes: \nAnestesiología: \nAnestesia: \nInstrumentista: \nCirculante: \nTiempo quirúrgico: \nTiempo anestésico: \nAntibiótico profiláctico: \nSangrado estimado: \nTipo de cirugía: Limpia-contaminada\nCuenta textil: \nEnvío de muestras a patología: \n\nHALLAZGOS TRANSOPERATORIOS:\n\nTÉCNICA QUIRÚRGICA:\n\nINCIDENTES Y ACCIDENTES:\nNinguno\n\nPLAN DE MANEJO, TRATAMIENTO POSTOPERATORIO Y PRONÓSTICO:\nAyuno hasta nueva orden, con inicio de vía oral progresiva según tolerancia y presencia de peristalsis.\nLíquidos parenterales a requerimiento basal.\nAntibioticoterapia: Continuar esquema.\nAnalgesia multimodal.\nProfilaxis antitrombótica (según Score de Caprini).\nVigilancia estrecha: Monitorización de signos vitales, diuresis horaria\nProtocolo ERAS: Movilización temprana asistida y fisioterapia pulmonar incentiva.\nPronóstico reservado a evolución postquirúrgica inmediata.\n' },
   gravedad: { l: 'Nota de gravedad', t: 'ESTADO ACTUAL:\n\nDATOS DE GRAVEDAD:\n\nINTERVENCIONES:\n\nPRONÓSTICO:\n' },
   reingreso: { l: 'Nota de reingreso a piso', t: 'MOTIVO DEL REINGRESO:\n\nESTADO ACTUAL:\n\nEXPLORACIÓN FÍSICA:\n\nDIAGNÓSTICO:\n\nPLAN:\n\nPRONÓSTICO:\n' },
-  diferimiento: { l: 'Nota de diferimiento quirúrgico', t: 'PROCEDIMIENTO PROGRAMADO:\n\nMOTIVO DEL DIFERIMIENTO:\n\nPLAN:\n' },
+  diferimiento: { l: 'Nota de diferimiento de cirugía', t: 'PROCEDIMIENTO PROGRAMADO:\n\nMOTIVO DEL DIFERIMIENTO:\n\nPLAN:\n' },
   defuncion: { l: 'Nota de defunción', t: 'FECHA Y HORA DE DEFUNCIÓN:\n\nRESUMEN CLÍNICO:\n\nCAUSAS DE DEFUNCIÓN:\n\nMÉDICO QUE DOCUMENTA:\n' },
   urg: { l: 'Nota de urgencias', t: 'MOTIVO DE ATENCIÓN:\n\nPADECIMIENTO ACTUAL:\n\nEXPLORACIÓN FÍSICA:\n\nESTADO MENTAL:\n\nESTUDIOS DE LABORATORIO Y GABINETE:\n\nDIAGNÓSTICO:\n\nTRATAMIENTO Y PLAN:\n\nPRONÓSTICO:\n' },
   interc: { l: 'Nota de interconsulta', t: 'SERVICIO / MÉDICO QUE SOLICITA:\n\nMOTIVO DE LA INTERCONSULTA:\n\nRESUMEN CLÍNICO:\n\nEXPLORACIÓN FÍSICA:\n\nCRITERIOS DIAGNÓSTICOS:\n\nPLAN DE ESTUDIOS:\n\nSUGERENCIAS DIAGNÓSTICAS Y DE TRATAMIENTO:\n\nPRONÓSTICO:\n' },
-  ref: { l: 'Nota de referencia / traslado', t: 'ESTABLECIMIENTO QUE ENVÍA:\n\nESTABLECIMIENTO RECEPTOR:\n\nMOTIVO DE ENVÍO:\n\nRESUMEN CLÍNICO:\n\nIMPRESIÓN DIAGNÓSTICA:\n\nTERAPÉUTICA EMPLEADA:\n' },
+  ref: { l: 'Nota de referencia o traslado', t: 'ESTABLECIMIENTO QUE ENVÍA:\n\nESTABLECIMIENTO RECEPTOR:\n\nMOTIVO DE ENVÍO:\n\nRESUMEN CLÍNICO:\n\nIMPRESIÓN DIAGNÓSTICA:\n\nTERAPÉUTICA EMPLEADA:\n' },
+  constancia: { l: 'Constancia médica', t: '' },
   agregada: { l: 'Nota agregada', t: '' }
 };
 const NOTAS_CONS = ['cons1', 'cons2', 'postcons', 'evol', 'ingreso', 'urg', 'interc'];
@@ -2517,8 +2556,10 @@ const SV_U = { ta: ' mmHg', fc: ' lpm', fr: ' rpm', temp: ' °C', sat: ' %', glu
 const svTxt = sv => SV.filter(([k]) => sv && sv[k]).map(([k, l]) => l + ' ' + sv[k] + SV_U[k]).join('   ');
 const medsTxt = l => (l || []).filter(m => m.med).map((m, i) => (i + 1) + '. ' + [m.med, m.dosis, m.via, m.frec, m.dur].filter(Boolean).join(' · ')).join('\n');
 
+const esPat = d => d.tipo === 'gab' && d.sub === 'pat', esCons = d => d.tipo === 'nota' && d.sub === 'constancia';
 function tituloDoc(d) {
   if (d.tipo === 'nota') return (NOTAS[d.sub] || {}).l || 'Nota médica';
+  if (esPat(d)) return 'Solicitud de patología';
   if (d.tipo === 'consent' && d.c && d.c.ctipo === 'HOSP') return 'Consentimiento informado de hospitalización';
   if (d.tipo === 'consent' && d.c && HOJAS[d.c.ctipo]) return HOJAS[d.c.ctipo].l;
   if (d.tipo === 'consent' && d.c && d.c.ctipo === 'EXP') return 'Aviso de privacidad y autorización de expediente electrónico';
@@ -2537,6 +2578,7 @@ function camposDoc(d) {
   else if (d.tipo === 'indic') { INDIC_F.forEach(([k, l]) => add(l, k === 'meds' && d.meds && !c.meds ? medsTxt(d.meds) : c[k])); }
   else if (d.tipo === 'alta') { add('Fechas', [c.fIng && 'Ingreso ' + dmy(c.fIng), c.fEgr && 'Egreso ' + dmy(c.fEgr)].filter(Boolean).join(' · ')); add('Tratamiento', (c.trat || []).join(', ')); ALTA_F.forEach(([k, l]) => add(l, c[k] || (k === 'dxEgr' ? c.dxFin : ''))); add('Egreso por', c.motEgr); }
   else if (d.tipo === 'receta') { add('Receta', c.r1); if (c.modo === 'otro') add('Segunda receta', c.r2); }
+  else if (esPat(d)) { PAT_F.forEach(([k, l]) => add(l, k === 'fProc' ? dmy(c[k] || '') : c[k])); }
   else if (d.tipo === 'lab' || d.tipo === 'gab') { add('Estudios solicitados', c.txt || (c.sel || []).join('\n')); add('Diagnóstico', c.dx); add('Indicaciones', c.obs); }
   else if (d.tipo === 'consent' && c.ctipo === 'HOSP') { add('Lugar de hospitalización', c.hLugar); add('Fecha de ingreso', dmy(c.hFecha || '')); add('Estancia estimada', c.hEst); add('Diagnóstico', c.dx); add('Motivo', c.motivo); if (c.pv) add('Procedimiento previsto', c.proc); add('Tratamiento previsto', c.plan); add('Beneficios', c.benefH); add('Riesgos', c.riesgos); add('Alternativas', c.altH); campPriv(); add('Representante legal', [c.rep, c.parent].filter(Boolean).join(' · ')); add('Firmantes', consFirm(c).filter(x => x.n).map(x => x.r + ': ' + x.n).join(' · ')); }
   else if (d.tipo === 'consent' && c.ctipo === 'EXP') { campPriv(); add('Representante legal', [c.rep, c.parent].filter(Boolean).join(' · ')); }
@@ -2550,7 +2592,7 @@ function notaSugerida(pac, opt) {
   if (opt.sub) return opt.sub;
   const h = pac.hosp || {};
   /* v1.13: sin ninguna nota guardada → primera vez; con nota previa (p. ej. la de primera vez) → subsecuente */
-  const notas = (pac.docs || []).filter(x => x.est !== 'anulado' && x.est !== 'nuevo' && (x.tipo === 'nota' || x.tipo === 'postqx'));
+  const notas = (pac.docs || []).filter(x => x.est !== 'anulado' && x.est !== 'nuevo' && (x.tipo === 'nota' || x.tipo === 'postqx') && !['constancia', 'resumen'].includes(x.sub));
   /* v1.21 · hospitalizado: sin Nota de ingreso de esta estancia → Nota de ingreso; con ella → Evolución */
   if (h.activo && !opt.cita) return notas.some(x => x.sub === 'ingreso' && (!h.fIngreso || (x.fecha || '') >= h.fIngreso)) || notas.some(x => x.sub === 'evol' && (x.fecha || '') >= (h.fIngreso || '9')) ? 'evol' : 'ingreso';
   return notas.length ? 'cons2' : 'cons1';
@@ -2570,6 +2612,62 @@ function plantillaNota(sub, pac, pre) {
   return t;
 }
 
+/* ---------- v1.92 · Solicitud de patología ---------- */
+const PAT_EST = ['ESTUDIO HISTOPATOLÓGICO DEFINITIVO', 'ESTUDIO TRANSOPERATORIO', 'CITOLOGÍA', 'INMUNOHISTOQUÍMICA', 'REVISIÓN DE LAMINILLAS Y BLOQUES'];
+const PAT_FIJ = ['FORMOL AL 10%', 'EN FRESCO', 'ALCOHOL AL 96%', 'LAMINILLAS Y BLOQUES DE PARAFINA'];
+const PAT_F = [['est', 'Estudio solicitado'], ['txt', 'Piezas o muestras que se envían'], ['marc', 'Orientación y referencias'], ['fij', 'Fijación'], ['nf', 'Número de frascos'], ['cxr', 'Procedimiento con que se obtuvo'], ['fProc', 'Fecha de la toma'], ['dx', 'Diagnóstico clínico'], ['datos', 'Datos clínicos y hallazgos'], ['obs', 'Qué interesa conocer']];
+const PAT_PRE = [['Vesícula biliar', 'VESÍCULA BILIAR'], ['Apéndice', 'APÉNDICE CECAL'], ['Colon', 'SEGMENTO DE COLON CON MESOCOLON'], ['Recto', 'RECTO CON MESORRECTO'], ['Estómago', 'ESTÓMAGO CON EPIPLÓN'], ['Intestino delgado', 'SEGMENTO DE INTESTINO DELGADO'], ['Hígado', 'FRAGMENTO DE HÍGADO'], ['Páncreas y duodeno', 'PIEZA DE PANCREATODUODENECTOMÍA'], ['Bazo', 'BAZO'], ['Tiroides', 'GLÁNDULA TIROIDES'], ['Mama', 'TEJIDO MAMARIO'], ['Útero y anexos', 'ÚTERO CON ANEXOS'], ['Ganglios', 'GANGLIOS LINFÁTICOS'], ['Ganglio centinela', 'GANGLIO CENTINELA'], ['Márgenes', 'MÁRGENES QUIRÚRGICOS'], ['Piel', 'LESIÓN DE PIEL CON HUSO CUTÁNEO'], ['Partes blandas', 'TUMOR DE PARTES BLANDAS'], ['Peritoneo o epiplón', 'IMPLANTE PERITONEAL O EPIPLÓN'], ['Líquido o lavado', 'LÍQUIDO PERITONEAL PARA CITOLOGÍA'], ['Biopsia endoscópica', 'BIOPSIAS ENDOSCÓPICAS']];
+const solPre = d => esPat(d) ? PAT_PRE : d.tipo === 'lab' ? LAB_PRE : GAB_PRE;
+function patNuevo(d, pac, pre) {
+  /* Lo que ya se escribió en la nota postoperatoria más reciente no se vuelve a capturar */
+  const q = (pac.docs || []).filter(x => esPostqx(x) && x.est !== 'anulado' && x.est !== 'nuevo').sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora))[0], t = q ? String(q.c.txt || '').replace(/\*\*|__/g, '') : '', de = re => ((re.exec(t) || [])[1] || '').trim().toUpperCase(), cx = cxDe(pac);
+  const pz = de(/env[ií]o de (?:muestras|piezas) a patolog[ií]a:[ \t]*([^\n]*)/i);
+  Object.assign(d.c, { est: PAT_EST[0], txt: /^(NO|NINGUN[AO]|NEGADO)?\.?$/.test(pz) ? '' : pz.replace(/^S[IÍ][,.: ]+/, ''), marc: '', fij: PAT_FIJ[0], nf: '', cxr: de(/cirug[ií]a realizada:[ \t]*([^\n]*)/i) || pre.cx || (q ? '' : cx.planeada) || '', fProc: q ? q.fecha : hoyISO(), dx: pre.dx || pac.datos.dx || '', datos: '', obs: '' });
+}
+function patForm(c) {
+  const ops = (l, v) => (v && !l.includes(v) ? [v].concat(l) : l).map(x => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('');
+  return `<div class="sub sub-f">Estudio de patología <span class="grow"></span>${copiarBtn('Copiar última solicitud')}</div><div class="grid">
+    <div class="f s6"><label>Estudio solicitado</label><select data-c="est">${ops(PAT_EST, c.est)}</select></div>
+    <div class="f s6"><label>Piezas o muestras que se envían · una por renglón</label><textarea id="dcTxt" data-c="txt" class="grow up" data-min="110" placeholder="Escribe la pieza y el sitio, o elige de las piezas frecuentes">${esc(c.txt || '')}</textarea></div>
+    ${fld('marc', 'Orientación y referencias (suturas, márgenes marcados) · opcional', c.marc, 1)}
+    <div class="f s4"><label>Fijación</label><select data-c="fij">${ops(PAT_FIJ, c.fij)}</select></div><div class="f s2"><label>Número de frascos</label><input data-c="nf" inputmode="numeric" value="${esc(c.nf || '')}"></div>
+    <div class="f s4"><label>Procedimiento con que se obtuvo</label><input data-c="cxr" class="up" value="${esc(c.cxr || '')}"></div><div class="f s2"><label>Fecha de la toma <span class="mini" data-hoyc="fProc">Hoy</span></label><input data-c="fProc" data-date value="${dmy(c.fProc || '')}" placeholder="DD.MM.AA"></div>
+    ${fld('dx', 'Diagnóstico clínico', c.dx, 1)}${fld('datos', 'Datos clínicos y hallazgos (antecedentes, tratamiento previo, imagen)', c.datos, 3)}${fld('obs', 'Qué interesa conocer (márgenes, ganglios, biomarcadores) · opcional', c.obs, 1)}</div>`;
+}
+function patCuerpo(c) {
+  const L = String(c.txt || '').split('\n').map(x => x.trim()).filter(Boolean), sec = (l, v) => String(v || '').trim() ? `<div class="sec"><h3>${l}</h3><div>${esc(v)}</div></div>` : '';
+  return `<div class="sol serif">${esc(c.est || PAT_EST[0])}</div><div class="sec"><h3>Piezas o muestras que se envían</h3><div>${L.length > 1 ? L.map((x, i) => `${i + 1}. ${esc(x.replace(/^\d+[.)-]\s*/, ''))}`).join('\n') : esc(L[0] || '')}</div></div>${sec('Orientación y referencias', c.marc)}
+    <div class="kv">${[['Fijación', c.fij], ['Número de frascos', c.nf], ['Fecha de la toma', dmy(c.fProc || '')]].filter(x => x[1]).map(([k, v]) => `<div><b>${k}:</b> ${esc(v)}</div>`).join('')}</div>${sec('Procedimiento con que se obtuvo', c.cxr)}${sec('Diagnóstico clínico', c.dx)}${sec('Datos clínicos y hallazgos', c.datos)}${sec('Qué interesa conocer', c.obs)}`;
+}
+/* ---------- v1.92 · Constancia médica: se elige para qué es y el texto se redacta solo; se puede corregir a mano ---------- */
+const CMD_T = [['ASI', 'Asistencia'], ['REP', 'Reposo'], ['SAL', 'Estado de salud'], ['ACO', 'Acompañante']];
+const NUM_L = ['cero', 'un', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte', 'veintiún', 'veintidós', 'veintitrés', 'veinticuatro', 'veinticinco', 'veintiséis', 'veintisiete', 'veintiocho', 'veintinueve', 'treinta'];
+const fLarga = f => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(f || ''); return m ? `${+m[3]} de ${X_MES[+m[2] - 1].toLowerCase()} de ${m[1]}` : ''; };
+function consMedNueva(d, pac) { Object.assign(d.c, { ct: 'ASI', dias: '', desde: d.fecha, aco: '', sale: '', vdx: 'NO', dxc: pac.datos.dx || '' }); d.c.txt = d.c.auto = consMedTxt(d, pac); }
+function consMedTxt(d, pac) {
+  const c = d.c, dd = pac.datos, F = dd.sexo === 'F', g = (m, f) => F ? f : dd.sexo === 'M' ? m : m + '(a)', ed = dd.fnac ? String(edad(dd.fnac, d.fecha) || '').toLowerCase() : '', quien = `${[dd.nombres, dd.apPaterno, dd.apMaterno].filter(Boolean).join(' ') || nombreDe(dd)}${ed ? ', de ' + ed + ' de edad,' : ''}`, dia = fLarga(d.fecha);
+  const dx = c.vdx === 'SI' && String(c.dxc || '').trim() ? `, con diagnóstico de ${String(c.dxc).trim()}` : '', hr = d.hora && c.sale ? `, de las ${d.hora} a las ${c.sale} horas` : d.hora ? `, a las ${d.hora} horas` : '', N = parseInt(c.dias, 10) || 0;
+  let t;
+  if (c.ct === 'REP') { const a = c.desde || d.fecha, z = new Date(a + 'T12:00:00'); z.setDate(z.getDate() + Math.max(N, 1) - 1); t = `El médico que suscribe hace constar que ${quien} fue ${g('valorado', 'valorada')} el día ${dia}${dx}, y que por su estado de salud requiere reposo médico por ${N ? `${N} ${NUM_L[N] && N > 1 ? '(' + NUM_L[N] + ') ' : ''}${N === 1 ? 'día' : 'días'}` : '____ días'}, a partir del ${fLarga(a)}${N > 1 ? ` y hasta el ${fLarga(z.toISOString().slice(0, 10))}` : ''}.`; }
+  else if (c.ct === 'SAL') t = `El médico que suscribe hace constar que ${quien} fue ${g('valorado', 'valorada')} el día ${dia} y que, al momento de la exploración física, se encuentra clínicamente ${g('sano', 'sana')}, sin datos de enfermedad infectocontagiosa y sin impedimento aparente para realizar sus actividades habituales.`;
+  else if (c.ct === 'ACO') t = `El médico que suscribe hace constar que ${String(c.aco || '').trim() || '________________________'} acompañó a ${quien} a consulta médica el día ${dia}${hr}.`;
+  else t = `El médico que suscribe hace constar que ${quien} acudió a consulta médica el día ${dia}${hr}${dx}.`;
+  return t + '\n\n' + (c.ct === 'ACO' ? 'Se extiende la presente a petición de la persona interesada, para los fines que le convengan.' : `Se extiende la presente a petición ${F ? 'de la interesada' : dd.sexo === 'M' ? 'del interesado' : 'de la persona interesada'}, para los fines que le convengan.`);
+}
+function consMedForm(c) {
+  const dis = D.ro ? ' disabled' : '';
+  return `<div class="sub">Para qué es</div><div class="chips-sel cmd-s" role="radiogroup" aria-label="Tipo de constancia">${CMD_T.map(([k, l]) => `<button type="button" role="radio" aria-checked="${c.ct === k}" data-cmd="${k}" class="${c.ct === k ? 'on' : ''}"${dis}>${l}</button>`).join('')}</div><div class="grid" style="margin-top:12px">
+    ${c.ct === 'REP' ? `<div class="f s2"><label>Días de reposo</label><input data-c="dias" inputmode="numeric" value="${esc(c.dias || '')}"></div><div class="f s2"><label>A partir de <span class="mini" data-hoyc="desde">Hoy</span></label><input data-c="desde" data-date value="${dmy(c.desde || '')}" placeholder="DD.MM.AA"></div>` : ''}
+    ${c.ct === 'ACO' ? `<div class="f s4"><label>Nombre del acompañante</label><input data-c="aco" class="up" value="${esc(c.aco || '')}"></div>` : ''}
+    ${c.ct === 'ASI' || c.ct === 'ACO' ? `<div class="f s2"><label>Hora de salida · opcional</label><input data-c="sale" type="time" value="${esc(c.sale || '')}"></div>` : ''}
+    ${c.ct === 'ASI' || c.ct === 'REP' ? `<div class="f s2"><label>Diagnóstico en la constancia</label><select data-c="vdx"><option value="NO"${c.vdx !== 'SI' ? ' selected' : ''}>No mencionarlo</option><option value="SI"${c.vdx === 'SI' ? ' selected' : ''}>Mencionarlo</option></select></div>${c.vdx === 'SI' ? `<div class="f s6"><label>Diagnóstico</label><input data-c="dxc" class="up" value="${esc(c.dxc || '')}"></div>` : ''}` : ''}</div>
+    <div class="sub sub-f">Texto de la constancia <span class="grow"></span>${D.ro ? '' : '<button type="button" class="btn sm" data-cmdr>Volver a redactar</button>'}</div><textarea id="dcTxt" data-c="txt" class="grow big-txt" data-min="220" spellcheck="true">${esc(c.txt || '')}</textarea>`;
+}
+/* El texto sigue a los datos mientras no se corrija a mano */
+function consMedSigue(forzar) { const d = D.doc; if (!d || D.ro || !esCons(d)) return; const c = d.c; if (!forzar && c.txt !== c.auto) return; c.txt = c.auto = consMedTxt(d, D.pac); const t = $('#dcTxt'); if (t) { t.value = c.txt; autoAlto(t); } }
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#dcForm [data-cmd],#dcForm [data-cmdr]'); if (!b || D.ro) return; leerForm(); if (b.dataset.cmd) { D.doc.c.ct = b.dataset.cmd; consMedSigue(); refrescaForm(); } else { consMedSigue(true); } marcar(); });
+['input', 'change'].forEach(ev => document.addEventListener(ev, e => { if (!D.doc || D.ro || !esCons(D.doc) || !e.target.closest || !e.target.closest('#dcForm') || e.target.id === 'dcTxt') return; if (ev === 'change' && e.target.dataset.c === 'vdx') { consMedSigue(); refrescaForm(); return; } consMedSigue(); }));
+
 /* ---------- Editor ---------- */
 const D = { pac: null, doc: null, ro: false, opt: {}, dirty: false };
 const SUB_HOSP = ['ingreso', 'evol', 'gravedad', 'reingreso', 'defuncion'];
@@ -2579,19 +2677,20 @@ function docNuevo(tipo, opt, pac) {
   const d = { id: uid('d'), tipo, sub: '', fecha: pre.fecha || hoyISO(), hora: pre.hora || (tipo === 'indic' ? '07:00' : ahoraHM()),
     amb: enH ? 'hosp' : 'cext', sede: pre.sede || (h.activo && !opt.cita ? h.sede : '') || sedeDef(), cama: h.activo && !opt.cita ? h.cama || '' : '', sv: {}, c: {}, est: 'nuevo' };
   if (opt.cita) d.cita = opt.cita;
-  if (tipo === 'nota') { d.sub = notaSugerida(pac, opt); d.c.txt = ''; }
+  if (tipo === 'nota') { d.sub = notaSugerida(pac, opt); d.c.txt = ''; if (esCons(d)) consMedNueva(d, pac); }
   if (tipo === 'indic') { const u = ultimoDoc(pac, 'indic'); INDIC_F.forEach(([k, , def]) => d.c[k] = u ? (u.c[k] != null ? u.c[k] : (k === 'meds' ? medsTxt(u.meds) : '')) : def); }
   if (tipo === 'postqx') { const cx = cxDe(pac); let t = POSTQX_T; const put = (k, v) => { if (v) t = t.replace(k + ':\n', k + ': ' + v + '\n'); };
     put('DIAGNÓSTICO PREOPERATORIO', dx); put('CIRUGÍA PROGRAMADA', pre.cx || cx.planeada || ''); put('CIRUJANO', perfil().nombre || ''); put('TIPO DE ANESTESIA', pre.anest || ''); put('AYUDANTES', pre.ayud || ''); d.c.txt = t; }
   if (tipo === 'alta') Object.assign(d.c, { fIng: h.fIngreso || '', fEgr: hoyISO(), trat: [], motEgr: 'MEJORÍA', dxIng: h.motivo || dx, dxEgr: dx, resumen: '', indic: '', cita: '' });
   if (tipo === 'receta') Object.assign(d.c, { modo: rxDef(), r1: '• ', r2: '• ' });
-  if (tipo === 'lab' || tipo === 'gab') Object.assign(d.c, { txt: '', dx, obs: tipo === 'lab' ? 'AYUNO DE 8 HORAS' : '' });
+  if (tipo === 'gab' && opt.sub === 'pat') { d.sub = 'pat'; patNuevo(d, pac, pre); }
+  else if (tipo === 'lab' || tipo === 'gab') Object.assign(d.c, { txt: '', dx, obs: tipo === 'lab' ? 'AYUNO DE 8 HORAS' : '' });
   if (tipo === 'consent') { const cx = cxDe(pac); Object.assign(d.c, { proc: pre.cx || cx.planeada || '', dx, clase: 'MAYOR', anest: pre.anest || cx.anest || '', desc: '', benef: CONS_BEN, riesgos: CONS_RIESGOS, riesgosP: '', alt: '', noHacer: '', transf: 'SI', pato: 'SI', foto: 'NO', rep: '', parent: '', firm: consTest(pac) }); d.c.t1 = d.c.firm[0].n; d.c.t2 = d.c.firm[1].n;
     d.c.ctipo = 'CX'; d.c.mutil = 'NO'; consPriv(d.c); if (opt.ctipo && opt.ctipo !== 'CX') consTipo(d, opt.ctipo, pac); }
   if (opt.ref) { d.c.ref = opt.ref; d.amb = opt.amb || d.amb; }
   return d;
 }
-const ultimoDoc = (pac, tipo, sin) => (pac.docs || []).filter(x => x.tipo === tipo && x.est === 'firmado' && x.id !== sin).sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora))[0];
+const ultimoDoc = (pac, tipo, sin, sub) => (pac.docs || []).filter(x => x.tipo === tipo && (sub ? x.sub === sub : !['pat', 'constancia', 'resumen'].includes(x.sub)) && x.est === 'firmado' && x.id !== sin).sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora))[0];
 /* Abre el editor al instante con lo que ya está en memoria */
 async function abrirDoc(pacId, tipo, opt = {}, yaCargando) {
   if (!esMedico()) return;
@@ -2622,7 +2721,7 @@ function pintaEditor() {
   const btns = d.est === 'anulado' ? `${NV}${PR}${DL}${EB('main', 'refresh', 'Restaurar', 'restaurar', 'Restaurar')}`
     : ro ? `${NV}${PR}${DL}${SH}<!--f-->${docFijo(pac, d) ? '' : EB('main', 'edit', 'Editar', 'editar', 'Editar')}`
     : `${NV}${PR}${DL}${SH}<!--f-->${EB('save', 'save', 'Guardar', 'save', 'Guardar')}`;
-  $('#docRoot').innerHTML = `<div class="dlg-h ed-h"><button type="button" class="eb eb-pac" data-a="hoja" title="Volver a la hoja de datos del paciente" aria-label="Volver a la hoja de datos del paciente">${ic('user')}</button><div class="t"><span class="fcat">${esc(nombreDe(pac.datos))}</span><b>${esc(HOJAS[(d.c || {}).ctipo] ? tituloDoc(d) : T.l)} <span class="rstate ${stc}" id="dcSt">${st}</span>${folPill(d)}</b></div>
+  $('#docRoot').innerHTML = `<div class="dlg-h ed-h"><button type="button" class="eb eb-pac" data-a="hoja" title="Volver a la hoja de datos del paciente" aria-label="Volver a la hoja de datos del paciente">${ic('user')}</button><div class="t"><span class="fcat">${esc(nombreDe(pac.datos))}</span><b>${esc(HOJAS[(d.c || {}).ctipo] || d.sub === 'pat' || d.sub === 'constancia' ? tituloDoc(d) : T.l)} <span class="rstate ${stc}" id="dcSt">${st}</span>${folPill(d)}</b></div>
     <div class="acts ed-acts">${btns.replace('<!--f-->', () => d.ef ? '' : firmaSel(D.firma))}</div><button class="x" data-a="close" title="Cerrar y volver a la lista" aria-label="Cerrar">✕</button></div>
   <div class="dlg-b"><div class="two"><div>${banner(d)}<div class="box${ro ? ' ro-box' : ''}${docFijo(pac, d) ? ' fijo-box' : ''}" id="dcForm">${formDoc(d)}</div></div>
   <aside class="side">${ladoDoc(d)}</aside></div></div>`;
@@ -2662,7 +2761,7 @@ function accionesDocViejo(d) {
     : RB('view', 'Ver', `data-rv="${d.id}"`) + RB('edit', 'Editar', `data-re="${d.id}"`) + RB('print', 'Imprimir', `data-rp="${d.id}"`) + RB('dl', 'Descargar', `data-rd="${d.id}"`) + (puedeCompartir(d) ? RB('sh', 'Compartir', `data-rs="${d.id}"`) : '') + RB('del', 'Cancelar', `data-rc="${d.id}"`);
 }
 function ultimosHTML(tipo) {
-  const l = (D.pac.docs || []).filter(x => x.tipo === tipo && x.est !== 'nuevo' && (tipo !== 'consent' || esAse(x) === esAse(D.doc))).sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora)).slice(0, 15);
+  const l = (D.pac.docs || []).filter(x => x.tipo === tipo && x.est !== 'nuevo' && (tipo !== 'consent' || esAse(x) === esAse(D.doc)) && esPat(x) === esPat(D.doc) && esCons(x) === esCons(D.doc)).sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora)).slice(0, 15);
   return l.length ? l.map(x => `<div class="rec${x.id === D.doc.id ? ' cur' : ''}${x.est === 'anulado' ? ' anul' : ''}"><div class="rec-t"><b>${esc(tituloDoc(x))}</b><small>${dmy(x.fecha)} · ${esc(x.hora || '')}${x.est === 'anulado' ? ' · CANCELADO' : ''}</small></div><div class="rec-a">${accionesDoc(x)}</div></div>`).join('')
     : '<p class="muted" style="text-align:center;font-size:13px;padding:14px 0;margin:0">Todavía no hay registros de este tipo.</p>';
 }
@@ -2690,10 +2789,10 @@ function ladoDoc(d) {
   }
   h += ladoFirma(d);
   if (d.tipo === 'lab' || d.tipo === 'gab') {
-    const L = d.tipo === 'lab' ? LAB_PRE : GAB_PRE, cur = norm(d.c.txt || '');
-    h += `<div class="card side-card"><h4>${ic(TIPOS[d.tipo].ic)} Predeterminados</h4><p class="muted sm-t">Toca para agregar o quitar de la solicitud.</p><div class="presets">${L.map(([n, t], i) => { const on = cur.includes(norm(t)); return `<button data-spre="${i}" class="${on ? 'on' : ''}"${D.ro ? ' disabled' : ''}>${on ? '✓ ' : ''}${esc(n)}</button>`; }).join('')}</div></div>`;
+    const L = solPre(d), cur = norm(d.c.txt || '');
+    h += `<div class="card side-card"><h4>${ic(icDoc(d))} ${esPat(d) ? 'Piezas frecuentes' : 'Predeterminados'}</h4><p class="muted sm-t">Toca para agregar o quitar de la solicitud.</p><div class="presets">${L.map(([n, t], i) => { const on = cur.includes(norm(t)); return `<button data-spre="${i}" class="${on ? 'on' : ''}"${D.ro ? ' disabled' : ''}>${on ? '✓ ' : ''}${esc(n)}</button>`; }).join('')}</div></div>`;
   }
-  h += `<div class="card side-card rec-card"><h4>${ic('arch')} ${esAse(d) ? 'Documentos para aseguradora previos' : d.tipo === 'consent' ? 'Consentimientos y avisos previos' : esc(TIPOS[d.tipo].tab) + ' previas'}</h4><div class="recs" id="dcUlt">${ultimosHTML(d.tipo)}</div></div>`;
+  h += `<div class="card side-card rec-card"><h4>${ic('arch')} ${esAse(d) ? 'Documentos para aseguradora previos' : esCons(d) ? 'Constancias previas' : { consent: 'Consentimientos y avisos previos', nota: 'Notas previas', postqx: 'Notas previas', alta: 'Altas previas', receta: 'Recetas previas', indic: 'Indicaciones previas' }[d.tipo] || 'Solicitudes previas'}</h4><div class="recs" id="dcUlt">${ultimosHTML(d.tipo)}</div></div>`;
   return h;
 }
 function presetsHTML() {
@@ -2704,13 +2803,13 @@ const fld = (id, l, v, rows, extra = '') => rows === 1 ? `<div class="f s6"><lab
   : `<div class="f s6"><label>${esc(l)}</label><textarea data-c="${id}" class="grow" data-min="${(rows || 3) * 24}" rows="${rows || 3}"${extra}>${esc(v || '')}</textarea></div>`;
 function cabeceraDoc(d) {
   const h = D.pac.hosp || {}, hrs = d.tipo === 'indic' ? ['07:00', '08:00', '17:00'] : [];
-  return `<div class="grid">
+  return `<div class="grid cab-g">
     <div class="f"><label>Fecha <span class="mini" data-hoy="dcFecha">Hoy</span>${d.tipo === 'indic' ? '<span class="mini" data-man="dcFecha">Mañana</span>' : ''}</label><input id="dcFecha" data-date value="${dmy(d.fecha)}" placeholder="DD.MM.AA"></div>
     <div class="f ${hrs.length ? 's2' : 's1'}"><label>Hora ${hrs.map(x => `<span class="mini" data-hr="${x}" title="${x}">${parseInt(x)} h</span>`).join('') || '<span class="mini" data-ahora>Ahora</span>'}</label><input id="dcHora" type="time" value="${esc(d.hora || '')}"></div>
     <div class="f s2"><label>Lugar de atención</label><select id="dcSede">${sedeOpts(d.sede)}</select></div>
     ${d.tipo === 'nota' ? '' : ambHTML(d, '')}
     ${d.amb === 'hosp' ? `<div class="f s1"><label>Cama</label><input id="dcCama" class="up" value="${esc(d.cama || h.cama || '')}"></div>` : ''}
-    ${d.tipo === 'nota' ? ambHTML(d, 's2') + `<div class="f s4"><label>Tipo de nota ${d.est === 'nuevo' && NOTAS_CONS.includes(d.sub) ? `<span class="hint">· elegida según el historial del paciente</span>` : ''}</label><select id="dcSub">${tiposNotaHTML(d.sub)}</select></div>` : ''}
+    ${esCons(d) ? '' : d.tipo === 'nota' ? ambHTML(d, 's2') + `<div class="f s4"><label>Tipo de nota ${d.est === 'nuevo' && NOTAS_CONS.includes(d.sub) ? `<span class="hint">· elegida según el historial del paciente</span>` : ''}</label><select id="dcSub">${tiposNotaHTML(d.sub)}</select></div>` : ''}
   </div>`;
 }
 function svHTML(d, titulo) {
@@ -2723,7 +2822,8 @@ const ultIndic = p => (p.docs || []).filter(x => x.tipo === 'indic' && x.est ===
 document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('#dcForm [data-uind]')) return; e.preventDefault(); const u = ultIndic(D.pac); if (u) verDoc(D.pac, u); });
 function formDoc(d) {
   const c = d.c || {}; let h = cabeceraDoc(d);
-  if (d.tipo === 'nota') {
+  if (esCons(d)) h += consMedForm(c);
+  else if (d.tipo === 'nota') {
     if (d.sub === 'agregada' && c.ref) h += `<p class="ref-n">Se agrega a: <b>${esc(refTxt(c.ref))}</b></p>`;
     h += svHTML(d) + `<div class="sub sub-f">Contenido <span class="grow"></span>${copiarBtn('Copiar última nota')}</div>
       ${D.ro ? '' : '<div class="fmt-bar" role="toolbar" aria-label="Formato del texto"><button type="button" data-fmt="b" title="Negritas (Ctrl+B)"><b>N</b></button><button type="button" data-fmt="i" title="Cursiva (Ctrl+I)"><i>K</i></button><span></span><button type="button" data-fmt="ul" title="Viñetas">• Viñetas</button><button type="button" data-fmt="ol" title="Numeración">1. Numeración</button><span></span><button type="button" data-fmt="up" title="Mayúsculas">AA</button><button type="button" data-fmt="clr" title="Quitar formato">Quitar formato</button></div>'}<textarea id="dcTxt" data-c="txt" class="grow big-txt" data-min="420" spellcheck="true">${esc(c.txt || '')}</textarea>`;
@@ -2746,7 +2846,8 @@ function formDoc(d) {
     h += `<div class="rx-half"><h6>${c.modo === 'otro' ? 'Receta · mitad superior' : c.modo === 'copia' ? 'Receta · se imprime dos veces' : c.modo === 'larga' ? 'Receta larga' : 'Receta corta'}</h6>${D.ro ? '' : '<div class="fmt-bar" role="toolbar" aria-label="Formato del texto"><button type="button" data-fmt="b" title="Negritas (Ctrl+B)"><b>N</b></button><button type="button" data-fmt="i" title="Cursiva (Ctrl+I)"><i>K</i></button><span></span><button type="button" data-fmt="ul" title="Viñetas">• Viñetas</button><button type="button" data-fmt="ol" title="Numeración">1. Numeración</button><span></span><button type="button" data-fmt="up" title="Mayúsculas">AA</button><button type="button" data-fmt="clr" title="Quitar formato">Quitar formato</button></div>'}<textarea data-c="r1" class="grow" data-min="220" placeholder="• Medicamento, presentación\n    ◦ Indicación: dosis, vía, frecuencia y duración">${esc(c.r1 || '')}</textarea></div>
       ${c.modo === 'otro' ? `<div class="rx-half"><h6>Segunda receta · mitad inferior</h6><div class="grid" style="margin-bottom:8px"><div class="f s3"><label>Lugar (membrete de abajo)</label><select data-c="sede2">${sedeOpts(c.sede2, null, 'El mismo de arriba')}</select></div></div>${D.ro ? '' : '<div class="fmt-bar" role="toolbar" aria-label="Formato del texto"><button type="button" data-fmt="b" title="Negritas (Ctrl+B)"><b>N</b></button><button type="button" data-fmt="i" title="Cursiva (Ctrl+I)"><i>K</i></button><span></span><button type="button" data-fmt="ul" title="Viñetas">• Viñetas</button><button type="button" data-fmt="ol" title="Numeración">1. Numeración</button><span></span><button type="button" data-fmt="up" title="Mayúsculas">AA</button><button type="button" data-fmt="clr" title="Quitar formato">Quitar formato</button></div>'}<textarea data-c="r2" class="grow" data-min="220">${esc(c.r2 || '')}</textarea></div>` : ''}
       <div class="grid"><div class="f s6"><label>Diagnóstico (opcional en la receta)</label><input data-c="dx" class="up" value="${esc(c.dx || '')}"></div></div>`;
-  } else if (d.tipo === 'lab' || d.tipo === 'gab') {
+  } else if (esPat(d)) h += patForm(c);
+  else if (d.tipo === 'lab' || d.tipo === 'gab') {
     h += `<div class="sub sub-f">${d.tipo === 'lab' ? 'Estudios de laboratorio solicitados' : 'Estudios de gabinete solicitados'} <span class="grow"></span>${copiarBtn('Copiar última solicitud')}</div>
       <textarea id="dcTxt" data-c="txt" class="grow big-txt up" data-min="300" placeholder="Escribe un estudio por renglón o elige de los predeterminados">${esc(c.txt || '')}</textarea>
       <div class="grid" style="margin-top:12px"><div class="f s6"><label>Diagnóstico</label><input data-c="dx" class="up" value="${esc(c.dx || '')}"></div>
@@ -2754,8 +2855,8 @@ function formDoc(d) {
   } else if (d.tipo === 'consent') {
     const sel = (k, l, ops, w) => `<div class="f s${w}"><label>${l}</label><select data-c="${k}">${ops.map(([v, t]) => `<option value="${v}"${(c[k] || ops[0][0]) === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
     const pill = l => l.map(([v, t, i]) => `<button type="button" role="radio" data-ctipo="${v}" aria-checked="${(c.ctipo || 'CX') === v}" class="${(c.ctipo || 'CX') === v ? 'on' : ''}"${D.ro ? ' disabled' : ''}>${ic(i)}${t}</button>`).join('');
-    h += esAse(d) ? `<div class="ctipo-seg" role="radiogroup" aria-label="Formato"><span>Formato</span>${pill([['INF', 'Informe médico', 'escudo'], ['PRE', 'Presupuesto', 'dinero'], ['NOT', 'Nota final', 'receta']].concat(c.ctipo === 'REC' ? [['REC', 'Recibo', 'receta']] : []))}</div>`
-      : `<div class="ctipo-seg ct-2" role="radiogroup" aria-label="Formato"><div><span>Consentimientos</span>${pill([['CX', 'Cirugía o procedimiento', 'qx'], ['HOSP', 'Hospitalización', 'bed']].concat(c.ctipo === 'EXP' ? [['EXP', 'Privacidad y expediente', 'lock']] : []))}</div><div><span>Avisos</span>${pill([['EGR', 'Egreso voluntario', 'alta'], ['MP', 'Ministerio Público', 'mp'], ['URG', 'Urgencia sin familiar', 'warn']])}</div></div>`;
+    h += esAse(d) ? `<div class="ctipo-seg" role="radiogroup" aria-label="Formato"><span>Formato</span>${pill([['INF', 'Informe médico', 'escudo'], ['PRE', 'Presupuesto', 'dinero'], ['NOT', 'Nota final', 'factura']].concat(c.ctipo === 'REC' ? [['REC', 'Recibo', 'factura']] : []))}</div>`
+      : `<div class="ctipo-seg ct-2" role="radiogroup" aria-label="Formato"><div><span>Consentimientos</span>${pill([['CX', 'Cirugía o procedimiento', 'qx'], ['HOSP', 'Hospitalización', 'bed']].concat(c.ctipo === 'EXP' ? [['EXP', 'Privacidad y expediente', 'lock']] : []))}</div><div><span>Avisos legales</span>${pill([['EGR', 'Egreso voluntario', 'alta'], ['URG', 'Urgencia sin familiar', 'warn'], ['MP', 'Ministerio Público', 'mp']])}</div></div>`;
     if (c.ctipo === 'HOSP') h += consHospForm(c, sel);
     else if (c.ctipo === 'EXP') h += consExpForm(c, sel);
     else if (HOJAS[c.ctipo]) h += hojaForm(c, sel);
@@ -2800,7 +2901,7 @@ async function onEditorClick(ev) {
   const df = t.closest('[data-def]'); if (df) { const e = $(`[data-c="${df.dataset.def}"]`); e.value = (INDIC_F.find(x => x[0] === df.dataset.def) || [])[2] || ''; autoAlto(e); leerForm(); marcar(); return; }
   const md = t.closest('[data-modo]'); if (md) { leerForm(); d.c.modo = md.dataset.modo; if (md.dataset.modo !== 'otro') d.c.r2 = ''; else if (!d.c.r2) d.c.r2 = '• '; D.dirty = true; pintaEditor(); return; }
   const pr = t.closest('[data-pre]'); if (pr) { leerForm(); aplicarPreset(+pr.dataset.pre); return; }
-  const sp = t.closest('[data-spre]'); if (sp) { leerForm(); const L = d.tipo === 'lab' ? LAB_PRE : GAB_PRE, txt = L[+sp.dataset.spre][1], cur = d.c.txt || '';
+  const sp = t.closest('[data-spre]'); if (sp) { leerForm(); const L = solPre(d), txt = L[+sp.dataset.spre][1], cur = d.c.txt || '';
     if (norm(cur).includes(norm(txt))) d.c.txt = cur.split('\n').filter(x => !txt.split('\n').map(norm).includes(norm(x))).join('\n').replace(/\n{3,}/g, '\n\n').trim();
     else d.c.txt = (cur.trim() ? cur.trim() + '\n' : '') + txt;
     D.dirty = true; pintaEditor(); return; }
@@ -2808,7 +2909,7 @@ async function onEditorClick(ev) {
   const mo = t.closest('[data-mot]'); if (mo) { leerForm(); d.c.motEgr = mo.dataset.mot; $$('[data-mot]').forEach(b => b.classList.toggle('on', b === mo)); marcar(); return; }
   const a = t.closest('[data-a]'); if (!a) return;
   const act = a.dataset.a;
-  if (act === 'last') { const l = ultimoDoc(D.pac, d.tipo, d.id);
+  if (act === 'last') { const l = ultimoDoc(D.pac, d.tipo, d.id, d.sub === 'pat' ? 'pat' : '');
     if (!l) { toast('No hay un registro anterior para copiar', 'warn'); return; }
     Object.assign(d.c, clone(l.c)); if (d.tipo === 'indic' && !l.c.meds && l.meds) d.c.meds = medsTxt(l.meds); if (d.tipo === 'nota' && NOTAS[l.sub]) d.sub = l.sub;
     refrescaForm(); marcar(); toast('Copiado de ' + tituloDoc(l) + ' del ' + dmy(l.fecha)); return; }
@@ -2819,7 +2920,7 @@ async function onEditorClick(ev) {
 async function docNuevoBoton() {
   const d = D.doc; if (!D.ro) leerForm();
   if (D.dirty && !D.ro && !await ask({ title: 'Empezar uno nuevo', text: 'Hay cambios sin guardar en este documento. ¿Borrarlos y empezar uno nuevo?', ok: 'Borrar y empezar nuevo', cancel: 'Seguir editando', danger: true })) return;
-  D.doc = docNuevo(d.tipo, { pre: { sede: d.sede }, sub: d.tipo === 'nota' ? d.sub : '', ctipo: d.tipo === 'consent' && d.c ? d.c.ctipo : '' }, D.pac);
+  D.doc = docNuevo(d.tipo, { pre: { sede: d.sede }, sub: d.tipo === 'nota' || d.sub === 'pat' ? d.sub : '', ctipo: d.tipo === 'consent' && d.c ? d.c.ctipo : '' }, D.pac);
   D.ro = false; D.dirty = false; D.opt = {}; D.firma = false; pintaEditor();
   const b = $('#docRoot .dlg-b'); if (b) b.scrollTop = 0;
   const f = $('#dcTxt') || $('#dcForm textarea:not([disabled])'); if (f && !matchMedia('(pointer:coarse)').matches) f.focus();
@@ -2889,7 +2990,7 @@ function faltantes(d) {
   if (d.tipo === 'alta') { if (!c.fEgr) f.push(['La fecha de egreso', '[data-c="fEgr"]']); if (!String(c.dxEgr || '').trim()) f.push(['El diagnóstico de egreso', '[data-c="dxEgr"]']); }
   if (d.tipo === 'receta' && !String(c.r1 || '').replace(/[•◦▪\s]/g, '')) f.push(['El texto de la receta (medicamento e indicaciones)', '[data-c="r1"]']);
   if (d.tipo === 'receta' && c.modo === 'otro' && !String(c.r2 || '').replace(/[•◦▪\s]/g, '')) f.push(['La segunda receta (mitad inferior) o cambia a «Receta corta»', '[data-c="r2"]']);
-  if ((d.tipo === 'lab' || d.tipo === 'gab') && !String(c.txt || '').trim()) f.push(['Al menos un estudio solicitado (escríbelo o elige un predeterminado)', '#dcTxt']);
+  if ((d.tipo === 'lab' || d.tipo === 'gab') && !String(c.txt || '').trim()) f.push([d.sub === 'pat' ? 'La pieza o muestra que se envía' : 'Al menos un estudio solicitado (escríbelo o elige un predeterminado)', '#dcTxt']);
   if (d.tipo === 'consent' && c.ctipo === 'HOSP') { if (!String(c.motivo || c.dx || '').trim()) f.push(['El motivo o diagnóstico de la hospitalización', '[data-c="motivo"]']); }
   else if (d.tipo === 'consent' && (c.ctipo === 'EXP' || HOJAS[c.ctipo])) { /* sin campos obligatorios: se puede imprimir para llenarla a mano */ }
   else if (d.tipo === 'consent') { if (!String(c.proc || '').trim()) f.push(['El procedimiento que se autoriza', '[data-c="proc"]']); if (!String(c.riesgos || '').trim()) f.push(['Los riesgos y posibles complicaciones', '[data-c="riesgos"]']); }
@@ -3110,6 +3211,7 @@ html,body{margin:0;padding:0;background:#fff;color:#1b2536;font-family:Manrope,A
 .sec.ind ul{margin:0 0 0 16px;padding:0}.sec.ind li{margin:1px 0}
 .sol,.sol.serif{white-space:pre-wrap;font-family:Manrope,Arial,sans-serif;font-weight:500;font-size:11.5pt;line-height:1.7;padding:2px}
 .rxdx{font-size:8.8pt;color:#3c4a60}
+.cmd{margin-top:22px}.cmd p{font-size:11.5pt;line-height:1.75;text-align:justify;margin:0 0 18px}
 .cons p{font-size:9.2pt;line-height:1.42;text-align:justify;margin:6px 0}.cons .nom{font-size:7.6pt;color:#555}
 .cons .sec div{font-size:9pt;line-height:1.38}.cons .raya{display:block;height:1.7em;border-bottom:.5px solid #98A2B0}.cons .cnube{border:.5px solid #B4BAC2;padding:4px 8px;font-size:8pt;line-height:1.36;text-align:justify;margin:8px 0;color:#333}.cons .cnube b{color:${INK}}.cons .cnube .chk{font-size:inherit;line-height:inherit;margin:2px 0}.cons .cdecl{font-size:8.6pt}.cons .chk{font-size:8.8pt;margin:3px 0}
 .cfs{display:grid;grid-template-columns:1fr 1fr;gap:.42in .6in;margin-top:.42in}.cfs.c3{grid-template-columns:1fr 1fr 1fr;gap:.4in .35in}
@@ -3237,7 +3339,7 @@ function piePagina(variante, sinFirma) {
 }
 /* Franja al pie: domicilio, datos de la e.firma (si los hay) y número de página */
 const franja = (sedeId, conf, n, tot) => `<div class="x-st"><div class="x-lg crab"><img src="${IMG_CRAB}" alt=""></div><div class="t">${contacto(sedeId)}${conf ? '<div class="x-cf">Documento confidencial · NOM-004-SSA3-2012</div>' : ''}${EF_BAN}</div>${tot ? `<div class="x-pn">${n}/${tot}</div>` : ''}</div>`;
-const selloDe = d => d.est === 'anulado' ? 'CANCELADO' : d.est !== 'firmado' ? 'VISTA PREVIA' : '';
+const selloDe = d => d.est === 'anulado' ? 'CANCELADO' : d.tipo === 'hc' && d.est === 'borrador' ? '' : d.est !== 'firmado' ? 'VISTA PREVIA' : '';
 /* Renglones del paciente (NOM-004: nombre, edad, sexo, fecha, hora y lugar en cada hoja) */
 function lineaPaciente(pac, d, receta) {
   const dd = d.dsnap || pac.datos, sv = d.sv || {};
@@ -3249,7 +3351,7 @@ function lineaPaciente(pac, d, receta) {
   }
   const lugar = d.amb === 'hosp' ? [sedeNom(d.sede) || 'Hospitalización', d.cama ? 'Cama ' + d.cama : ''].filter(Boolean).join(' · ') : [sedeNom(d.sede), 'Consulta externa'].filter(Boolean).join(' · ');
   return `<div class="x-pt"><div class="x-r">${u('Paciente', nombreDe(dd), 'g')}${u('Edad', String(edad(dd.fnac, d.fecha) || '').toLowerCase())}${u('Sexo', dd.sexo === 'F' ? 'Femenino' : dd.sexo === 'M' ? 'Masculino' : '')}${u('F. nac.', dmy(dd.fnac))}${u('Fecha', dmy(d.fecha))}${u('Hora', d.hora)}</div>
-    <div class="x-r">${u('Diagnóstico', dd.dx || dx, 'g')}${u('Lugar', lugar)}</div></div>`;
+    <div class="x-r">${esCons(d) ? '' : u('Diagnóstico', (esPat(d) && dx) || dd.dx || dx, 'g')}${u('Lugar', lugar)}</div></div>`;
 }
 function firmaBloque() { return ''; }
 /* Hoja carta vacía (encabezado, renglones del paciente, pie y marca de agua) */
@@ -3258,7 +3360,7 @@ const DOC_PACIENTE = ['receta', 'lab', 'gab'];
 function hojaCarta(pac, d, cuerpo, n, tot) {
   const sello = selloDe(d);
   return `<div class="x-page${d.tipo === 'consent' && CONS_Z ? ' cz' + CONS_Z : ''}${efCls()}">${sello ? `<div class="x-sello">${sello}</div>` : ''}<div class="x-in">${membrete(d.sede, 'larga', folHTML(d))}${lineaPaciente(pac, d)}
-    <div class="x-body">${cuerpo || ''}</div>${piePagina('larga', d.tipo === 'consent' && !esAse(d))}${franja(d.sede, !DOC_PACIENTE.includes(d.tipo) && !(esAse(d) && d.c.ctipo !== 'INF'), n, tot)}</div></div>`;
+    <div class="x-body">${cuerpo || ''}</div>${piePagina('larga', d.tipo === 'consent' && !esAse(d))}${franja(d.sede, !DOC_PACIENTE.includes(d.tipo) && !esCons(d) && !(esAse(d) && d.c.ctipo !== 'INF'), n, tot)}</div></div>`;
 }
 function mediaIndic(pac, d, cuerpo) {
   const sello = selloDe(d);
@@ -3433,7 +3535,7 @@ async function emitir(pac, docs, accion, firma) {
 }
 function imprimirDoc(pac, d) { return emitir(pac, [d], 'imprimir'); }
 /* Compartir (receta, laboratorio, gabinete): el mismo PDF de «Descargar», al menú de compartir del celular */
-function puedeCompartir(d) { return !!d && d.est !== 'anulado' && (d.tipo === 'receta' || d.tipo === 'lab' || d.tipo === 'gab' || esAse(d)); }
+function puedeCompartir(d) { return !!d && d.est !== 'anulado' && (d.tipo === 'receta' || d.tipo === 'lab' || d.tipo === 'gab' || esCons(d) || esAse(d)); }
 async function compartirPDF(nombre, blob, titulo) {
   let f = null; try { f = new File([blob], nombre, { type: 'application/pdf' }); } catch (_) { }
   const ok = f && navigator.share && navigator.canShare && navigator.canShare({ files: [f] });
@@ -3465,7 +3567,7 @@ function verPaginas(pac, docs, m, firma) {
   const d = docs[0], dobles = docs.length === 2;
   const r = $('#verRoot');
   r.innerHTML = verCab({ t: dobles ? 'Indicaciones dobles' : tituloDoc(d), s: `${d.est === 'anulado' ? '<em class="vh-can">Cancelado</em> · ' : ''}${dmy(d.fecha)}${d.hora ? ' ' + esc(d.hora) : ''} · ${esc(nombreDe(pac.datos))}`, f: d.est !== 'anulado' ? firmaSel(firma) : '',
-    a: [!dobles && d.est !== 'anulado' && !docFijo(pac, d) && ['data-ve', 'edit', 'Editar'], ['data-vd', 'dl', 'Descargar'], !dobles && puedeCompartir(d) && ['data-vs', 'share', 'Compartir'], ['data-vp', 'print', 'Imprimir', 'vb-p']] })
+    a: [d.tipo === 'hc' && d.est === 'borrador' && ['data-vhc', 'save', 'Archivar'], !dobles && d.est !== 'anulado' && !docFijo(pac, d) && ['data-ve', 'edit', 'Editar'], ['data-vd', 'dl', 'Descargar'], !dobles && puedeCompartir(d) && ['data-vs', 'share', 'Compartir'], ['data-vp', 'print', 'Imprimir', 'vb-p']] })
     + `<div class="dlg-b ver-b" id="verB"><div class="ver-w" id="verW"><div class="ver-p" id="verP"></div></div></div>`;
   const W = 816, host = $('#verP'), sr = host.shadowRoot || host.attachShadow({ mode: 'open' });
   const pon = m => { sr.innerHTML = `<style>${PRINT_CSS.replace(/@import[^;]*;/, '')}
@@ -3480,6 +3582,7 @@ function verPaginas(pac, docs, m, firma) {
     const fs = firmaToca(e);
     if (fs !== null) { if (fs === !!firma) return; firma = fs; CON_FIRMA = fs; let n; try { n = await maquetar(pac, docs); } catch (er) { toast(er.message || String(er), 'bad'); } finally { CON_FIRMA = false; } if (n && firma === fs && host.isConnected) { pon(n); ajusta(); } return; }
     if (e.target.closest('[data-vx]')) $('#dlgVer').close();
+    if (d.tipo === 'hc' && d.est === 'borrador' && e.target.closest('[data-vhc],[data-vp],[data-vd]')) { const [n, nueva] = hcArchiva(pac); docs = [n]; if (e.target.closest('[data-vhc]')) { toast(nueva ? 'Historia clínica guardada en el archivo clínico' : 'Ya estaba guardada: no hay cambios desde la última copia', 'ok'); return; } }
     if (e.target.closest('[data-vp]')) emitir(pac, docs, 'imprimir', firma);
     if (e.target.closest('[data-vd]')) emitir(pac, docs, 'pdf', firma);
     if (e.target.closest('[data-vs]')) emitir(pac, docs, 'compartir', firma);
@@ -3490,7 +3593,7 @@ function verPaginas(pac, docs, m, firma) {
 /* Historia clínica se edita en la Hoja de datos; lo demás en su editor */
 function editarRegistro(pac, d) {
   if (docFijo(pac, d, 1)) return;
-  if (d.tipo === 'hc') { if ($('#dlgExp').open) $('#dlgExp').close(); abrirHoja(pac.id, { sec: 'hc' }); return; }
+  if (d.tipo === 'hc') { if ($('#dlgExp').open) $('#dlgExp').close(); if ($('#dlgPac').open && H.pac && H.pac.id === pac.id) { hjTab('hc'); return; } abrirHoja(pac.id, { sec: 'hc' }); return; }
   abrirDoc(pac.id, null, { docId: d.id, editar: true });
 }
 function imprimirHTML(html, o = {}) {
@@ -3528,7 +3631,8 @@ function cuerpoDoc(pac, d) {
   } else {
     if (d.sv && Object.keys(d.sv).length && !['receta', 'lab', 'gab', 'consent', 'indic'].includes(d.tipo)) h += `<div class="sv"><b>Signos vitales:</b> ${esc(svTxt(d.sv))}${d.sv.peso && d.sv.talla ? '   IMC ' + imcDe(d.sv.peso, d.sv.talla) : ''}</div>`;
     const c = d.c || {};
-    if ((d.tipo === 'nota' || d.tipo === 'postqx') && c.txt != null) h += `<div class="txt">${fmtTxt(c.txt, d.tipo === 'postqx' ? 'postqx' : d.sub)}</div>`;
+    if (esCons(d)) h += `<div class="cmd"><p><b>A QUIEN CORRESPONDA:</b></p>${String(c.txt || '').split(/\n+/).filter(x => x.trim()).map(x => `<p>${esc(x)}</p>`).join('')}</div>`;
+    else if ((d.tipo === 'nota' || d.tipo === 'postqx') && c.txt != null) h += `<div class="txt">${fmtTxt(c.txt, d.tipo === 'postqx' ? 'postqx' : d.sub)}</div>`;
     else if (d.tipo === 'indic') {
       INDIC_F.forEach(([k, l]) => { const v = k === 'meds' && c.meds == null ? medsTxt(d.meds) : c[k]; if (String(v || '').trim()) h += `<div class="sec ind"><h3>${l}</h3><ul>${String(v).split('\n').filter(x => x.trim()).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`; });
     } else if (d.tipo === 'alta') {
@@ -3540,7 +3644,8 @@ function cuerpoDoc(pac, d) {
       if (String(c.indic || '').trim()) h += `<div class="sec"><h3>Indicaciones al egreso</h3><div class="txt">${fmtTxt(c.indic)}</div></div>`;
       if (c.cita) h += `<div class="sec"><h3>Próxima cita</h3><div>${esc(c.cita)}</div></div>`;
       if (!c.resumen && !c.indic) camposDoc(d).forEach(([l, v]) => { h += `<div class="sec"><h3>${esc(l)}</h3><div>${esc(v)}</div></div>`; });
-    } else if (d.tipo === 'lab' || d.tipo === 'gab') {
+    } else if (esPat(d)) h += patCuerpo(c);
+    else if (d.tipo === 'lab' || d.tipo === 'gab') {
       if (c.dx) h += `<div class="rxdx" style="margin:4px 0 10px">Diagnóstico: ${esc(c.dx)}</div>`;
       h += `<div class="sol serif">${esc(c.txt || (c.sel || []).join('\n'))}</div>`;
       if (c.obs) h += `<div class="sec"><h3>Indicaciones</h3><div>${esc(c.obs)}</div></div>`;
@@ -3751,10 +3856,10 @@ function ambHTML(d, cls) {
   return `<div class="f ${cls}"><label>Ámbito</label><select id="dcAmb"><option value="cext"${d.amb === 'cext' ? ' selected' : ''}>Consulta externa</option><option value="hosp"${d.amb === 'hosp' ? ' selected' : ''}>Hospitalización</option></select></div>`;
 }
 const NOTAS_GRUPOS = [
-  ['Consulta externa', [['cons1', 'Primera vez'], ['cons2', 'Subsecuente']]],
-  ['Procedimiento', [['preop', 'Preoperatoria'], ['postqx', 'Posoperatoria'], ['diferimiento', 'Diferimiento']]],
+  ['Consulta', [['cons1', 'Primera vez'], ['cons2', 'Subsecuente'], ['interc', 'Interconsulta'], ['urg', 'Urgencias'], ['ref', 'Referencia o traslado']]],
+  ['Cirugía', [['preop', 'Preoperatoria'], ['postqx', 'Postoperatoria'], ['diferimiento', 'Diferimiento de cirugía']]],
   ['Hospitalización', [['ingreso', 'Ingreso'], ['evol', 'Evolución'], ['gravedad', 'Gravedad'], ['reingreso', 'Reingreso a piso'], ['defuncion', 'Defunción']]],
-  ['Otras', [['agregada', 'Agregada'], ['urg', 'Valoración de urgencias'], ['interc', 'Interconsulta'], ['ref', 'Referencia / traslado']]]
+  ['Otras', [['resumen', 'Resumen clínico'], ['agregada', 'Nota agregada']]]
 ];
 function tiposNotaHTML(sel) {
   const usados = NOTAS_GRUPOS.flatMap(g => g[1].map(x => x[0]));
@@ -5204,7 +5309,14 @@ const QI = {
   gab: '<rect x="3.5" y="3.5" width="17" height="17" rx="3.2"/><path class="d" d="M12 7.2v9.6M10 8.8c-1.7 0-2.7.9-2.7 2.2M14 8.8c1.7 0 2.7.9 2.7 2.2M10 13c-1.7 0-2.7.9-2.7 2.2M14 13c1.7 0 2.7.9 2.7 2.2"/>',
   qx: '<path d="M2.9 19.3l6.3-6.3 1.8 1.8-6.3 6.3a1.27 1.27 0 0 1-1.8-1.8z"/><path class="d" d="M11 14.8l1.6-1.6 8-9.8c1 3.4-.3 7.4-3.4 10l-3.1 2.6-1.5-2.8"/>',
   bed: '<path d="M3 5.5V19M3 15.5h18M21 19v-4.7a3.3 3.3 0 0 0-3.3-3.3H11v4.5"/><circle class="d" cx="7" cy="11.4" r="1.9"/>',
-  postqx: '<path d="M13.5 3h-6A2.5 2.5 0 0 0 5 5.5v13A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5v-10z"/><path d="M13.5 3v3.5a2 2 0 0 0 2 2H19"/><path class="d" d="M8.8 14.6l2.2 2.2 4.2-4.4"/>',
+  postqx: '<path d="M13.5 3h-6A2.5 2.5 0 0 0 5 5.5v13A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5v-10z"/><path d="M13.5 3v3.5a2 2 0 0 0 2 2H19"/><path class="d" d="M8.2 17.2l7.4-5M9.7 13.9l1.6 2.3M12.4 12.1l1.6 2.3"/>',
+  preop: '<path d="M13.5 3h-6A2.5 2.5 0 0 0 5 5.5v13A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5v-10z"/><path d="M13.5 3v3.5a2 2 0 0 0 2 2H19"/><path class="d" d="M8.3 12.6l1 1 1.8-2M13.3 12.8h2.4M8.3 16.9l1 1 1.8-2M13.3 17.1h2.4"/>',
+  evol: '<path d="M13.5 3h-6A2.5 2.5 0 0 0 5 5.5v13A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5v-10z"/><path d="M13.5 3v3.5a2 2 0 0 0 2 2H19"/><path class="d" d="M8.2 16.9l2.4-3 2.1 1.8 3.1-4.2"/>',
+  hc: '<path d="M13.5 3h-6A2.5 2.5 0 0 0 5 5.5v13A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5v-10z"/><path d="M13.5 3v3.5a2 2 0 0 0 2 2H19"/><circle class="d" cx="12" cy="12.4" r="1.8"/><path class="d" d="M8.6 17.9c.4-1.8 1.7-2.7 3.4-2.7s3 .9 3.4 2.7"/>',
+  ingreso: '<path d="M11.5 4h5A2.5 2.5 0 0 1 19 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-5"/><path class="d" d="M4 12h10M10.4 8.4L14 12l-3.6 3.6"/>',
+  pat: '<path d="M9.4 3h3.2v2.6H9.4zM8.6 5.6h4.8v5.2a2 2 0 0 1-2 2h-.8a2 2 0 0 1-2-2zM13.6 8h.8a6.4 6.4 0 0 1 2.2 12.4"/><path class="d" d="M7 16.2h7.6M4.5 20.6h15"/>',
+  constancia: '<path d="M11.5 17H6a2.5 2.5 0 0 1-2.5-2.5v-8A2.5 2.5 0 0 1 6 4h12a2.5 2.5 0 0 1 2.5 2.5v3"/><path d="M7.3 8.3h7M7.3 11.8h3.6"/><circle class="d" cx="16.6" cy="14" r="2.8"/><path class="d" d="M15 16.4V21l1.6-1.1 1.6 1.1v-4.6"/>',
+  cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path class="d" d="M12 12.7v4.6M9.7 15h4.6"/>',
   indic: '<path d="M9 4.5H7.5A2.5 2.5 0 0 0 5 7v11.5A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V7a2.5 2.5 0 0 0-2.5-2.5H15"/><rect x="9" y="3" width="6" height="3.6" rx="1.3"/><path class="d" d="M8.6 11.5h6.8M8.6 15.5h4.6"/>',
   alta: '<path d="M12.5 4h-5A2.5 2.5 0 0 0 5 6.5v11A2.5 2.5 0 0 0 7.5 20h5"/><path class="d" d="M10 12h10M16.4 8.4L20 12l-3.6 3.6"/>',
   sign: '<path class="d" d="M3.5 15.5c3.2-.4 5-9.5 7.2-9.5 2 0-1.6 9.6.8 9.6 1.7 0 1.9-3.4 3.4-3.4 1.3 0 .9 2.4 2.4 2.4 1 0 1.8-.5 3.2-1.4"/><path d="M4 20h16"/>',
@@ -5218,13 +5330,16 @@ const QI = {
   factura: '<path d="M6 3h12v18l-2.4-1.6L13.2 21 12 19.6 10.8 21l-2.4-1.6L6 21z"/><path class="d" d="M9 8h6M9 12h6"/>',
   lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.4"/><path d="M8 10.5V7.4a4 4 0 0 1 8 0v3.1"/><path class="d" d="M12 14.2v2.6"/>'
 };
+/* v1.92 · los mismos dibujos en toda la app, no solo en el panel rápido */
+['nota', 'receta', 'lab', 'gab', 'qx', 'bed', 'postqx', 'preop', 'evol', 'hc', 'ingreso', 'pat', 'constancia', 'indic', 'alta', 'sign', 'escudo', 'dinero', 'factura'].forEach(k => { P[k] = QI[k]; });
+const icDoc = d => { const t = (d.c || {}).ctipo; return d.tipo === 'nota' ? ({ preop: 'preop', postqx: 'postqx', ingreso: 'ingreso', reingreso: 'ingreso', evol: 'evol', constancia: 'constancia' }[d.sub] || 'nota') : d.sub === 'pat' ? 'pat' : d.tipo === 'consent' ? ({ EGR: 'alta', MP: 'mp', URG: 'warn', INF: 'escudo', PRE: 'dinero', NOT: 'factura', REC: 'factura' }[t] || 'sign') : TIPOS[d.tipo].ic; };
 const qi = (k, cls) => `<svg class="qi${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true">${QI[k] || P[k] || ''}</svg>`;
 const QA = { pop: null, pid: '', grupo: -1, trig: null };
 const QA_PRIM = [['nota', '', 'Nota médica', 'nota'], ['receta', '', 'Receta', 'receta'], ['lab', '', 'Laboratorio', 'lab'], ['gab', '', 'Gabinete', 'gab']];
 /* v1.80 · el panel rápido es el corto de siempre; avisos, aseguradoras y lo demás están en «Formatos» */
 const QA_SUB = {
-  cx: ['Cirugía', 'qx', [['@cita', '', 'Programar cirugía', 'qx'], ['nota', 'preop', 'Nota preoperatoria', 'nota'], ['postqx', '', 'Nota postoperatoria', 'postqx'], ['consent', '', 'Consentimiento de cirugía', 'sign', { ctipo: 'CX' }]]],
-  hosp: ['Hospitalización', 'bed', [['nota', 'ingreso', 'Nota de ingreso', 'nota'], ['nota', 'evol', 'Nota de evolución', 'nota'], ['indic', '', 'Indicaciones médicas', 'indic', { amb: 'hosp' }], ['alta', '', 'Nota de alta', 'alta'], ['consent', '', 'Consentimiento de hospitalización', 'sign', { ctipo: 'HOSP' }]]]
+  cx: ['Cirugía', 'qx', [['@cita', '', 'Programar cirugía', 'cal'], ['nota', 'preop', 'Nota preoperatoria', 'preop'], ['consent', '', 'Consentimiento de cirugía', 'sign', { ctipo: 'CX' }], ['postqx', '', 'Nota postoperatoria', 'postqx']]],
+  hosp: ['Hospitalización', 'bed', [['nota', 'ingreso', 'Nota de ingreso', 'ingreso'], ['consent', '', 'Consentimiento de hospitalización', 'sign', { ctipo: 'HOSP' }], ['indic', '', 'Indicaciones médicas', 'indic', { amb: 'hosp' }], ['nota', 'evol', 'Nota de evolución', 'evol'], ['alta', '', 'Nota de alta', 'alta']]]
 };
 function qaAbrir(id, x) { qaCerrar(); fmtAbre(id, x); }
 function qaCerrar() { document.documentElement.classList.remove('qa-lock'); if (!QA.pop) return; try { QA.pop.hidePopover && QA.pop.matches(':popover-open') && QA.pop.hidePopover(); } catch (_) { } QA.pop.remove(); QA.pop = null; QA.grupo = -1; QA.trig = null; QA.pt = null; }
@@ -5391,7 +5506,7 @@ function iaContexto(pac, opt = {}) {
   const d = pac.datos || {}, rx = iaQuitar(pac), h = pac.hosp || {};
   const hc = Object.assign({}, pac.hc || {}); delete hc.informante;
   const PERS = ['Representante legal', 'Firmantes', 'Personas autorizadas para recibir informes', 'Lugar de hospitalización'];
-  const docs = (pac.docs || []).filter(x => x.est !== 'nuevo' && x.est !== 'anulado' && x.id !== opt.sin && !(x.tipo === 'consent' && x.c && (x.c.ctipo === 'EXP' || HOJAS[x.c.ctipo])))
+  const docs = (pac.docs || []).filter(x => x.est !== 'nuevo' && x.est !== 'anulado' && x.id !== opt.sin && !esCons(x) && !(x.tipo === 'consent' && x.c && (x.c.ctipo === 'EXP' || HOJAS[x.c.ctipo])))
     .sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)).slice(-(opt.maxDocs || 40))
     .map(x => ({ tipo: tituloDoc(x), fecha: dmy(x.fecha), hora: x.hora || '', ambito: x.amb === 'hosp' ? 'hospitalización' : 'consulta externa', signos: x.sv && Object.keys(x.sv).length ? svTxt(x.sv) : '', contenido: Object.fromEntries(camposDoc(x).filter(y => !PERS.includes(y[0]))) }));
   const arch = (pac.archivos || []).filter(a => !a.borrado).map(a => ({ tipo: catDe(a.cat)[1], fecha: dmy(a.fecha), descripcion: a.desc || '', enlace: a.url ? 'sí' : undefined, transcripcion: a.trans ? (a.transMano ? '(letra a mano transcrita con IA, sin revisar: dosis y cifras pueden traer errores) ' : '') + a.trans : (a.ocr ? '(lectura automática, puede traer errores) ' + a.ocr.slice(0, 8000) : '') }));
@@ -5529,7 +5644,7 @@ function iaPinta() {
 const GM_BTN = (lbl, attr) => `<button type="button" class="gm-gen" ${attr} title="Redacta con ${iaNom()} a partir de lo escrito y del expediente (sin nombre ni datos de contacto)">${gmIco()}<span>${lbl}</span></button>`;
 const GM_UNDO = attr => `<button type="button" class="gm-undo" ${attr} title="Recuperar el texto anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Deshacer</span></button>`;
 function iaEditorBox() {
-  const d = D.doc; if (!d || D.ro || d.est === 'anulado' || !(d.tipo === 'nota' || d.tipo === 'alta')) return;
+  const d = D.doc; if (!d || D.ro || d.est === 'anulado' || esCons(d) || !(d.tipo === 'nota' || d.tipo === 'alta')) return;
   let bar;
   if (d.tipo === 'alta') {
     const ta = $('#dcForm [data-c="resumen"]'); if (!ta) return;
@@ -7761,7 +7876,7 @@ dialog.uns-dlg .uns-b button:focus-visible{outline:3px solid #3075AF;outline-off
   docNuevoBoton = async function () {
     const d = D.doc; if (!D.ro) leerForm();
     if (D.dirty && !D.ro) { const ch = await unsAsk(d.tipo, 'nueva'); if (ch === 'stay') return; if (ch === 'save' && !guardarDoc()) return; }
-    D.doc = docNuevo(d.tipo, { pre: { sede: d.sede }, sub: d.tipo === 'nota' ? d.sub : '', ctipo: d.tipo === 'consent' && d.c ? d.c.ctipo : '' }, D.pac);
+    D.doc = docNuevo(d.tipo, { pre: { sede: d.sede }, sub: d.tipo === 'nota' || d.sub === 'pat' ? d.sub : '', ctipo: d.tipo === 'consent' && d.c ? d.c.ctipo : '' }, D.pac);
     D.ro = false; D.dirty = false; D.opt = {}; D.firma = false; pintaEditor();
     const b = $('#docRoot .dlg-b'); if (b) b.scrollTop = 0;
     const f = $('#dcTxt') || $('#dcForm textarea:not([disabled])'); if (f && !matchMedia('(pointer:coarse)').matches) f.focus();
@@ -7898,9 +8013,9 @@ const X_MES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', '
 /* tipo · nombre · color · icono. Los archivos subidos entran por su etiqueta; «Patología» manda y va arriba */
 const XT = [['a-pat', 'Patología', '#2E8B57', 'filem'], ['hc', 'Historia clínica', '#1F5FAD', 'hc'], ['nota', 'Notas', '#1F6FB5', 'nota'], ['indic', 'Indicaciones', '#1E8A5B', 'indic'], ['postqx', 'Postoperatorias', '#B5541D', 'postqx'], ['alta', 'Altas', '#6B4FB0', 'alta'],
   ['a-lab', 'Laboratorio', '#0F7C86', 'lab'], ['a-img', 'Imagen', '#3B6FB6', 'imagen'], ['a-endo', 'Endoscopía', '#A8611A', 'gab'], ['a-ext', 'Notas externas', '#2A4066', 'file'], ['receta', 'Recetas', '#5B4A9E', 'receta'],
-  ['lab', 'Solicitudes de laboratorio', '#5E7A1F', 'lab'], ['gab', 'Solicitudes de gabinete', '#7A6A1F', 'gab'], ['consent', 'Consentimientos y avisos', '#9A6212', 'sign'], ['ase', 'Aseguradoras y cobros', '#0B6B5D', 'escudo'], ['a-foto', 'Fotos clínicas', '#C0463A', 'camera'], ['a-otro', 'Otros', '#646C78', 'file']];
+  ['lab', 'Solicitudes de laboratorio', '#5E7A1F', 'lab'], ['gab', 'Solicitudes de gabinete', '#7A6A1F', 'gab'], ['pat', 'Solicitudes de patología', '#2F7D6B', 'pat'], ['const', 'Constancias', '#4A6785', 'constancia'], ['consent', 'Consentimientos y avisos', '#9A6212', 'sign'], ['ase', 'Aseguradoras y cobros', '#0B6B5D', 'escudo'], ['a-foto', 'Fotos clínicas', '#C0463A', 'camera'], ['a-otro', 'Otros', '#646C78', 'file']];
 const xtDe = k => XT.find(t => t[0] === k) || XT[XT.length - 1];
-const xTipo = x => x.k === 'arch' ? (x.a.cat === 'cons' ? 'consent' : 'a-' + catDe(x.a.cat)[0]) : esAse(x.d) ? 'ase' : x.d.tipo;
+const xTipo = x => x.k === 'arch' ? (x.a.cat === 'cons' ? 'consent' : 'a-' + catDe(x.a.cat)[0]) : esAse(x.d) ? 'ase' : esPat(x.d) ? 'pat' : esCons(x.d) ? 'const' : x.d.tipo;
 const xPlano = v => String(v == null ? '' : v).replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
 function xPrevia(d) { try { return xPlano(camposDoc(d).map(x => x[1]).join(' · ')).slice(0, 260); } catch (_) { return ''; } }
 /* Todo lo del expediente: documentos y archivos subidos */
@@ -7981,8 +8096,8 @@ pintaXList = function () {
         <div class="xa-a">${a.url ? `<a class="xa-b" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">${ic('ext')}<span>Abrir</span></a>` + xB('', 'copy', 'Copiar', `data-lkcopy="${esc(a.url)}"`) : xB('', 'eye', 'Ver', `data-xav="${a.id}"`) + (!can && (img || /pdf/.test(a.mime || '')) ? xB('', 'print', 'Imprimir', `data-xap="${a.id}"`) : '')}${esMedico() ? xMas(`data-xka="${a.id}"`) : ''}</div></article>`;
     }
     const d = x.d, an = d.est === 'anulado', pv = an ? '' : xPrevia(d), tit = tituloDoc(d), lugar = sedeNom(d.sede) || (d.amb === 'hosp' ? 'Hospitalización' : 'Consulta externa');
-    return `<article class="xa-row${an ? ' anul' : ''}${dblOk(d) && X.sel.includes(d.id) ? ' dbl-on' : ''}" style="--c:${T[2]}">${dblOk(d) ? `<label class="dbl-chk" title="Marcar para indicaciones dobles"><input type="checkbox" data-xsel="${d.id}"${X.sel.includes(d.id) ? ' checked' : ''}></label>` : `<span class="xa-ic">${ic(TIPOS[d.tipo].ic)}</span>`}
-      <div class="xd-t"><div class="xa-t"><b>${esc(tit)}</b>${X_NOTAS.includes(d.tipo) && d.tipo !== 'hc' && tit !== 'Nota médica' ? '<em class="xa-kd">Nota médica</em>' : ''}${regPill(p, d)}</div><div class="xa-m"><b>${dmy(d.fecha)}</b>${d.hora ? `<span>${esc(d.hora)} h</span>` : ''}<span>${esc(lugar)}${d.cama ? ' · cama ' + esc(d.cama) : ''}</span>${folioDe(d) ? `<span>${folio2De(d) ? 'Folios' : 'Folio'} ${foliosDe(d)}</span>` : ''}${an ? `<span><b class="bad-t">CANCELADO</b>: ${esc((d.anul || {}).motivo || '')}</span>` : ''}</div>${pv ? `<p class="xa-pv">${esc(pv)}</p>` : ''}</div>
+    return `<article class="xa-row${an ? ' anul' : ''}${dblOk(d) && X.sel.includes(d.id) ? ' dbl-on' : ''}" style="--c:${T[2]}">${dblOk(d) ? `<label class="dbl-chk" title="Marcar para indicaciones dobles"><input type="checkbox" data-xsel="${d.id}"${X.sel.includes(d.id) ? ' checked' : ''}></label>` : `<span class="xa-ic">${ic(icDoc(d))}</span>`}
+      <div class="xd-t"><div class="xa-t"><b>${esc(tit)}</b>${X_NOTAS.includes(d.tipo) && d.tipo !== 'hc' && !esCons(d) && tit !== 'Nota médica' ? '<em class="xa-kd">Nota médica</em>' : ''}${regPill(p, d)}</div><div class="xa-m"><b>${dmy(d.fecha)}</b>${d.hora ? `<span>${esc(d.hora)} h</span>` : ''}<span>${esc(lugar)}${d.cama ? ' · cama ' + esc(d.cama) : ''}</span>${folioDe(d) ? `<span>${folio2De(d) ? 'Folios' : 'Folio'} ${foliosDe(d)}</span>` : ''}${an ? `<span><b class="bad-t">CANCELADO</b>: ${esc((d.anul || {}).motivo || '')}</span>` : ''}</div>${pv ? `<p class="xa-pv">${esc(pv)}</p>` : ''}</div>
       <div class="xa-a">${xB('', 'eye', 'Ver', `data-rv="${d.id}"`)}${an ? '' : xB('', 'print', 'Imprimir', `data-rp="${d.id}"`)}${xMas(`data-xk="${d.id}"`)}</div></article>`;
   };
   const grupos = [], pat = l.filter(x => xTipo(x) === 'a-pat'), resto = l.filter(x => xTipo(x) !== 'a-pat');
@@ -8364,7 +8479,7 @@ function avTxt(t) {
   return norm(L.filter((x, i) => !(/:$/.test(x) && (!L[i + 1] || (may(x) ? may(L[i + 1]) : /^[^:]{2,80}:/.test(L[i + 1]))))).join(' \n'));
 }
 function avisosDoc(d, pac) {
-  const o = [], c = d.c || {}, dd = d.dsnap || (pac && pac.datos) || {}, v = x => String(x == null ? '' : x).trim(), falta = (l, x) => { if (!v(x)) o.push(l); }, sol = ['receta', 'lab', 'gab'].includes(d.tipo);
+  const o = [], c = d.c || {}, dd = d.dsnap || (pac && pac.datos) || {}, v = x => String(x == null ? '' : x).trim(), falta = (l, x) => { if (!v(x)) o.push(l); }, sol = ['receta', 'lab', 'gab'].includes(d.tipo) || esCons(d);
   if (d.tipo === 'nota' && d.sub === 'agregada') { falta('Hora', d.hora); return o; }
   const lista = d.tipo === 'postqx' ? AVN.postqx : d.tipo === 'nota' ? AVN[d.sub] || [] : [], t = lista.length ? avTxt(c.txt) : '';
   if (lista.length && t) lista.forEach(k => { if (k === 'sv') { if (!Object.keys(d.sv || {}).length && !/\bT\.?A\b|\bF\.?C\b|SIGNOS VITALES/.test(t)) o.push('Signos vitales'); return; } const [l, r] = AVR[k] || k; if (!r.test(t)) o.push(l); });
@@ -9850,6 +9965,9 @@ dialog#dlgAbx{width:min(480px,calc(100% - 24px));height:fit-content;max-height:m
 #qaPop .qa-pt small.qa-al{color:#B3261E;font-weight:600;display:block;margin-top:2px;white-space:normal;overflow-wrap:anywhere}
 @media print{.mg-f,.mg-l{display:none!important}}
 #medHc{grid-column:1/-1}
+/* v1.92 · índice: lo que más se parece a lo buscado queda marcado y abre con Enter */
+.idx-g .fmt-i.idx-1,.idx-top .fmt-i.idx-1{background:var(--t);border-color:var(--c)}
+.cmd-s button{min-height:40px}
 </style>
 <script id="v191js">
 /* v1.91 · Medicamentos: autollenado en línea, alergias por familia, duplicados e interacciones. Todo se calcula aquí mismo, sin IA ni servidor.
