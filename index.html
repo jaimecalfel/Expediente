@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="application-version" content="1.94">
+<meta name="application-version" content="1.95">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Expediente clínico</title>
@@ -1010,7 +1010,7 @@ document.addEventListener('focusin',function(e){var x=e.target;if(x&&x.matches&&
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.94', APP_FECHA = '02.01.27';
+const APP_VERSION = '1.95', APP_FECHA = '02.01.27';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth 
 
@@ -1778,7 +1778,7 @@ function vistaAgenda(tipo) {
   const st = AGS[tipo], T = AGT[tipo];
   const v = $('#view');
   v.innerHTML = `<div class="ag-top"><div class="seg"><button class="${st.vista === 'mes' ? 'on' : ''}" data-m="mes">Mes</button><button class="${st.vista !== 'mes' && !st.todos ? 'on' : ''}" data-m="dia">Día</button><button class="${st.vista !== 'mes' && st.todos ? 'on' : ''}" data-m="todos">Ver todos</button></div>
-    <div class="ag-acc">${tipo === 'consulta' ? `<button class="btn rnd" id="agVistas">${ic('list')}<span>Consultas vistas</span></button>` : ''}${esMedico() ? `<button class="btn rnd" id="agRec">${ic('phone')}<span>Recordatorios</span></button>` : ''}<button class="btn rnd" id="agPrint">${ic('print')}<span>Imprimir agenda</span></button><button class="btn dark" id="agAdd">${ic('plus')}<span>Agregar paciente</span></button></div></div>
+    <div class="ag-acc">${tipo === 'consulta' ? `<button class="btn rnd" id="agVistas" aria-label="Consultas vistas">${ic('list')}<span class="lg">Consultas vistas</span><span class="sh">Vistas</span></button>` : ''}${esMedico() ? `<button class="btn rnd" id="agRec" aria-label="Recordatorios">${ic('phone')}<span class="lg">Recordatorios</span><span class="sh">Recordar</span></button>` : ''}<button class="btn rnd" id="agPrint" aria-label="Imprimir agenda">${ic('print')}<span class="lg">Imprimir agenda</span><span class="sh">Imprimir</span></button><button class="btn dark" id="agAdd" aria-label="Agregar paciente">${ic('plus')}<span class="lg">Agregar paciente</span><span class="sh">Agregar</span></button></div></div>
   <div class="tools"><label class="search">${ic('search')}<input type="search" id="agQ" placeholder="Buscar paciente…" value="${esc(st.q)}"></label>
     <label class="sel"><span>${tipo === 'quirofano' ? 'Hospital' : 'Lugar'}</span><select id="agSede">${sedeOpts(st.sede, T.sedeOk, 'Todos')}</select></label>
     <label class="sel"><span>${T.sala}</span><select id="agSala"></select></label></div>
@@ -10652,6 +10652,14 @@ dialog#dlgLab{width:min(1000px,calc(100% - 40px));max-width:none}
 .sg-nv .grid,.sg-ed .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.sg-nv .f,.sg-ed .f{grid-column:auto}.sg-ed .f.s12{grid-column:1/-1}.sg-ed input,.sg-nv input,.sg-nv select{width:100%;box-sizing:border-box;text-transform:none}
 .sg-h .lk{border:0;background:none;padding:4px 6px;color:#1F5FAD;font:600 13.5px/1 var(--sans);text-decoration:underline;text-underline-offset:3px;cursor:pointer}@media (pointer:coarse){.sg-h .lk{min-height:40px}}
 #hjRes .lastdocs{max-height:118px}
+/* v1.95 · auditoría de pantallas: textos cortos en la agenda del celular y botones más fáciles de tocar */
+.ag-acc .sh.sh{display:none}@media (max-width:560px){.ag-acc .lg.lg{display:none}.ag-acc .sh.sh{display:block}}
+.sg-nv .grid,.sg-ed .grid{align-items:end}
+@media (pointer:coarse){
+  .seg>button,#dcForm .fmt-bar button,#dcForm .dic-g>button,#dcForm .gm-gen,#dcForm .chips-sel>button,#dcForm .ctipo-seg button{min-height:40px}
+  #dcForm .fmt-bar button,#dcForm .dic-b,#dcForm .mas-b{min-width:40px}
+  #dcForm .abx-b{position:relative}#dcForm .abx-b::after,#dcForm .mini::after{content:"";position:absolute;inset:-10px -4px -4px}#dcForm .mini{position:relative}
+}
 </style>
 <script id="v194js">
 /* v1.94 · laboratorios en tabla y gráfica, resultados pendientes y plan de seguimiento.
