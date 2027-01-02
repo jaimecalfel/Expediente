@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="application-version" content="1.90">
+<meta name="application-version" content="1.91">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Expediente clínico</title>
@@ -1010,7 +1010,7 @@ document.addEventListener('focusin',function(e){var x=e.target;if(x&&x.matches&&
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.90', APP_FECHA = '01.01.27';
+const APP_VERSION = '1.91', APP_FECHA = '02.01.27';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth 
 
@@ -9829,5 +9829,610 @@ dialog#dlgAbx{width:min(480px,calc(100% - 24px));height:fit-content;max-height:m
 /* Hallazgos de la auditoría */
 #iaMod{max-width:100%;text-overflow:ellipsis}#dlgPac .hj-ch>span{min-width:0;white-space:normal}
 </style>
+<style id="v191">
+/* v1.91 · medicamentos: texto sugerido, opciones y avisos */
+.mg-f{position:absolute;z-index:4;pointer-events:none;color:#8A96A6;white-space:pre;overflow:hidden;text-overflow:ellipsis}
+.mg-l{position:absolute;z-index:6;display:flex;align-items:center;gap:2px;box-sizing:border-box;padding:3px;border:1px solid #D5DDE8;border-radius:10px;background:#fff;box-shadow:0 4px 14px rgba(20,43,74,.12);overflow-x:auto;scrollbar-width:none;width:max-content}
+.mg-l::-webkit-scrollbar{display:none}
+.mg-l button{flex:none;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 9px;border:0;border-radius:7px;background:none;color:#33445A;font:500 13px/1 var(--sans);text-transform:none;white-space:nowrap;cursor:pointer}
+.mg-l button.on,.mg-l button:hover{background:#EEF3F9;color:#142B4A}
+.mg-l button i{width:6px;height:6px;border-radius:50%;background:#2E6FB5;flex:none}
+.mg-l button small{color:#66758A;font-size:11.5px}
+.mg-l kbd{flex:none;margin:0 6px 0 4px;color:#66758A;font:500 11px/1 var(--sans);border:1px solid #D5DDE8;border-radius:5px;padding:3px 5px}
+@media (pointer:coarse){.mg-l button{height:40px;padding:0 12px;font-size:14px}}
+.al-f{display:flex;align-items:center;gap:7px;margin:0 0 10px;font-size:12.5px;color:#5E6B7C}
+.al-f.bad{padding:7px 11px;border-radius:10px;background:#FDECEA;color:#8C1D18;font-size:13.5px}.al-f.bad .ic{width:16px;height:16px;flex:none}.al-f span{min-width:0;overflow-wrap:anywhere}
+.mv{list-style:none;margin:8px 0 12px;padding:0;display:grid;gap:4px}
+.mv li{display:flex;gap:8px;align-items:flex-start;padding:6px 10px;border-radius:9px;background:#F3F5F8;color:#33445A;font-size:13px;line-height:1.4;text-transform:none}
+.mv li.n1{background:#F3F5F8}.mv li.n2{background:#FFF6E0;color:#6B4700}.mv li.n3{background:#FDECEA;color:#8C1D18}
+.mv svg{flex:none;width:15px;height:15px;margin-top:2px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ma-t{margin:0 0 8px;font-size:13px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;max-height:150px;overflow:auto}
+#qaPop .qa-pt small.qa-al{color:#B3261E;font-weight:600;display:block;margin-top:2px;white-space:normal;overflow-wrap:anywhere}
+@media print{.mg-f,.mg-l{display:none!important}}
+#medHc{grid-column:1/-1}
+</style>
+<script id="v191js">
+/* v1.91 · Medicamentos: autollenado en línea, alergias por familia, duplicados e interacciones. Todo se calcula aquí mismo, sin IA ni servidor.
+   Son avisos de apoyo: nunca impiden escribir, guardar ni imprimir. Ausencia de aviso no significa ausencia de riesgo. */
+const FARMA = (function () {
+  /* Nombre | familias | presentaciones | otros nombres */
+  const CRUDO = `Amoxicilina|PEN|500 mg cápsulas;250 mg/5 mL suspensión;500 mg/5 mL suspensión|AMOXIL
+Amoxicilina/Clavulanato|PEN|875/125 mg tabletas;500/125 mg tabletas;400/57 mg/5 mL suspensión|AUGMENTIN;CLAVULIN;ACIDO CLAVULANICO
+Ampicilina|PEN|500 mg cápsulas;1 g solución inyectable|UNASYN
+Dicloxacilina|PEN|500 mg cápsulas;250 mg/5 mL suspensión|
+Bencilpenicilina|PEN|1,200,000 UI solución inyectable;800,000 UI solución inyectable|PENICILINA;BENZETACIL;PENPROCILINA
+Piperacilina/Tazobactam|PEN|4.5 g solución inyectable|TAZOCIN;PIPTAZO
+Cefalexina|CEF|500 mg cápsulas;250 mg/5 mL suspensión|KEFLEX
+Cefadroxilo|CEF|500 mg cápsulas|
+Cefalotina|CEF|1 g solución inyectable|
+Cefazolina|CEF|1 g solución inyectable|
+Cefuroxima|CEF|500 mg tabletas;250 mg tabletas;750 mg solución inyectable|ZINNAT
+Cefaclor|CEF|500 mg cápsulas|
+Cefixima|CEF|400 mg cápsulas;100 mg/5 mL suspensión|DENVAR
+Cefdinir|CEF|300 mg cápsulas|
+Ceftibuteno|CEF|400 mg cápsulas|CEDAX
+Cefotaxima|CEF|1 g solución inyectable|
+Ceftriaxona|CEF,CRO|1 g solución inyectable;500 mg solución inyectable|ROCEPHIN
+Ceftazidima|CEF|1 g solución inyectable|
+Cefepima|CEF|1 g solución inyectable;2 g solución inyectable|CEFEPIME
+Ertapenem|CARB|1 g solución inyectable|INVANZ
+Meropenem|CARB|1 g solución inyectable;500 mg solución inyectable|MERREM
+Imipenem/Cilastatina|CARB|500 mg solución inyectable|IMIPENEM;TIENAM
+Aztreonam||1 g solución inyectable|
+Ciprofloxacino|QUI,QT,CYP1A2,AVKI,QUEL|500 mg tabletas;250 mg tabletas;200 mg/100 mL solución inyectable|CIPROFLOXACINA;CIPROXINA
+Levofloxacino|QUI,QT,AVKI,QUEL|500 mg tabletas;750 mg tabletas;500 mg/100 mL solución inyectable|LEVOFLOXACINA;TAVANIC
+Moxifloxacino|QUI,QT,AVKI,QUEL|400 mg tabletas|MOXIFLOXACINA;AVELOX
+Azitromicina|MAC,QT|500 mg tabletas;200 mg/5 mL suspensión|
+Claritromicina|MAC,QT,CYP3A4,AVKI|500 mg tabletas;250 mg/5 mL suspensión|KLARICID
+Eritromicina|MAC,QT,CYP3A4,AVKI|500 mg tabletas|
+Clindamicina|LINC|300 mg cápsulas;600 mg/4 mL solución inyectable|DALACIN
+Metronidazol|IMID,AVKI,DISU|500 mg tabletas;250 mg/5 mL suspensión;500 mg/100 mL solución inyectable|FLAGYL
+Tinidazol|IMID,AVKI,DISU|500 mg tabletas|
+Nitazoxanida||500 mg tabletas|DAXON
+Trimetoprima/Sulfametoxazol|SULF,AVKI,HIPERK,SUAZ|160/800 mg tabletas;80/400 mg tabletas;40/200 mg/5 mL suspensión|BACTRIM;TMP SMX;COTRIMOXAZOL;SULFAMETOXAZOL;TRIMETOPRIM
+Nitrofurantoína||100 mg cápsulas|MACRODANTINA
+Fosfomicina||3 g granulado;500 mg cápsulas|MONUROL
+Doxiciclina|TETRA,QUEL|100 mg cápsulas|VIBRAMICINA
+Minociclina|TETRA,QUEL|100 mg tabletas|
+Tetraciclina|TETRA,QUEL|500 mg cápsulas|
+Tigeciclina|TETRA|50 mg solución inyectable|TYGACIL
+Linezolid|SEROT,IMAO|600 mg tabletas;600 mg/300 mL solución inyectable|ZYVOXAM
+Vancomicina|GLUC,NEFRO|500 mg solución inyectable;1 g solución inyectable|
+Amikacina|AMG,NEFRO|500 mg solución inyectable;1 g solución inyectable|
+Gentamicina|AMG,NEFRO|80 mg solución inyectable;160 mg solución inyectable|
+Tobramicina|AMG,NEFRO|0.3 % solución oftálmica|
+Rifaximina||200 mg tabletas;550 mg tabletas|FLONORM;XIFAXAN
+Rifampicina|INDUC|300 mg cápsulas|
+Mupirocina||2 % ungüento|BACTROBAN
+Ácido fusídico||2 % crema|FUCIDIN
+Fluconazol|AZOL,QT,CYP3A4,AVKI,SUAZ|150 mg cápsulas;100 mg cápsulas|DIFLUCAN
+Itraconazol|AZOL,CYP3A4,AVKI|100 mg cápsulas|
+Voriconazol|AZOL,QT,CYP3A4,AVKI|200 mg tabletas|
+Nistatina||100,000 UI/mL suspensión|
+Terbinafina||250 mg tabletas;1 % crema|
+Albendazol||400 mg tabletas;200 mg tabletas|
+Ivermectina||6 mg tabletas|
+Aciclovir||400 mg tabletas;200 mg tabletas;5 % crema|
+Valaciclovir||500 mg tabletas;1 g tabletas|
+Oseltamivir||75 mg cápsulas|TAMIFLU
+Paracetamol|PARA|500 mg tabletas;1 g tabletas;1 g/100 mL solución inyectable;100 mg/mL gotas|TEMPRA;TYLENOL;ACETAMINOFEN
+Tramadol|OPI,SEROT|50 mg cápsulas;100 mg/mL gotas;100 mg solución inyectable|TRADOL
+Tramadol/Paracetamol|OPI,SEROT,PARA|37.5/325 mg tabletas|TRACET;ZALDIAR
+Codeína/Paracetamol|OPI,PARA|30/500 mg tabletas|CODEINA
+Buprenorfina|OPI|10 mg parche;5 mg parche;0.2 mg tabletas sublinguales;0.3 mg solución inyectable|BROSPINA;NORSPAN
+Morfina|OPI|30 mg tabletas;15 mg tabletas;10 mg solución inyectable|GRATEN
+Oxicodona|OPI|10 mg tabletas de liberación prolongada;20 mg tabletas de liberación prolongada|OXYCONTIN
+Tapentadol|OPI,SEROT|50 mg tabletas;100 mg tabletas de liberación prolongada|PALEXIA
+Fentanilo|OPI|25 mcg/h parche;50 mcg/h parche|DUROGESIC
+Hidromorfona|OPI|2 mg tabletas|
+Metadona|OPI,QT|10 mg tabletas;5 mg tabletas|
+Nalbufina|OPI|10 mg solución inyectable|
+Naloxona||0.4 mg solución inyectable|
+Ibuprofeno|AINE|400 mg tabletas;600 mg tabletas;800 mg tabletas;100 mg/5 mL suspensión|ADVIL;MOTRIN
+Naproxeno|AINE|500 mg tabletas;250 mg tabletas;550 mg tabletas|FLANAX
+Diclofenaco|AINE|100 mg tabletas de liberación prolongada;75 mg solución inyectable;1 % gel|CATAFLAM;VOLTAREN
+Ketorolaco|AINE|10 mg tabletas;30 mg tabletas sublinguales;30 mg solución inyectable|DOLAC;SUPRADOL
+Ketorolaco/Tramadol|AINE,OPI,SEROT|10/25 mg cápsulas|
+Ketoprofeno|AINE|100 mg cápsulas;100 mg solución inyectable|PROFENID
+Meloxicam|AINE|15 mg tabletas;7.5 mg tabletas|MOBIC
+Celecoxib|AINE,COX2,SFN|200 mg cápsulas;100 mg cápsulas|CELEBREX
+Etoricoxib|AINE,COX2|90 mg tabletas;60 mg tabletas;120 mg tabletas|ARCOXIA
+Parecoxib|AINE,COX2,SFN|40 mg solución inyectable|DYNASTAT
+Dexketoprofeno|AINE|25 mg tabletas;50 mg solución inyectable|STADIUM;KERAL
+Clonixinato de lisina|AINE|125 mg tabletas;250 mg tabletas;100 mg solución inyectable|DORIXINA;CLONIXINATO
+Indometacina|AINE|25 mg cápsulas|
+Piroxicam|AINE|20 mg cápsulas|
+Nimesulida|AINE|100 mg tabletas|
+Sulindaco|AINE|200 mg tabletas|
+Metamizol|AINE,PIRA|500 mg tabletas;1 g solución inyectable|NEOMELUBRINA;DIPIRONA;MAGNOPYROL
+Ácido acetilsalicílico|AINE,AAS,APLAQ|100 mg tabletas;81 mg tabletas;500 mg tabletas|ASPIRINA;ASA;PROTEC;CAFIASPIRINA
+Butilhioscina|ANTICOL|10 mg tabletas;20 mg solución inyectable|BUSCAPINA;HIOSCINA
+Butilhioscina/Metamizol|ANTICOL,AINE,PIRA|10/250 mg tabletas|BUSCAPINA COMPOSITUM
+Trimebutina||200 mg tabletas;100 mg tabletas|LIBERTRIM
+Trimebutina/Simeticona||200/75 mg tabletas|LIBERTRIM SII
+Pinaverio||100 mg tabletas|DICETEL
+Simeticona||125 mg cápsulas;80 mg tabletas|DIMETICONA
+Omeprazol|IBP,C19|20 mg cápsulas;40 mg cápsulas;40 mg solución inyectable|LOSEC
+Esomeprazol|IBP,C19|40 mg tabletas;20 mg tabletas;40 mg solución inyectable|NEXIUM
+Pantoprazol|IBP|40 mg tabletas;20 mg tabletas;40 mg solución inyectable|
+Lansoprazol|IBP|30 mg cápsulas|
+Rabeprazol|IBP|20 mg tabletas|
+Dexlansoprazol|IBP|60 mg cápsulas;30 mg cápsulas|DEXILANT
+Famotidina|H2|40 mg tabletas;20 mg tabletas|
+Sucralfato|ALUM|1 g tabletas;1 g/5 mL suspensión|
+Aluminio/Magnesio|ALUM|suspensión oral|MELOX;MAALOX
+Subsalicilato de bismuto|SALI|262 mg tabletas|PEPTO BISMOL;BISMUTO
+Ondansetrón|SETR,QT|8 mg tabletas;4 mg tabletas;8 mg solución inyectable|ZOFRAN
+Granisetrón|SETR|1 mg tabletas;3 mg solución inyectable|
+Palonosetrón|SETR|0.25 mg solución inyectable|
+Aprepitant||125 mg cápsulas;80 mg cápsulas|EMEND
+Metoclopramida|ANTID|10 mg tabletas;10 mg solución inyectable|PLASIL;CARNOTPRIM
+Domperidona|QT|10 mg tabletas|MOTILIUM
+Cinitaprida||1 mg tabletas|PEMIX
+Itoprida||50 mg tabletas|
+Difenidol||25 mg tabletas|VONTROL
+Loperamida||2 mg tabletas|IMODIUM
+Racecadotrilo||100 mg cápsulas|HIDRASEC
+Senósidos|LAX|8.6 mg tabletas|SENOKOT;SENOSIDOS AB
+Polietilenglicol|LAX|17 g sobres;solución para preparación intestinal|CONTUMAX;NULYTELY;MACROGOL
+Lactulosa|LAX|10 g/15 mL jarabe|LACTULAX
+Psyllium plántago|LAX|polvo oral|METAMUCIL;PLANTAGO
+Bisacodilo|LAX|5 mg tabletas|DULCOLAX
+Picosulfato de sodio|LAX|7.5 mg/mL gotas;5 mg tabletas|PICOPREP
+Diosmina/Hesperidina||450/50 mg tabletas;900/100 mg tabletas|DAFLON
+Dobesilato de calcio||500 mg cápsulas|DOXIUM
+Mesalazina|SALI|1 g supositorios;500 mg tabletas;800 mg tabletas|PENTASA;SALOFALK
+Sulfasalazina|SULF,SALI|500 mg tabletas|
+Ácido ursodesoxicólico||250 mg cápsulas;500 mg tabletas|URSOFALK
+Pancreatina||25,000 UI cápsulas;10,000 UI cápsulas|CREON
+Octreotida||0.1 mg solución inyectable;20 mg LAR solución inyectable|SANDOSTATIN
+Losartán|ARA2|50 mg tabletas;100 mg tabletas|COZAAR
+Telmisartán|ARA2|40 mg tabletas;80 mg tabletas|MICARDIS
+Valsartán|ARA2|80 mg tabletas;160 mg tabletas|DIOVAN
+Candesartán|ARA2|8 mg tabletas;16 mg tabletas|
+Irbesartán|ARA2|150 mg tabletas;300 mg tabletas|
+Olmesartán|ARA2|20 mg tabletas;40 mg tabletas|
+Enalapril|IECA|10 mg tabletas;20 mg tabletas|
+Captopril|IECA|25 mg tabletas|
+Lisinopril|IECA|10 mg tabletas|
+Ramipril|IECA|5 mg tabletas;2.5 mg tabletas|
+Perindopril|IECA|4 mg tabletas;8 mg tabletas|
+Amlodipino|CALCIOANT|5 mg tabletas;10 mg tabletas|AMLODIPINA;NORVAS
+Nifedipino|CALCIOANT|30 mg tabletas de liberación prolongada;10 mg cápsulas|
+Verapamilo|BCND|80 mg tabletas|VERAPAMIL
+Diltiazem|BCND|60 mg tabletas;30 mg tabletas|
+Metoprolol|BBLOQ|100 mg tabletas;50 mg tabletas;25 mg tabletas|
+Propranolol|BBLOQ|40 mg tabletas;10 mg tabletas|
+Atenolol|BBLOQ|50 mg tabletas|
+Bisoprolol|BBLOQ|5 mg tabletas;2.5 mg tabletas|
+Carvedilol|BBLOQ|25 mg tabletas;6.25 mg tabletas|
+Hidroclorotiazida|DIUR|25 mg tabletas;12.5 mg tabletas|
+Clortalidona|DIUR|50 mg tabletas;25 mg tabletas|
+Furosemida|DIUR,ASA_D|40 mg tabletas;20 mg solución inyectable|LASIX
+Bumetanida|DIUR,ASA_D|1 mg tabletas|
+Espironolactona|AHK|25 mg tabletas;100 mg tabletas|ALDACTONE
+Prazosina||1 mg cápsulas|
+Hidralazina||10 mg tabletas;25 mg tabletas|
+Isosorbida|NITRA|10 mg tabletas;5 mg tabletas sublinguales|ISORBID;DINITRATO
+Nitroglicerina|NITRA|parche 5 mg/24 h;0.4 mg aerosol sublingual|TRINITRATO
+Digoxina|DIGOX|0.25 mg tabletas|
+Amiodarona|QT,AVKI,DIGI,ESTI|200 mg tabletas|
+Ivabradina||5 mg tabletas;7.5 mg tabletas|
+Sacubitrilo/Valsartán|ARA2,ARNI|50 mg tabletas;100 mg tabletas|ENTRESTO
+Atorvastatina|ESTA,E3A4|20 mg tabletas;40 mg tabletas;80 mg tabletas|LIPITOR
+Simvastatina|ESTA,E3A4|20 mg tabletas|
+Pravastatina|ESTA|20 mg tabletas;40 mg tabletas|
+Rosuvastatina|ESTA|10 mg tabletas;20 mg tabletas|
+Ezetimiba||10 mg tabletas|
+Bezafibrato|FIBR|200 mg tabletas|
+Fenofibrato|FIBR|160 mg cápsulas;200 mg cápsulas|
+Gemfibrozilo|FIBR|600 mg tabletas|
+Clopidogrel|APLAQ,CLOPI|75 mg tabletas|PLAVIX
+Prasugrel|APLAQ|10 mg tabletas|
+Ticagrelor|APLAQ|90 mg tabletas|
+Cilostazol|APLAQ|100 mg tabletas|
+Pentoxifilina||400 mg tabletas|
+Enoxaparina|ACO,HEP|40 mg/0.4 mL jeringa prellenada;60 mg/0.6 mL jeringa prellenada;80 mg/0.8 mL jeringa prellenada;20 mg/0.2 mL jeringa prellenada|CLEXANE
+Heparina|ACO,HEP|5,000 UI/mL solución inyectable;1,000 UI/mL solución inyectable|
+Rivaroxabán|ACO,DOAC|20 mg tabletas;15 mg tabletas;10 mg tabletas|XARELTO
+Apixabán|ACO,DOAC|5 mg tabletas;2.5 mg tabletas|ELIQUIS
+Dabigatrán|ACO,DOAC|150 mg cápsulas;110 mg cápsulas|PRADAXA
+Warfarina|ACO,AVK|5 mg tabletas|COUMADIN
+Acenocumarol|ACO,AVK|4 mg tabletas;1 mg tabletas|SINTROM
+Metformina|BIGU|850 mg tabletas;500 mg tabletas;1000 mg tabletas|DABEX;PREDIAL
+Glibenclamida|SU|5 mg tabletas|
+Glimepirida|SU|2 mg tabletas;4 mg tabletas|
+Gliclazida|SU|60 mg tabletas de liberación prolongada;30 mg tabletas de liberación prolongada|
+Sitagliptina|DPP4|100 mg tabletas;50 mg tabletas|JANUVIA
+Sitagliptina/Metformina|DPP4,BIGU|50/850 mg tabletas;50/1000 mg tabletas|JANUMET
+Linagliptina|DPP4|5 mg tabletas|TRAYENTA
+Vildagliptina|DPP4|50 mg tabletas|
+Dapagliflozina|SGLT2|10 mg tabletas|FORXIGA
+Empagliflozina|SGLT2|10 mg tabletas;25 mg tabletas|JARDIANCE
+Pioglitazona||15 mg tabletas;30 mg tabletas|
+Semaglutida|GLP1|pluma prellenada|OZEMPIC
+Liraglutida|GLP1|6 mg/mL pluma prellenada|VICTOZA;SAXENDA
+Insulina glargina|INSB|100 UI/mL solución inyectable|LANTUS
+Insulina NPH|INSB|100 UI/mL suspensión inyectable|INSULINA INTERMEDIA
+Insulina lispro|INSR|100 UI/mL solución inyectable|HUMALOG
+Insulina rápida|INSR|100 UI/mL solución inyectable|INSULINA REGULAR
+Levotiroxina|TIRO|100 mcg tabletas;50 mcg tabletas;25 mcg tabletas;75 mcg tabletas|EUTIROX
+Tiamazol||5 mg tabletas|METIMAZOL
+Prednisona|CORT|5 mg tabletas;20 mg tabletas;50 mg tabletas|METICORTEN
+Prednisolona|CORT|15 mg/5 mL solución oral|
+Dexametasona|CORT|8 mg solución inyectable;4 mg tabletas;0.5 mg tabletas;0.75 mg tabletas|ALIN
+Metilprednisolona|CORT|500 mg solución inyectable;40 mg solución inyectable|
+Hidrocortisona|CORT|100 mg solución inyectable;1 % crema|
+Betametasona|CORT|5/2 mg solución inyectable|DIPROSPAN
+Deflazacort|CORT|30 mg tabletas;6 mg tabletas|
+Loratadina|ANTIH|10 mg tabletas|CLARITYNE
+Cetirizina|ANTIH|10 mg tabletas|
+Levocetirizina|ANTIH|5 mg tabletas|
+Desloratadina|ANTIH|5 mg tabletas|
+Fexofenadina|ANTIH|120 mg tabletas;180 mg tabletas|ALLEGRA
+Clorfenamina|ANTIH|4 mg tabletas;10 mg solución inyectable|CLORO TRIMETON;CLOROPIRAMINA
+Difenhidramina|ANTIH|25 mg cápsulas|
+Hidroxizina|ANTIH,QT|10 mg tabletas;25 mg tabletas|
+Montelukast||10 mg tabletas|
+Salbutamol||100 mcg aerosol|VENTOLIN
+Ipratropio/Salbutamol||solución para nebulizar|COMBIVENT
+Budesonida||250 mcg suspensión para nebulizar;3 mg cápsulas|PULMICORT
+Ambroxol||30 mg tabletas;15 mg/5 mL jarabe|
+Acetilcisteína||600 mg tabletas efervescentes|
+Dextrometorfano|SEROT|15 mg/5 mL jarabe|
+Benzonatato||100 mg cápsulas|
+Gabapentina|GABA|300 mg cápsulas;100 mg cápsulas|NEURONTIN
+Pregabalina|GABA|75 mg cápsulas;150 mg cápsulas;25 mg cápsulas|LYRICA
+Carbamazepina|INDUC|200 mg tabletas|TEGRETOL
+Fenitoína|INDUC|100 mg tabletas|EPAMIN
+Fenobarbital|INDUC|100 mg tabletas|
+Valproato|VALP|500 mg tabletas;250 mg cápsulas|ACIDO VALPROICO;VALPROICO;DEPAKENE
+Levetiracetam||500 mg tabletas;1 g tabletas|KEPPRA
+Lamotrigina||100 mg tabletas;25 mg tabletas|
+Topiramato||100 mg tabletas;25 mg tabletas|
+Clonazepam|BZD|2 mg tabletas;2.5 mg/mL gotas|RIVOTRIL
+Alprazolam|BZD|0.25 mg tabletas;0.5 mg tabletas|TAFIL
+Lorazepam|BZD|1 mg tabletas;2 mg tabletas|ATIVAN
+Diazepam|BZD|10 mg tabletas;10 mg solución inyectable|VALIUM
+Midazolam|BZD|15 mg solución inyectable;7.5 mg tabletas|
+Zolpidem|BZD|10 mg tabletas|
+Sertralina|ISRS,SEROT|50 mg tabletas;100 mg tabletas|ALTRULINE
+Fluoxetina|ISRS,SEROT,C2D6|20 mg cápsulas|PROZAC
+Paroxetina|ISRS,SEROT,C2D6|20 mg tabletas|PAXIL
+Escitalopram|ISRS,SEROT,QT|10 mg tabletas;20 mg tabletas|
+Citalopram|ISRS,SEROT,QT|20 mg tabletas|
+Venlafaxina|IRSN,SEROT|75 mg cápsulas;37.5 mg cápsulas|EFEXOR
+Duloxetina|IRSN,SEROT,C2D6|60 mg cápsulas;30 mg cápsulas|CYMBALTA
+Mirtazapina|SEROT|30 mg tabletas;15 mg tabletas|
+Trazodona|SEROT,QT|100 mg tabletas|
+Bupropión|C2D6|150 mg tabletas|
+Amitriptilina|ATC,SEROT,QT|25 mg tabletas;10 mg tabletas|ANAPSIQUE
+Imipramina|ATC,SEROT,QT|25 mg tabletas|
+Haloperidol|APSI,QT|5 mg tabletas;5 mg solución inyectable;2 mg/mL gotas|HALDOL
+Olanzapina|APSI|5 mg tabletas;10 mg tabletas|
+Quetiapina|APSI,QT|25 mg tabletas;100 mg tabletas|
+Risperidona|APSI,QT|2 mg tabletas;1 mg tabletas|
+Litio|LITIO|300 mg tabletas|
+Levodopa/Carbidopa||250/25 mg tabletas|
+Memantina||10 mg tabletas|
+Donepecilo||10 mg tabletas;5 mg tabletas|
+Ciclobenzaprina|SEROT|10 mg tabletas|
+Metocarbamol||750 mg tabletas;500 mg tabletas|
+Tizanidina|TIZA|4 mg tabletas;2 mg tabletas|SIRDALUD
+Alopurinol|ALOP|300 mg tabletas;100 mg tabletas|
+Colchicina|COLCH|1 mg tabletas;0.6 mg tabletas|
+Hidroxicloroquina|QT|200 mg tabletas|PLAQUENIL
+Azatioprina|TIOP|50 mg tabletas|
+Mercaptopurina|TIOP|50 mg tabletas|
+Metotrexato|MTX|2.5 mg tabletas;50 mg solución inyectable|
+Micofenolato||500 mg tabletas|
+Tacrolimus|CALCIN,NEFRO|1 mg cápsulas;5 mg cápsulas|PROGRAF
+Ciclosporina|CALCIN,NEFRO|100 mg cápsulas|
+Calcio|CALC|500 mg tabletas;600 mg tabletas|CARBONATO DE CALCIO;CALTRATE;CITRATO DE CALCIO;GLUCONATO DE CALCIO
+Calcitriol||0.25 mcg cápsulas|
+Colecalciferol||4,000 UI cápsulas;50,000 UI cápsulas|VITAMINA D
+Ácido fólico||5 mg tabletas;0.4 mg tabletas|
+Complejo B||tabletas;solución inyectable|BEDOYECTA;TRIBEDOCE;NEUROBION
+Cianocobalamina||1 mg solución inyectable|VITAMINA B12
+Sulfato ferroso|FE|200 mg tabletas;125 mg/mL gotas|HIERRO
+Fumarato ferroso|FE|350 mg tabletas|FERVAL
+Hierro polimaltosado|FE|100 mg tabletas masticables|FERRANINA
+Carboximaltosa férrica||500 mg solución inyectable|FERINJECT
+Hierro sacarosa||100 mg solución inyectable|VENOFER
+Cloruro de potasio|POTA|500 mg tabletas;jarabe|KALIOLITE;POTASIO
+Tamsulosina|ALFA|0.4 mg cápsulas|SECOTEX
+Finasterida||5 mg tabletas|
+Dutasterida||0.5 mg cápsulas|
+Sildenafil|PDE5|50 mg tabletas;100 mg tabletas|VIAGRA
+Tadalafil|PDE5|20 mg tabletas;5 mg tabletas|CIALIS
+Fenazopiridina||100 mg tabletas|PYRIDIUM
+Oxibutinina|ANTICOL|5 mg tabletas|
+Tamoxifeno|TAMOX,QT|20 mg tabletas|
+Anastrozol||1 mg tabletas|ARIMIDEX
+Letrozol||2.5 mg tabletas|FEMARA
+Exemestano||25 mg tabletas|
+Capecitabina|FLUOROP|500 mg tabletas|XELODA
+Fluorouracilo|FLUOROP|500 mg solución inyectable|5 FU;5 FLUOROURACILO
+Oxaliplatino|PLAT|100 mg solución inyectable;50 mg solución inyectable|
+Cisplatino|PLAT,NEFRO|50 mg solución inyectable|
+Carboplatino|PLAT|450 mg solución inyectable;150 mg solución inyectable|
+Irinotecán||100 mg solución inyectable|
+Paclitaxel|TAXA|300 mg solución inyectable|
+Docetaxel|TAXA|80 mg solución inyectable|
+Gemcitabina||1 g solución inyectable|
+Doxorrubicina||50 mg solución inyectable|
+Ciclofosfamida||50 mg tabletas;500 mg solución inyectable|
+Imatinib||400 mg tabletas;100 mg tabletas|GLIVEC
+Filgrastim||300 mcg solución inyectable|
+Megestrol||40 mg/mL suspensión;160 mg tabletas|
+Ácido zoledrónico||4 mg solución inyectable|
+Ácido tranexámico||650 mg tabletas;500 mg solución inyectable|
+Ácido aminocaproico||5 g solución inyectable|
+Lidocaína|ANEST|5 % ungüento;2 % gel;5 % parche|XILOCAINA
+Lidocaína/Hidrocortisona|ANEST,CORT|supositorios;ungüento rectal|XYLOPROCT
+Diltiazem tópico||2 % ungüento rectal|
+Bupivacaína|ANEST|0.5 % solución inyectable|
+Ropivacaína|ANEST|0.75 % solución inyectable|
+Sulfadiazina de plata|SULF|1 % crema|SILVADENE
+Ketoconazol|AZOL|2 % crema;2 % champú|
+Clotrimazol|AZOL|1 % crema|
+Misoprostol||200 mcg tabletas|CYTOTEC
+Desmopresina||0.1 mg tabletas|
+Albúmina humana||20 % solución inyectable|
+Solución Hartmann||1000 mL IV|HARTMANN
+Solución salina||0.9 % 1000 mL IV;0.9 % 500 mL IV|SOLUCION FISIOLOGICA`;
+  const SIN = { FAM: { PEN: 'penicilinas', CEF: 'cefalosporinas', CARB: 'carbapenémicos', QUI: 'quinolonas', MAC: 'macrólidos', LINC: 'lincosamidas', IMID: 'nitroimidazoles', SULF: 'sulfas', TETRA: 'tetraciclinas', GLUC: 'glucopéptidos', AMG: 'aminoglucósidos', AZOL: 'azoles', AINE: 'AINE', PIRA: 'pirazolonas', OPI: 'opioides', IECA: 'IECA', HEP: 'heparinas', ANEST: 'anestésicos locales', PLAT: 'platinos', TAXA: 'taxanos', SALI: 'salicilatos', ESTA: 'estatinas', IBP: 'inhibidores de bomba de protones', CORT: 'corticoides' } };
+  /* Cómo se escribe una familia en el cuadro de alergias */
+  const AFAM = [['PEN', /PENICILIN|BETALACTAM|BETA LACTAM/], ['CEF', /CEFALOSPORIN|BETALACTAM|BETA LACTAM/], ['CARB', /CARBAPENEM/], ['QUI', /QUINOLONA/], ['MAC', /MACROLID/], ['SULF', /\bSULFA(S|MIDAS?)?\b|SULFONAMID/], ['TETRA', /TETRACICLIN/], ['AMG', /AMINOGLUCOSID/], ['AZOL', /\bAZOLES\b/], ['AINE', /\bAINES?\b|ANTIINFLAMATORIO|SALICILAT/], ['PIRA', /PIRAZOLON/], ['OPI', /OPIOIDE|OPIACEO/], ['IECA', /\bIECAS?\b/], ['HEP', /\bHEPARINAS\b/], ['ANEST', /ANESTESICO|CAINAS\b/], ['PLAT', /PLATINOS?\b/], ['TAXA', /TAXANOS?\b/], ['ESTA', /ESTATINAS?\b/], ['CORT', /CORTICOID|ESTEROIDE/], ['YODO', /\bYODO\b|YODAD|CONTRASTE/]];
+  /* Reacción cruzada posible entre familias distintas */
+  const CRUZA = [['PEN', 'CEF', 'posible reacción cruzada, sobre todo con cefalosporinas de primera generación o si la reacción fue grave'], ['CEF', 'PEN', 'posible reacción cruzada'], ['PEN', 'CARB', 'reacción cruzada poco frecuente'], ['CEF', 'CARB', 'reacción cruzada poco frecuente'], ['AINE', 'SALI', 'posible reacción cruzada con salicilatos'], ['SALI', 'AINE', 'posible reacción cruzada'], ['SULF', 'SFN', 'su ficha técnica lo contraindica en alergia a sulfonamidas']];
+  /* [A, B, qué puede pasar, nivel]. Nivel 2 = evitar o vigilar de cerca; 1 = tener en cuenta */
+  const INTER = [
+    ['AINE', 'ACO', 'mayor riesgo de sangrado', 2], ['APLAQ', 'ACO', 'mayor riesgo de sangrado', 2], ['AINE', 'APLAQ', 'mayor riesgo de sangrado digestivo', 1], ['ISRS', 'ACO', 'mayor riesgo de sangrado', 1], ['IRSN', 'ACO', 'mayor riesgo de sangrado', 1], ['ISRS', 'AINE', 'mayor riesgo de sangrado digestivo', 1], ['AINE', 'CORT', 'mayor riesgo de úlcera y sangrado digestivo', 1],
+    ['AINE', 'IECA', 'puede dañar el riñón y subir la presión', 1], ['AINE', 'ARA2', 'puede dañar el riñón y subir la presión', 1], ['AINE', 'DIUR', 'puede dañar el riñón y restar efecto al diurético', 1], ['AINE', 'MTX', 'aumenta la toxicidad del metotrexato', 2], ['AINE', 'LITIO', 'puede elevar el litio', 2], ['AINE', 'CALCIN', 'mayor daño renal', 2], ['AINE', 'AMG', 'mayor daño renal', 1],
+    ['AVKI', 'AVK', 'eleva el INR: mayor riesgo de sangrado', 2], ['FLUOROP', 'AVK', 'eleva el INR de forma importante', 2], ['INDUC', 'AVK', 'baja el efecto del anticoagulante', 2], ['INDUC', 'DOAC', 'baja el efecto del anticoagulante', 2], ['CYP3A4', 'DOAC', 'puede elevar el anticoagulante', 1],
+    ['OPI', 'BZD', 'sedación y depresión respiratoria', 2], ['OPI', 'GABA', 'más sedación y depresión respiratoria', 1], ['IMAO', 'SEROT', 'riesgo de síndrome serotoninérgico', 2], ['OPI+SEROT', 'ISRS', 'riesgo de síndrome serotoninérgico y convulsiones', 2], ['OPI+SEROT', 'IRSN', 'riesgo de síndrome serotoninérgico y convulsiones', 2], ['OPI+SEROT', 'ATC', 'riesgo de síndrome serotoninérgico y convulsiones', 2],
+    ['QT', 'QT', 'ambos pueden prolongar el QT', 1], ['ANTID', 'APSI', 'mayor riesgo de efectos extrapiramidales', 1],
+    ['IECA', 'ARA2', 'no se recomienda juntos: potasio alto y daño renal', 2], ['IECA', 'ARNI', 'contraindicado: riesgo de angioedema', 2], ['AHK', 'IECA', 'puede subir el potasio', 1], ['AHK', 'ARA2', 'puede subir el potasio', 1], ['POTA', 'IECA', 'puede subir el potasio', 1], ['POTA', 'ARA2', 'puede subir el potasio', 1], ['POTA', 'AHK', 'puede subir mucho el potasio', 2], ['HIPERK', 'IECA', 'puede subir el potasio', 1], ['HIPERK', 'ARA2', 'puede subir el potasio', 1], ['HIPERK', 'AHK', 'puede subir mucho el potasio', 2],
+    ['CYP3A4', 'E3A4', 'eleva la estatina: riesgo de daño muscular', 2], ['FIBR', 'ESTA', 'mayor riesgo de daño muscular', 1], ['CYP3A4', 'CALCIN', 'eleva el inmunosupresor', 2], ['CYP3A4', 'COLCH', 'eleva la colchicina: riesgo de toxicidad', 2],
+    ['C19', 'CLOPI', 'puede restar efecto al clopidogrel', 1], ['TIRO', 'CALC', 'se absorbe menos: separarlos 4 horas', 1], ['TIRO', 'FE', 'se absorbe menos: separarlos 4 horas', 1], ['QUEL', 'CALC', 'el antibiótico se absorbe menos: separarlos al menos 2 horas', 1], ['QUEL', 'FE', 'el antibiótico se absorbe menos: separarlos al menos 2 horas', 1], ['QUEL', 'ALUM', 'el antibiótico se absorbe menos: separarlos al menos 2 horas', 1],
+    ['CYP1A2', 'TIZA', 'contraindicado: hipotensión y sedación intensas', 2], ['PDE5', 'NITRA', 'contraindicado: hipotensión grave', 2], ['DIGI', 'DIGOX', 'eleva la digoxina', 2], ['CYP3A4', 'DIGOX', 'puede elevar la digoxina', 1], ['BCND', 'DIGOX', 'puede elevar la digoxina y bajar el pulso', 1], ['BBLOQ', 'BCND', 'riesgo de bradicardia y bloqueo', 2],
+    ['SULF', 'MTX', 'aumenta la toxicidad del metotrexato', 2], ['IBP', 'MTX', 'puede elevar el metotrexato en dosis altas', 1], ['C2D6', 'TAMOX', 'puede restar efecto al tamoxifeno', 2], ['ALOP', 'TIOP', 'eleva la tiopurina: riesgo de mielotoxicidad', 2], ['CARB', 'VALP', 'baja el valproato: riesgo de convulsiones', 2], ['SUAZ', 'SU', 'riesgo de hipoglucemia', 2], ['CYP3A4', 'SU', 'riesgo de hipoglucemia', 1],
+    ['AMG', 'ASA_D', 'mayor daño renal y auditivo', 1], ['NEFRO', 'NEFRO', 'ambos pueden dañar el riñón', 1], ['DIUR', 'LITIO', 'puede elevar el litio', 2], ['IECA', 'LITIO', 'puede elevar el litio', 2], ['ARA2', 'LITIO', 'puede elevar el litio', 2], ['CRO', 'CALC', 'no mezclar por la misma vía intravenosa', 1]];
+  /* Dos de la misma familia */
+  const DUP = { AINE: 'dos antiinflamatorios (AINE)', IBP: 'dos inhibidores de bomba de protones', PARA: 'los dos contienen paracetamol', ACO: 'dos anticoagulantes', ESTA: 'dos estatinas', BZD: 'dos sedantes de la misma familia', ISRS: 'dos antidepresivos ISRS', IECA: 'dos IECA', ARA2: 'dos ARA-II', CORT: 'dos corticoides', SU: 'dos sulfonilureas', BBLOQ: 'dos betabloqueadores', OPI: 'dos opioides', ANTIH: 'dos antihistamínicos', SETR: 'dos antieméticos de la misma familia', GABA: 'dos gabapentinoides', DPP4: 'dos inhibidores de DPP-4' };
+  /* Mayúsculas sin acentos; conserva el largo del texto para ubicar la posición */
+  const N = t => String(t || '').normalize('NFC').replace(/[^\n]/g, c => { const d = c.normalize('NFD')[0].toUpperCase(); return d.length === 1 ? d : c; });
+  const L = CRUDO.split('\n').map(r => { const [n, f, p, a] = r.split('|'); return { n, k: N(n), f: f ? f.split(',') : [], p: p ? p.split(';') : [], a: a ? a.split(';') : [] }; });
+  /* Palabras que identifican a cada medicamento. En los compuestos hace falta que estén todas */
+  const plano = t => N(t).replace(/[^A-Z0-9]+/g, ' ').trim();
+  const LL = []; L.forEach(m => { const c = m.n.split('/'); if (c.length > 1) LL.push({ m, todas: c.map(plano) }); else LL.push({ m, w: plano(m.n) }); m.a.forEach(x => LL.push({ m, w: plano(x) })); });
+  LL.forEach(x => x.len = x.w ? x.w.length : x.todas.join(' ').length); LL.sort((a, b) => b.len - a.len);
+  const QUITA = /\b(SUSPEND\w*|SUSPENSION DE|EVITAR?|NO (TOMAR|USAR|DAR|ADMINISTRAR|APLICAR|COMBINAR|MEZCLAR|CONSUMIR)|ALERGI\w+|RETIRAR|DEJAR DE|SIN)\b/;
+  /* Medicamentos de un texto, renglón por renglón; lo que dice «suspender», «evitar»… no cuenta */
+  const memo = new Map(), TOPI = /CREMA|UNGUENTO|POMADA|\bGEL\b|TOPIC|OFTALM|OTIC|CHAMPU|RECTAL|NEBULI/;
+  function lee(t) {
+    t = String(t || ''); if (memo.has(t)) return memo.get(t);
+    const out = [];
+    t.replace(/[\u2060-\u2063]/g, '').split(/\n/).forEach(r => {
+      let s = ' ' + plano(r) + ' '; if (!s.trim() || QUITA.test(s)) return;
+      LL.forEach(x => {
+        const ws = x.todas || [x.w]; if (!ws.every(w => s.includes(' ' + w + ' '))) return;
+        ws.forEach(w => { s = s.split(' ' + w + ' ').join(' · '); });
+        out.push({ m: x.m, r: r.replace(/\*\*/g, '').replace(/^\s*(?:[•◦▪-]|\d+[.)])\s*/, '').trim() });
+      });
+    });
+    if (memo.size > 60) memo.clear(); memo.set(t, out); return out;
+  }
+  const NEG = /^(NEGAD|NIEGA|NINGUN|NO |SIN |DESCONOC|NADA|N A$)/;
+  const hayAl = t => { const p = plano(t); return !!p && String(t).split(/[,;.\n]|\bPERO\b|\bEXCEPTO\b/i).some(c => { const q = plano(c); return q && q !== 'NO' && !NEG.test(q + ' '); }); };
+  /* Del cuadro de alergias a medicamentos y familias */
+  function alergias(t) {
+    const o = [];
+    String(t || '').split(/[,;.\n]|\bPERO\b|\bEXCEPTO\b|\bY\b|\bE\b/i).forEach((c, i, l) => {
+      const q = plano(c); if (!q || NEG.test(q + ' ') || i && !/ALERG/.test(q) && NEG.test(plano(l[i - 1]) + ' ') && /\b(Y|E)\b/i.test(t) && !/PERO|EXCEPTO|[,;.\n]/i.test(t)) return;
+      const txt = q.replace(/^(REFIERE )?(ALERGI(A|C[OA])S? )?(A |AL )?(LA |LAS |LOS |EL )?/, ''), ms = []; const s = ' ' + q + ' ';
+      LL.forEach(x => { if ((x.todas || [x.w]).every(w => s.includes(' ' + w + ' ')) && !ms.includes(x.m)) ms.push(x.m); });
+      const fs = AFAM.filter(f => f[1].test(q)).map(f => f[0]); if (ms.some(m => m.k === 'BENCILPENICILINA') && /PENICILINA/.test(q)) fs.push('PEN');
+      if (ms.length || fs.length) o.push({ t: txt, ms, fs: [...new Set(fs)] });
+    });
+    return o;
+  }
+  const FAMS = Object.keys(SIN.FAM);
+  function deAlergia(m, al) {
+    for (const a of al) if (a.ms.includes(m)) return { n: 3, t: `alergia registrada a ${a.t.toLowerCase()}` };
+    for (const a of al) for (const f of a.fs) if (m.f.includes(f)) return { n: 3, t: `alergia registrada a ${a.t.toLowerCase()} (es de esa familia)` };
+    for (const a of al) for (const x of a.ms) { const f = x.f.find(k => FAMS.includes(k) && m.f.includes(k)); if (f) return { n: 3, t: `misma familia que ${x.n.toLowerCase()} (${SIN.FAM[f]}), con alergia registrada` }; }
+    for (const a of al) { const fa = a.fs.concat(...a.ms.map(x => x.f)); for (const [p, q, t] of CRUZA) if (fa.includes(p) && m.f.includes(q)) return { n: 2, t: `alergia registrada a ${a.t.toLowerCase()}: ${t}` }; }
+    return null;
+  }
+  const tiene = (m, k) => k.split('+').every(f => m.f.includes(f));
+  /* rx = lo que se está escribiendo; act = medicamentos actuales. Devuelve avisos del más al menos importante */
+  function revisa({ rx, act, al, soloAct }) {
+    const A = alergias(al), R = lee(rx), C = lee(act), out = [], ya = new Set(), pon = (k, n, tit, t) => { if (!ya.has(k)) { ya.add(k); out.push({ k, n, tit, t }); } };
+    R.forEach(x => { const a = A.length && deAlergia(x.m, A); if (a) pon('a' + x.m.k, a.n, x.m.n, a.t); });
+    const par = (x, y, otro) => {
+      if (x.m !== y.m && (TOPI.test(N(x.r)) || TOPI.test(N(y.r)) || /^Lidocaína/.test(x.m.n) || /^Lidocaína/.test(y.m.n))) return;
+      if (x.m === y.m) { if (!otro) pon('r' + x.m.k, 1, x.m.n, 'está escrito dos veces'); else pon('y' + x.m.k, 0, x.m.n, 'ya está en sus medicamentos actuales'); return; }
+      const par2 = [x.m.k, y.m.k].sort().join('|'), nom = x.m.n + ' + ' + y.m.n.toLowerCase().replace('nph', 'NPH') + (otro ? ' (ya lo toma)' : '');
+      const f = Object.keys(DUP).find(k => x.m.f.includes(k) && y.m.f.includes(k) && !(k === 'AINE' && (x.m.f.includes('AAS') || y.m.f.includes('AAS')))); if (f) pon('d' + par2, f === 'ACO' ? 2 : 1, nom, DUP[f]);
+      let m = null; INTER.forEach(i => { if ((tiene(x.m, i[0]) && tiene(y.m, i[1]) || tiene(x.m, i[1]) && tiene(y.m, i[0])) && (!m || i[3] > m[3])) m = i; }); if (m) pon('i' + par2, m[3], nom, m[2]);
+    };
+    /* dos presentaciones del mismo renglón no son duplicado */
+    const u = R.filter((x, i) => R.findIndex(y => y.m === x.m && y.r === x.r) === i);
+    u.forEach((x, i) => { u.slice(i + 1).forEach(y => par(x, y)); if (!soloAct) C.forEach(y => par(x, y, 1)); });
+    return out.sort((a, b) => b.n - a.n);
+  }
+  /* Estudios con contraste */
+  function contraste({ txt, act, al }) {
+    const t = plano(txt), o = []; if (!/CONTRAST/.test(t) || /SIN CONTRASTE/.test(t) && !/CONTRASTAD/.test(t)) return o;
+    const gad = /GADOLINIO|RESONANCIA/.test(t) && !/TOMOGRAF|TAC\b/.test(t), a = alergias(al).find(x => x.fs.includes('YODO')); if (a && !gad) o.push({ k: 'yodo', n: 3, tit: 'Medio de contraste', t: `alergia registrada a ${a.t.toLowerCase()}` });
+    if (!gad && lee(act).some(x => x.m.f.includes('BIGU'))) o.push({ k: 'metf', n: 1, tit: 'Medio de contraste', t: 'toma metformina: valorar suspenderla según su función renal' });
+    return o;
+  }
+
+  /* ---------- Memoria: lo que tú ya has escrito en recetas, indicaciones y medicamentos actuales ---------- */
+  const K = 'jcf-meds', M = { r: {}, i: {}, h: {} }, vistos = new Map(); let sucio = false, tg = 0;
+  const quien = () => ((S.ses || {}).email || ''), fuera = () => { try { return !!QRS.on; } catch (_) { return false; } };
+  function carga() { try { const o = JSON.parse(localStorage.getItem(K) || 'null'); if (o && o.de === quien()) ['r', 'i', 'h'].forEach(k => Object.assign(M[k], o[k] || {})); } catch (_) { } }
+  function graba() { if (!sucio || fuera()) return; clearTimeout(tg); tg = setTimeout(() => { sucio = false; try { ['r', 'i', 'h'].forEach(k => { const e = Object.entries(M[k]); if (e.length > 400) M[k] = Object.fromEntries(e.sort((a, b) => b[1].n - a[1].n || b[1].f - a[1].f).slice(0, 300)); }); localStorage.setItem(K, JSON.stringify({ de: quien(), ...M })); } catch (_) { } }, 1500); }
+  const DOSIS = /\d\s*(MG|MCG|G|GR|ML|UI|%|MEQ|GOTAS?)\b/;
+  const limpia = t => t.replace(/[\u2060-\u2063]|\*\*/g, '').replace(/\(?\b(F\.? ?[IT]\.?|D[ÍI]A)[ :#]*\d[\d./ -]*\)?/gi, '').replace(/\s+/g, ' ').replace(/[\s,;·]+$/, '').trim();
+  function mete(tipo, t, ind, f) {
+    t = limpia(t); if (t.length < 5 || t.length > 110 || !/^[A-ZÁÉÍÓÚÑ]/i.test(t) || QUITA.test(plano(t)) || !(lee(t).length || DOSIS.test(N(t)))) return;
+    const k = N(t), e = M[tipo][k] || (M[tipo][k] = { t, n: 0, f: 0 }); e.n++; if ((f || 0) >= e.f) { e.f = f || 0; e.t = t; if (ind) e.i = ind; } sucio = true;
+  }
+  function aprendeTxt(tipo, t, f) {
+    const R = String(t || '').split('\n');
+    if (tipo === 'r') R.forEach((l, i) => { const m = /^(\s*)(?:([•◦▪-]|\d+[.)])\s+)?(.*)$/.exec(l); if (!m[3].trim() || m[1].length >= 2 || m[2] === '◦') return; const s = /^\s*(?:[◦▪-]|\s{2,}[•◦▪]?)\s*(.+)$/.exec(R[i + 1] || ''); mete('r', m[3], s ? limpia(s[1]) : '', f); });
+    else R.forEach(l => (tipo === 'h' ? l.split(/[;,](?!\d)/) : [l]).forEach(x => mete(tipo, x.replace(/^\s*(?:[•◦▪-]|\d+[.)])\s*/, ''), '', f)));
+  }
+  let pre = null;
+  function aprende() {
+    if (!aprende.ya) { aprende.ya = 1; carga(); }
+    const ps = (S.ses || {}).presets; if (ps && ps !== pre) { pre = ps; if (!vistos.has('pre')) { vistos.set('pre', 1); ps.forEach(p => aprendeTxt('r', p.txt, 1)); } }
+    let hecho; try { hecho = aprende.h || (aprende.h = new Set(JSON.parse(localStorage.getItem(K + '-v') || '[]'))); } catch (_) { hecho = aprende.h = new Set(); }
+    PAC.forEach(x => { const p = x && x.pac; if (!p) return; (p.docs || []).forEach(d => { if (d.est === 'anulado' || d.est === 'nuevo' || !/^(receta|indic)$/.test(d.tipo)) return; const k = d.id + ':' + (d.edTs || 0); if (hecho.has(k)) return; hecho.add(k); const c = d.c || {}, f = d.edTs || d.firmadoTs || 1;
+      if (d.tipo === 'receta') { aprendeTxt('r', c.r1, f); if (c.modo === 'otro') aprendeTxt('r', c.r2, f); } else aprendeTxt('i', c.meds, f); });
+      const h = (p.hc || {}).medicamentos || ''; if (h) { const k = 'h' + p.id + h.length; if (!hecho.has(k)) { hecho.add(k); aprendeTxt('h', h, 1); } } });
+    if (sucio && !fuera()) try { localStorage.setItem(K + '-v', JSON.stringify([...hecho].slice(-3000))); } catch (_) { }
+    graba();
+  }
+  function olvida() { clearTimeout(tg); ['r', 'i', 'h'].forEach(k => M[k] = {}); vistos.clear(); pre = null; aprende.ya = 0; aprende.h = null; try { localStorage.removeItem(K); localStorage.removeItem(K + '-v'); } catch (_) { } }
+  /* Opciones para lo que se está escribiendo: primero lo tuyo, luego el catálogo (nombre y después presentación) */
+  function opciones(tipo, q) {
+    const k = N(q); if (k.replace(/[^A-Z]/g, '').length < 3 || !/^[A-Z]/.test(k)) return [];
+    const o = [], ya = new Set(), pon = (t, x) => { const n = N(t).replace(/\s+/g, ' ').trim(); if (n === k.trim() || ya.has(n)) return; ya.add(n); o.push({ t, ...x }); };
+    const de = (M_, ex) => Object.values(M_).filter(e => N(e.t).startsWith(k)).sort((a, b) => b.n - a.n || b.f - a.f).slice(0, 3).forEach(e => pon(e.t, { mio: 1, ...ex }));
+    de(M[tipo]); if (tipo === 'h') de(M.r);
+    const exac = L.find(m => m.p.length && k.startsWith(m.k + ' ') || m.k === k.trim() && / $/.test(k));
+    if (exac) exac.p.forEach(p => { const t = exac.n + ' ' + p; if (N(t).startsWith(k)) pon(t); });
+    else { L.filter(m => m.k.startsWith(k)).forEach(m => pon(m.n, { sig: m.p.length })); L.filter(m => !m.k.startsWith(k) && m.a.some(a => a.startsWith(k))).forEach(m => pon(m.n, { sig: m.p.length, de: m.a.find(a => a.startsWith(k)) })); }
+    return o.slice(0, 4);
+  }
+  const indicDe = med => { const k = N(limpia(med)), e = M.r[k] || Object.values(M.r).filter(x => x.i && N(x.t).split(' ')[0] === k.split(' ')[0]).sort((a, b) => b.n - a.n)[0]; return e && e.i || ''; };
+  return { L, N, lee, revisa, contraste, alergias, hayAl, aprende, aprendeTxt, olvida, opciones, indicDe, M };
+})();
+
+/* ---------- En pantalla ---------- */
+const FARMA_UI = (function () {
+  const CAMPOS = '#dcForm textarea[data-c="r1"],#dcForm textarea[data-c="r2"],#dcForm textarea[data-c="meds"],#dcForm textarea[data-c="indic"],#pacRoot textarea[data-k="hc.medicamentos"]';
+  const tipoDe = ta => ta.dataset.k ? 'h' : ta.dataset.c === 'meds' ? 'i' : 'r', toque = () => matchMedia('(pointer:coarse)').matches;
+  let E = null, mir = null, comp = null, calla = '';
+  const quita = () => { if (!E) return; E.g.remove(); E.l.remove(); E.ta.removeAttribute('aria-controls'); E = null; };
+  /* Dónde va el cursor, medido en una copia invisible del cuadro */
+  function lugar(ta, p) {
+    const s = getComputedStyle(ta), d = mir || (mir = document.createElement('div')); d.style.cssText = 'position:absolute;visibility:hidden;left:0;top:0;white-space:pre-wrap;overflow-wrap:break-word;box-sizing:border-box;pointer-events:none';
+    ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'wordSpacing', 'textTransform', 'tabSize', 'paddingTop', 'paddingLeft', 'paddingRight', 'borderTopWidth', 'borderLeftWidth'].forEach(k => d.style[k] = s[k]); d.style.borderStyle = 'solid'; d.style.borderRightWidth = d.style.borderBottomWidth = '0'; d.style.width = ta.clientWidth + parseFloat(s.borderLeftWidth) + 'px';
+    d.textContent = ta.value.slice(0, p).replace(/\*\*/g, ''); const m = document.createElement('span'); m.textContent = '\u200b'; d.appendChild(m); ta.parentElement.appendChild(d);
+    const r = { x: ta.offsetLeft + m.offsetLeft, y: ta.offsetTop + m.offsetTop - ta.scrollTop, h: m.offsetHeight, der: ta.offsetLeft + ta.clientWidth, s }; d.remove(); return r;
+  }
+  function busca(ta) {
+    const v = ta.value, p = ta.selectionStart; if (p !== ta.selectionEnd) return null;
+    const ini = v.lastIndexOf('\n', p - 1) + 1; let fin = v.indexOf('\n', p); if (fin < 0) fin = v.length;
+    if (v.slice(p, fin).replace(/\*\*/g, '').trim()) return null;
+    const li = v.slice(ini, p), t = tipoDe(ta), m = /^(\s*)(?:([•◦▪-]|\d+[.)])\s+)?((?:\*\*)?)/.exec(li), cola = /\*\*$/.test(li) && li.length > m[0].length ? 2 : 0;
+    let a = ini + m[0].length, q = v.slice(a, p - cola); if (/\*\*/.test(q)) return null;
+    if (t !== 'i' && (m[1].length >= 2 || m[2] === '◦' || m[2] === '▪')) {   /* renglón de la indicación: la que usaste la última vez con ese medicamento */
+      const ant = v.slice(0, ini).replace(/\s+$/, '').split('\n').pop() || ''; if (t === 'h' || /^\s{2,}|^\s*[◦▪]/.test(ant)) return null;
+      const ind = FARMA.indicDe(ant.replace(/^\s*(?:[•-]|\d+[.)])\s*/, '')); if (!ind || !FARMA.N(ind).startsWith(FARMA.N(q)) || ind.length <= q.length) return null;
+      return { a, z: p - cola, q, l: [{ t: ind, mio: 1, ind: 1 }] };
+    }
+    if (t === 'h') { const k = /^(.*(?:[;,](?!\d)|\sY\s))\s*/i.exec(q); if (k) { a += k[0].length; q = q.slice(k[0].length); } }
+    const l = FARMA.opciones(t, q); return l.length ? { a, z: p - cola, q, l } : null;
+  }
+  const caja = (t, q, may) => { if (may) return t.toUpperCase(); const le = q.replace(/[^a-záéíóúñ]/gi, ''), todo = le.length > 2 && le === le.toUpperCase(); if (todo) return t.toUpperCase(); const k = t.replace(/[^a-záéíóúñ]/gi, ''); return k === k.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase().replace(/\bui\b/g, 'UI').replace(/(\d ?)ml\b/g, '$1mL') : t; };
+  function pinta(ta) {
+    if (ta.readOnly || ta.disabled || document.activeElement !== ta) return quita();
+    const r = busca(ta); if (!r || calla && calla === r.q) return quita(); calla = '';
+    const may = ta.classList.contains('up'); r.l.forEach(o => o.t = caja(o.t, r.q, may));
+    const ya = E && E.ta === ta; if (!ya) { quita(); const g = document.createElement('div'), l = document.createElement('div'); g.className = 'mg-f'; g.setAttribute('aria-hidden', 'true'); l.className = 'mg-l'; l.id = 'mgL'; l.setAttribute('role', 'listbox'); l.setAttribute('aria-label', 'Medicamentos'); const pa = ta.parentElement; if (getComputedStyle(pa).position === 'static') pa.style.position = 'relative'; pa.append(g, l); E = { ta, g, l }; ta.setAttribute('aria-controls', 'mgL'); }
+    Object.assign(E, { a: r.a, z: r.z, q: r.q, lst: r.l, i: 0, mov: false }); muestra();
+  }
+  function muestra() {
+    const { ta, g, l } = E, L = E.lst, P = lugar(ta, E.z), sel = L[E.i], pre = FARMA.N(sel.t).startsWith(FARMA.N(E.q));
+    g.textContent = pre ? sel.t.slice(E.q.length) : ''; g.style.cssText = `left:${P.x}px;top:${P.y}px;max-width:${Math.max(0, P.der - P.x - 6)}px;font:${P.s.fontWeight} ${P.s.fontSize}/${P.h}px ${P.s.fontFamily}`; g.hidden = !pre || P.der - P.x < 30;
+    l.innerHTML = L.map((x, i) => `<button type="button" role="option" tabindex="-1" data-mg="${i}" aria-selected="${i === E.i}" class="${i === E.i ? 'on' : ''}">${x.mio ? '<i title="Lo has usado antes"></i>' : ''}<span>${esc(x.t)}</span>${x.de ? `<small>${esc(x.de.charAt(0) + x.de.slice(1).toLowerCase())}</small>` : ''}</button>`).join('') + (toque() ? '' : '<kbd>Tab</kbd>');
+    l.style.top = P.y + P.h + 3 + 'px'; l.style.left = '0'; l.style.maxWidth = P.der - 6 + 'px'; const w = l.offsetWidth; l.style.left = Math.max(ta.offsetLeft + 4, Math.min(P.x - 30, P.der - w - 6)) + 'px';
+  }
+  function acepta(i) {
+    const { ta, a, z, lst } = E, o = lst[i], v = ta.value, sig = o.sig ? ' ' : '', t = o.t + sig; quita(); calla = '';
+    ta.focus({ preventScroll: true });
+    if (!ta._fm && !toque()) { ta.setSelectionRange(a, z); if (document.execCommand('insertText', false, t)) return; }
+    /* la indicación entra sin negritas; el medicamento, con el formato que lleva el renglón */
+    const neg = o.ind && ta._fm && v.slice(a - 2, a) === '**' ? 2 : 0, fin = neg && v.slice(z, z + 2) === '**' ? 2 : 0;
+    ta.value = v.slice(0, a - neg) + t + v.slice(z + fin); const p = a - neg + t.length; ta.setSelectionRange(p, p);
+    ta.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: o.ind ? '' : 'insertText' }));
+  }
+  const es = t => t && t.matches && t.matches(CAMPOS);
+  let T = 0; const luego = ta => { cancelAnimationFrame(T); T = requestAnimationFrame(() => { try { pinta(ta); } catch (e) { console.error(e); quita(); } }); };
+  document.addEventListener('input', e => { if (!es(e.target)) return; if (/^delete|^history/.test(e.inputType || '')) { quita(); return; } luego(e.target); });
+  document.addEventListener('focusin', e => { if (es(e.target)) setTimeout(() => { try { FARMA.aprende(); } catch (_) { } }, 50); });
+  document.addEventListener('focusout', e => { if (E && e.target === E.ta) quita(); });
+  document.addEventListener('scroll', e => { if (E && !(e.target.closest && e.target.closest('.mg-l'))) { if (e.target === E.ta) muestra(); } }, true);
+  addEventListener('resize', quita);
+  document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('.mg-l'); if (b) { e.preventDefault(); return; } if (E) quita(); }, true);
+  document.addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('.mg-l')) e.preventDefault(); }, true);
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-mg]'); if (b && E) { e.preventDefault(); e.stopPropagation(); acepta(+b.dataset.mg); } }, true);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Tab' && !e.shiftKey && es(e.target) && !(E && E.mov)) { cancelAnimationFrame(T); pinta(e.target); }   /* si se escribió muy rápido, se vuelve a medir antes de aceptar */
+    if (!E || e.target !== E.ta) return; const k = e.key, para = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (k === 'Tab' && !e.shiftKey || k === 'Enter' && E.mov) { para(); acepta(E.i); }
+    else if (k === 'Escape') { para(); calla = E.q; quita(); }
+    else if (k === 'ArrowDown' && E.lst.length > 1 || k === 'ArrowUp' && E.mov) { para(); E.i = (E.i + (k === 'ArrowDown' ? 1 : E.lst.length - 1)) % E.lst.length; E.mov = true; muestra(); }
+    else if (k === 'ArrowRight' && !e.shiftKey && !E.g.hidden && E.g.textContent) { para(); acepta(E.i); }
+    else if (/^(Arrow|Home|End|Page|Enter)/.test(k)) quita();
+  }, true);
+
+  /* Alergias a la vista y avisos debajo del cuadro */
+  const alTxt = dd => { const a = String((dd || {}).alergias || '').trim(); return !a ? ['', 'Alergias sin registrar'] : FARMA.hayAl(a) ? ['bad', a] : ['', 'Alergias negadas']; };
+  const alHTML = dd => { const [c, t] = alTxt(dd); return `<div class="al-f ${c}">${c ? ic('warn') + '<span>Alergias: <b>' + esc(t) + '</b></span>' : `<span>${esc(t)}</span>`}</div>`; };
+  const ICN = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${n >= 2 ? '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>' : '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'}</svg>`;
+  const lista = l => l.length ? `<ul class="mv">${l.map(x => `<li class="n${x.n}">${ICN(x.n)}<span><b>${esc(x.tit)}:</b> ${esc(x.t)}</span></li>`).join('')}</ul>` : '';
+  const textoRx = d => { const c = d.c || {}; return d.tipo === 'receta' ? [c.r1, c.modo === 'otro' ? c.r2 : ''].join('\n') : d.tipo === 'indic' ? c.meds || '' : d.tipo === 'alta' ? c.indic || '' : ''; };
+  function avisos(d, pac) {
+    const al = (pac.datos || {}).alergias || '', act = (pac.hc || {}).medicamentos || '';
+    if (d.tipo === 'gab') return FARMA.contraste({ txt: (d.c || {}).txt, act, al });
+    /* en hospitalización lo que ya tomaba suele continuarse en las indicaciones: repetirlo no es un aviso */
+    return FARMA.revisa({ rx: textoRx(d), act, al }).filter(x => !(x.n === 0 && d.tipo !== 'receta'));
+  }
+  const USA = ['receta', 'indic', 'alta', 'gab'];
+  function revisaDoc() { const b = $('#medAv'); if (!b || !D.doc) return; const h = lista(avisos(D.doc, D.pac)); if (b._h !== h) { b._h = h; b.innerHTML = h; } const c = $('#medAct'); if (c && !D.ro) { const k = actHTML(D.doc, D.pac); if (c._h !== k) { c._h = k; c.innerHTML = k; } } }
+  function pon() {
+    const d = D.doc, f = $('#dcForm'); if (!f || !d || !USA.includes(d.tipo) || d.est === 'anulado') return;
+    if (!$('.al-f', f) && (d.tipo !== 'gab' || FARMA.hayAl(D.pac.datos.alergias))) f.insertAdjacentHTML('afterbegin', alHTML(D.pac.datos));
+    const ta = $(d.tipo === 'receta' ? (d.c.modo === 'otro' ? '[data-c="r2"]' : '[data-c="r1"]') : d.tipo === 'indic' ? '[data-c="meds"]' : d.tipo === 'alta' ? '[data-c="indic"]' : '#dcTxt', f);
+    if (ta && !$('#medAv')) { const b = document.createElement('div'); b.id = 'medAv'; b.setAttribute('aria-live', 'polite'); (ta.closest('.rx-half') || ta.closest('.f') || ta).insertAdjacentElement(ta.closest('.rx-half') || !ta.closest('.f') ? 'afterend' : 'beforeend', b); }
+    revisaDoc();
+  }
+  /* Tarjeta «Medicamentos actuales» junto a la receta: se ven y se agregan con un toque */
+  const nuevos = (d, pac) => { const C = FARMA.lee((pac.hc || {}).medicamentos || ''), ya = new Set(); return FARMA.lee(textoRx(d)).filter(x => !C.some(y => y.m === x.m) && !ya.has(x.m) && ya.add(x.m)); };
+  function actHTML(d, pac) {
+    const a = String((pac.hc || {}).medicamentos || '').trim(), n = D.ro && d.est === 'anulado' ? [] : nuevos(d, pac);
+    return `${a ? `<p class="ma-t">${esc(a)}</p>` : '<p class="muted sm-t">Sin medicamentos registrados en su historia clínica.</p>'}${n.length ? `<p class="muted sm-t">Agregar de esta receta:</p><div class="presets">${n.map(x => `<button type="button" data-medmas="${esc(x.r)}">+ ${esc(x.m.n)}</button>`).join('')}</div>` : ''}`;
+  }
+  { const _l = ladoDoc; ladoDoc = function (d) { let h = _l.apply(this, arguments); if (d.tipo === 'receta') { const c = `<div class="card side-card"><h4>${ic('receta')} Medicamentos actuales</h4><div id="medAct">${actHTML(d, D.pac)}</div></div>`, i = h.indexOf('<div class="card side-card rec-card">'); h = i < 0 ? h + c : h.slice(0, i) + c + h.slice(i); } return h; }; }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-medmas]'); if (!b) return; e.preventDefault(); e.stopPropagation();
+    const t = b.dataset.medmas.toUpperCase(), une = x => { const a = String(x || '').replace(/\s+$/, ''); return a ? a + '\n' + t : t; }, nv = mutarPac(D.pac.id, p => { p.hc = p.hc || {}; p.hc.medicamentos = une(p.hc.medicamentos); }, { accion: 'agregar medicamento actual' }, D.pac);
+    D.pac.hc = clone(nv.hc); if ($('#dlgPac').open && H.pac && H.pac.id === D.pac.id) { H.pac.hc.medicamentos = nv.hc.medicamentos; const ta = $('#pacRoot [data-k="hc.medicamentos"]'); if (ta) ta.value = nv.hc.medicamentos; }
+    const c = $('#medAct'); if (c) { c._h = ''; c.innerHTML = actHTML(D.doc, D.pac); } revisaDoc(); toast('Agregado a sus medicamentos actuales', 'ok');
+  }, true);
+  { const _pe = pintaEditor; pintaEditor = function () { const r = _pe.apply(this, arguments); try { quita(); pon(); } catch (e) { console.error(e); } return r; }; }
+  { const _rf = refrescaForm; refrescaForm = function () { const r = _rf.apply(this, arguments); try { quita(); pon(); } catch (e) { console.error(e); } return r; }; }
+  { const _m = marcar; marcar = function () { const r = _m.apply(this, arguments); clearTimeout(comp); comp = setTimeout(() => { try { revisaDoc(); } catch (e) { console.error(e); } }, 450); return r; }; }
+  /* Al guardar: solo lo importante por alergia, además de lo que ya se ve en el documento */
+  { const _g = guardarDoc; guardarDoc = function () { const r = _g.apply(this, arguments); if (r) try { const d = D.doc, l = USA.includes(d.tipo) ? avisos(d, D.pac).filter(x => x.n === 3) : []; if (l.length) toast('Revisa: ' + l.map(x => x.tit + ', ' + x.t).slice(0, 2).join('. '), 'warn', { ms: 9000 }); FARMA.aprende(); } catch (e) { console.error(e); } return r; }; }
+  /* Historia clínica: avisos debajo de «Medicamentos actuales» */
+  let th = 0; const hcRev = () => { const ta = $('#pacRoot [data-k="hc.medicamentos"]'); if (!ta || !H.pac) return; let b = $('#medHc'); if (!b) { b = document.createElement('div'); b.id = 'medHc'; b.setAttribute('aria-live', 'polite'); ta.parentElement.appendChild(b); } const h = lista(FARMA.revisa({ rx: H.pac.hc.medicamentos || '', act: '', al: H.pac.datos.alergias || '', soloAct: 1 })); if (b._h !== h) { b._h = h; b.innerHTML = h; } };
+  { const _c = hjCambio; hjCambio = function () { const r = _c.apply(this, arguments); clearTimeout(th); th = setTimeout(hcRev, 500); return r; }; }
+  { const _a = abrirHoja; abrirHoja = async function () { const r = await _a.apply(this, arguments); try { hcRev(); } catch (e) { console.error(e); } return r; }; }
+  /* Panel rápido: la alergia en rojo bajo el nombre, sin más botones */
+  { const _q = qaPinta; qaPinta = function () { const r = _q.apply(this, arguments); try { const P0 = QA.pop, x = P0 && PAC.get(QA.pid), h = P0 && $('.qa-pt small', P0), a = x && x.pac && (x.pac.datos || {}).alergias; if (h && a && FARMA.hayAl(a)) { h.insertAdjacentHTML('afterend', `<small class="qa-al">Alergias: ${esc(a)}</small>`); qaPos(); } } catch (e) { console.error(e); } return r; }; }
+  { const _a = accesoRapido; accesoRapido = function (pid) { const r = _a.apply(this, arguments); if (QA.pop && !$('.qa-al', QA.pop)) leerPac(pid, true).then(() => { if (QA.pop && QA.pid === pid && QA.grupo === -1 && !$('.qa-al', QA.pop)) qaPinta(); }).catch(() => { }); return r; }; }
+  { const _f = folBorra; folBorra = function () { FARMA.olvida(); return _f.apply(this, arguments); }; }
+  return { alHTML, avisos, lista, hcRev };
+})();
+</script>
 </body>
 </html>
