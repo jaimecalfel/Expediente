@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="application-version" content="1.93">
+<meta name="application-version" content="1.94">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Expediente clínico</title>
@@ -1010,7 +1010,7 @@ document.addEventListener('focusin',function(e){var x=e.target;if(x&&x.matches&&
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.93', APP_FECHA = '02.01.27';
+const APP_VERSION = '1.94', APP_FECHA = '02.01.27';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth 
 
@@ -1416,7 +1416,7 @@ function metaLimpia(x) { const m = x && x.m; if (!m || !m.h || m.c || m.s || m.p
 function metaDe(p) {
   const d = p.datos || {}, h = hospVacia(p.hosp) ? {} : p.hosp || {}, docs = (p.docs || []).filter(x => x.est !== 'borrador');
   const ult = docs.reduce((a, x) => (x.fecha || '') > a ? x.fecha : a, '');
-  return { ...asMeta(p), n: nombreDe(d), ap: (d.apPaterno || '').toUpperCase(), am: (d.apMaterno || '').toUpperCase(), no: (d.nombres || '').toUpperCase(), fn: d.fnac || '', sx: d.sexo || '', t: d.tel1 || '', dx: (d.dx || '').slice(0, 160),
+  return { ...asMeta(p), ...segMeta(p), n: nombreDe(d), ap: (d.apPaterno || '').toUpperCase(), am: (d.apMaterno || '').toUpperCase(), no: (d.nombres || '').toUpperCase(), fn: d.fnac || '', sx: d.sexo || '', t: d.tel1 || '', dx: (d.dx || '').slice(0, 160),
     h: h.activo ? 1 : 0, s: h.activo ? h.sede || '' : '', c: h.activo ? h.cama || '' : '', i: h.activo ? h.fIngreso || '' : '',
     pend: h.activo ? (h.pend || '').slice(0, 300) : '',
     ig: (p.ingresos || []).slice(-12).map(x => [x.fIngreso || '', x.fEgreso || '', x.sede || '']).concat(h.activo ? [[h.fIngreso || '', '', h.sede || '']] : []),
@@ -1621,7 +1621,7 @@ VIEWS.archivo = function () {
   v.innerHTML = `<div class="bigsearch"><label class="search big">${ic('search')}<input type="search" id="arQ" placeholder="Buscar paciente por nombre, fecha de nacimiento o teléfono…" value="${esc(AR.q)}" autocomplete="off"></label>
     <button class="btn pri" id="arNew">${ic('plus')}Nuevo paciente</button></div>
   <div class="tools" style="justify-content:space-between"><span class="stat-line" style="margin:0"><span id="arCnt"></span></span>
-  <span style="display:flex;gap:8px"><label class="sel"><span>Orden</span><select id="arOrd"><option value="rec">Más recientes</option><option value="az">Alfabético</option><option value="cr">Registrados recientemente</option></select></label>
+  <span style="display:flex;gap:8px"><label class="sel"><span>Orden</span><select id="arOrd"><option value="rec">Más recientes</option><option value="az">Alfabético</option><option value="cr">Registrados recientemente</option><option value="pe">Con pendientes</option></select></label>
   <button class="btn icon" id="arRef" title="Actualizar lista">${ic('refresh')}</button></span></div>
   <div class="plist" id="arList"></div><div style="text-align:center;margin-top:12px"><button class="btn" id="arMas" hidden>Ver más</button></div>`;
   $('#arOrd').value = AR.orden;
@@ -1636,20 +1636,21 @@ VIEWS.archivo = function () {
 };
 function pintaArchivo() {
   let l = buscarEn(S.lista, AR.q).slice();
-  if (AR.orden === 'az') l.sort((a, b) => (a.m.n || '').localeCompare(b.m.n || ''));
+  if (AR.orden === 'pe') l = l.filter(p => segAviso(p.m || {}).length).sort((a, b) => String(a.m.sa || '9').localeCompare(String(b.m.sa || '9')));
+  else if (AR.orden === 'az') l.sort((a, b) => (a.m.n || '').localeCompare(b.m.n || ''));
   else if (AR.orden === 'cr') l.sort((a, b) => (b.m.cr || 0) - (a.m.cr || 0));
   else l.sort((a, b) => String(b.mod).localeCompare(String(a.mod)));
   $('#arCnt').textContent = AR.q.trim() ? l.length + (l.length === 1 ? ' resultado' : ' resultados') : l.length + (l.length === 1 ? ' paciente' : ' pacientes');
   $('#arMas').hidden = l.length <= AR.n;
   const q = AR.q.trim();
   $('#arList').innerHTML = (l.length ? l.slice(0, AR.n).map(p => { const m = p.m || {}; return `<div class="prow nob prow-click" data-row="${p.id}">
-    <div style="display:flex;gap:12px;align-items:center;min-width:0"><span class="hj-av sm">${esc(((m.no || '')[0] || '') + ((m.ap || m.n || '')[0] || ''))}</span><div style="min-width:0"><div class="pname">${esc(m.n || 'SIN NOMBRE')}</div><div class="psub">${tagFn(m)}${m.t ? `<span>${ic('phone')} ${esc(m.t)}</span>` : ''}${m.h ? `<span class="chip blue">CAMA <b>${esc(m.c || '—')}</b> · ${esc(sedeNom(m.s))}</span>` : ''}</div></div></div>
+    <div style="display:flex;gap:12px;align-items:center;min-width:0"><span class="hj-av sm">${esc(((m.no || '')[0] || '') + ((m.ap || m.n || '')[0] || ''))}</span><div style="min-width:0"><div class="pname">${esc(m.n || 'SIN NOMBRE')}</div><div class="psub">${tagFn(m)}${m.t ? `<span>${ic('phone')} ${esc(m.t)}</span>` : ''}${m.h ? `<span class="chip blue">CAMA <b>${esc(m.c || '—')}</b> · ${esc(sedeNom(m.s))}</span>` : ''}${segChip(m, p.id)}</div></div></div>
     <div class="pdx">${esc(m.dx || '')}</div>
     <div class="pmeta">${m.nd ? `<b>${m.nd}</b> documento${m.nd === 1 ? '' : 's'}<br>` : ''}${m.ud ? 'Último: <b>' + dmy(m.ud) + '</b>' : ''}</div>
     ${actBtns(p.id, true)}</div>`; }).join('') : '') +
     (q ? `<div class="nf${l.length ? ' small' : ''}">${l.length ? '' : `<b>No encontré a «${esc(q.toUpperCase())}»</b><span>Revisa la escritura o regístralo ahora con sus datos básicos.</span>`}
       <button class="btn pri" data-nuevo>${ic('plus')}Agregar nuevo paciente${l.length ? '' : ': ' + esc(q.toUpperCase())}</button></div>`
-      : (l.length ? '' : S.ini ? `<div class="empty"><b>Cargando pacientes…</b>Un momento.</div>` : `<div class="empty"><b>Aún no hay pacientes</b>Usa «Nuevo paciente» para registrar el primero.</div>`));
+      : (l.length ? '' : S.ini ? `<div class="empty"><b>Cargando pacientes…</b>Un momento.</div>` : `<div class="empty"><b>${AR.orden === 'pe' ? 'Nadie tiene pendientes' : 'Aún no hay pacientes'}</b>${AR.orden === 'pe' ? 'No faltan resultados ni toca seguimiento.' : 'Usa «Nuevo paciente» para registrar el primero.'}</div>`));
   const b = $('#arList [data-nuevo]'); if (b) b.onclick = () => nuevoPaciente(q);
 }
 document.addEventListener('click', e => { const r = e.target.closest('.prow-click'); if (r && !e.target.closest('button,textarea,a,input')) { const pt = e.detail === 0 ? null : { x: e.clientX, y: e.clientY }; accesoRapido(r.dataset.row, r); if (QA.pop && QA.pid === r.dataset.row) { QA.pt = pt; qaPos(); } } });
@@ -2228,7 +2229,7 @@ const FMT_CAT = [
 /* v1.82 · índice completo: arriba lo de todos los días y abajo cinco apartados en el orden en que se usan. La receta entra directo con el formato elegido en Configuración › Preferencias */
 const FMT_TOP = [['nota', '', 'Nota médica', 'nota'], ['receta', '', 'Receta', 'receta'], ['lab', '', 'Laboratorio', 'lab'], ['gab', '', 'Gabinete', 'gab']];
 const FMT_IDX = [
-  ['Consulta', 'con', 'cons', [['@hc', '', 'Historia clínica'], ['nota', 'cons1', 'Primera vez'], ['nota', 'cons2', 'Subsecuente'], ['nota', 'interc', 'Interconsulta'], ['nota', 'urg', 'Urgencias'], ['nota', 'ref', 'Referencia o traslado'], ['nota', 'resumen', 'Resumen clínico'], ['nota', 'constancia', 'Constancia médica']]],
+  ['Consulta', 'con', 'cons', [['@hc', '', 'Historia clínica'], ['nota', 'cons1', 'Primera vez'], ['nota', 'cons2', 'Subsecuente'], ['nota', 'interc', 'Interconsulta'], ['nota', 'urg', 'Urgencias'], ['nota', 'ref', 'Referencia o traslado'], ['nota', 'resumen', 'Resumen clínico'], ['nota', 'constancia', 'Constancia médica'], ['@seg', '', 'Seguimiento y pendientes']]],
   ['Cirugía', 'cx', 'qx', [['@cita', '', 'Programar cirugía'], ['nota', 'preop', 'Nota preoperatoria'], ['consent', '', 'Consentimiento de cirugía', '', { ctipo: 'CX' }], ['postqx', '', 'Nota postoperatoria'], ['gab', 'pat', 'Solicitud de patología'], ['nota', 'diferimiento', 'Diferimiento de cirugía']]],
   ['Hospitalización', 'hosp', 'bed', [['nota', 'ingreso', 'Nota de ingreso'], ['consent', '', 'Consentimiento de hospitalización', '', { ctipo: 'HOSP' }], ['indic', '', 'Indicaciones médicas', '', { amb: 'hosp' }], ['nota', 'evol', 'Nota de evolución'], ['nota', 'gravedad', 'Nota de gravedad'], ['nota', 'reingreso', 'Reingreso a piso'], ['alta', '', 'Nota de alta'], ['nota', 'defuncion', 'Nota de defunción']]],
   ['Avisos legales', 'cons', 'mp', [['consent', '', 'Egreso voluntario', '', { ctipo: 'EGR' }], ['consent', '', 'Urgencia sin familiar', '', { ctipo: 'URG' }], ['consent', '', 'Aviso al Ministerio Público', '', { ctipo: 'MP' }]]],
@@ -2237,6 +2238,7 @@ const FMT_IDX = [
 /* Otras palabras con las que se busca cada formato */
 const FMT_SIN = { 'Nota médica': 'consulta evolucion', 'Receta': 'medicamento tratamiento prescripcion rx', 'Laboratorio': 'labs sangre estudios examenes biometria quimica orina solicitud', 'Gabinete': 'imagen rayos radiografia rx tac tomografia ultrasonido usg resonancia rm endoscopia colonoscopia electrocardiograma solicitud estudios',
   'Historia clínica': 'hc antecedentes expediente ficha', 'Primera vez': 'nota consulta inicial', 'Subsecuente': 'nota consulta seguimiento control revision', 'Interconsulta': 'nota valoracion respuesta', 'Urgencias': 'nota valoracion', 'Referencia o traslado': 'nota contrarreferencia envio', 'Resumen clínico': 'informe', 'Constancia médica': 'certificado justificante incapacidad reposo asistencia salud acompanante escuela trabajo',
+  'Seguimiento y pendientes': 'plan oncologico vigilancia control resultados estudios marcadores cea ace proxima',
   'Programar cirugía': 'agenda quirofano cita', 'Nota preoperatoria': 'prequirurgica preqx riesgo', 'Consentimiento de cirugía': 'informado procedimiento anestesia transfusion privacidad firma carta autorizacion', 'Nota postoperatoria': 'postquirurgica postqx posoperatoria reporte quirurgico', 'Solicitud de patología': 'biopsia histopatologia pieza citologia transoperatorio laminillas inmunohistoquimica', 'Diferimiento de cirugía': 'nota diferir suspender cancelar posponer',
   'Nota de ingreso': 'hospitalizar internar', 'Consentimiento de hospitalización': 'informado ingreso privacidad firma carta autorizacion', 'Indicaciones médicas': 'dieta soluciones ordenes', 'Nota de evolución': 'diaria', 'Nota de gravedad': 'grave', 'Reingreso a piso': 'nota terapia', 'Nota de alta': 'egreso', 'Nota de defunción': 'muerte fallecimiento',
   'Egreso voluntario': 'alta hoja', 'Urgencia sin familiar': 'constancia consentimiento', 'Aviso al Ministerio Público': 'mp notificacion lesiones legal', 'Informe médico': 'seguro gastos', 'Presupuesto quirúrgico': 'cotizacion honorarios seguro', 'Trámites y reclamaciones': 'seguro reembolso', 'Cobros y recibos': 'honorarios pago dinero', 'Nota final de cobro': 'honorarios cuenta', 'Datos para factura': 'sat rfc fiscal' };
@@ -2276,6 +2278,7 @@ const FMT_TONO = { con: 'nota', est: 'lab', cx: 'postqx', hosp: 'indic', cons: '
 function fmtAbre(pid, f, listo) {
   if (f[0] === '@cob') { abrirCobros(pid, f[1]); return; }
   if (f[0] === '@hc') { verHC(pid); return; }
+  if (f[0] === '@seg') { verSeg(pid); return; }
   if (f[0] === '@cita') { abrirCita('quirofano', null, { pac: pid, _directo: true }); return; }
   abrirDoc(pid, f[0], fmtOpt(f), listo);
 }
@@ -2417,7 +2420,7 @@ function hjDots() {
 function hjResumen() {
   const p = H.pac, docs = (p.docs || []).filter(d => d.est !== 'anulado');
   const ult = docs.slice().sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora)).slice(0, 6);
-  $('#hjRes').innerHTML = `<div class="sub">Últimos documentos</div><div class="lastdocs">${ult.length ? ult.map(d => `<button class="it" data-abrirdoc="${d.id}"><b>${esc(tituloDoc(d))}${d.est === 'borrador' ? ' · BORRADOR' : ''}</b><small>${dmy(d.fecha)} ${esc(d.hora || '')}</small></button>`).join('') : '<p class="muted" style="font-size:13px">Todavía no hay documentos.</p>'}</div>`;
+  $('#hjRes').innerHTML = `<div class="sub">Últimos documentos</div><div class="lastdocs">${ult.length ? ult.map(d => `<button class="it" data-abrirdoc="${d.id}"><b>${esc(tituloDoc(d))}${d.est === 'borrador' ? ' · BORRADOR' : ''}</b><small>${dmy(d.fecha)} ${esc(d.hora || '')}</small></button>`).join('') : '<p class="muted" style="font-size:13px">Todavía no hay documentos.</p>'}</div>${p.id && (docs.length || p.seg || p.resIA) ? segFicha(p) : ''}`;
   const hc = docs.filter(d => d.tipo === 'hc' && vigente(d)).pop(); const u = $('#hjHcUlt'); if (u) u.textContent = hc ? 'Última HC archivada: ' + dmy(hc.fecha) : '';
 }
 document.addEventListener('click', e => { const b = e.target.closest('#hjRes [data-abrirdoc]'); if (b) abrirDoc(H.pac.id, null, { docId: b.dataset.abrirdoc }); });
@@ -4487,14 +4490,12 @@ function resInserta(txt, prot, labs) {
   const mete = (t, f, linea, asc, igual) => { const s = sc(t), p = parte(s); if (!igual(p.b)) { const i = p.b.findIndex(x => x.f && (asc ? x.f > f : x.f < f)); const k = { f, l: [linea] }; if (i < 0) p.b.push(k); else p.b.splice(i, 0, k); n++; } s.l = p.pre.concat(p.b.flatMap(x => x.l)); };
   const nom = l => norm(l.replace(/==\w\w:|==|\*\*/g, '').replace(/^\s*[-•*]\s*\d{2}\.\d{2}\.\d{2}\s*/, '').split(':')[0]);
   prot.forEach(e => { const cc = RES_COL[norm(e.tipo).toLowerCase()] || 'gr', T = norm(e.titulo); mete(RES_T[0], e.f, `- ==${cc}:**${dmy(e.f)} ${e.titulo}:**== ${e.texto}`, true, b => b.some(x => x.f === e.f && (() => { const a = nom(x.l[0]); return a === T || a.startsWith(T) || T.startsWith(a) && a.length > 2; })())); });
-  /* «Hb **9.1** CA 19-9 88» → [{ k, v, t }]; lo que no tenga forma de «abreviatura + número» queda en r para no perderlo */
-  const valores = t => { const l = [], r = String(t).replace(/(\*\*)?(CA ?19-9|CA ?15-3|CA ?125|[A-Za-zÁÉÍÓÚáéíóúñÑ][A-Za-zÁÉÍÓÚáéíóúñÑ0-9]*)(\*\*)?\s+(\*\*)?([<>]?\d[\d.,]*%?)(?![\d-])(\*\*)?/g, (m, a, k, b, c, v, d) => { v = v.replace(/[.,]+$/, ''); l.push({ k: norm(k), v, t: k + ' ' + (a || b || c || d ? '**' + v + '**' : v) }); return ' '; }); return { l, r: r.replace(/\*\*/g, '').replace(/^[\s,;.·|-]+|[\s,;.·|-]+$/g, '').replace(/\s+/g, ' ') }; };
-  const igualV = (a, b) => { const x = parseFloat(a.replace(/[<>,%]/g, '')), y = parseFloat(b.replace(/[<>,%]/g, '')), dec = z => (/\.(\d+)/.exec(z) || ['', ''])[1].length, k = Math.min(dec(a), dec(b)); return a === b || Math.abs(x - y) < Math.pow(10, -k) * .51 + 1e-9; };
+  /* v1.94 · el mismo lector que la tabla (labLee): entran estudios nuevos, nombres de varias palabras y resultados como «negativo» */
   labs.forEach(e => { let otra = null; mete(RES_T[1], e.f, `- ${dmy(e.f)} ${e.valores}`, false, b => { const ls = b.filter(x => x.f === e.f); if (!ls.length) return false;
     /* misma fecha: se completan los valores que faltaban; si un valor es distinto (otra toma del mismo día) va en su propio renglón */
-    const ya = ls.flatMap(y => valores(y.l.join(' ').replace(/^\s*[-•*]\s*[\d.]+/, '')).l), nv = valores(e.valores), falta = nv.l.filter(z => !ya.some(q => q.k === z.k)).map(z => z.t), dist = nv.l.filter(z => { const q = ya.filter(w => w.k === z.k); return q.length && !q.some(w => igualV(w.v, z.v)); }).map(z => z.t);
-    if (nv.r && !norm(ls.map(y => y.l.join(' ')).join(' ')).includes(norm(nv.r))) falta.push(nv.r);
-    if (falta.length) { ls[0].l[0] = ls[0].l[0].replace(/\s*$/, ' ') + falta.join(' '); n++; } if (dist.length) otra = dist.join(' '); return true; });
+    const lee = y => labLee(y.l.join(' ').replace(/^\s*[-•*]\s*\**[\d.]+\**/, '')), ya = ls.flatMap(y => lee(y).l), nv = labLee(e.valores), falta = nv.l.filter(z => !ya.some(q => q.k === z.k)), dist = nv.l.filter(z => { const q = ya.filter(w => w.k === z.k); return q.length && !q.some(w => labIgual(w.v, z.v)); });
+    const r2 = nv.r && !norm(ls.map(y => y.l.join(' ')).join(' ')).includes(norm(nv.r)) ? nv.r : '';
+    if (falta.length || r2) { const o = lee(ls[0]); ls[0].l = [`- ${dmy(e.f)} ` + labTxt(o.l.concat(falta), [o.r, r2].filter(Boolean).join(' '))]; n++; } if (dist.length) otra = labTxt(dist, ''); return true; });
     if (otra) mete(RES_T[1], e.f, `- ${dmy(e.f)} ${otra}`, false, () => false); });
   const out = sec.map(s => (s.t ? '**' + s.t + '**\n' : '') + s.l.join('\n').trim()).filter(x => x.trim()).join('\n\n'); return { txt: out, n };
 }
@@ -5526,7 +5527,7 @@ function iaContexto(pac, opt = {}) {
 }
 
 /* ---------- Resumen IA del paciente (formato del resumen de HJM) ---------- */
-const RES_REGLAS = 'Eres un asistente médico de cirugía (cirugía general, laparoscopia avanzada y oncología quirúrgica) que trabaja dentro del expediente clínico personal de un cirujano. Genera un RESUMEN CLÍNICO del paciente para pase de visita o entrega de guardia: conciso, clínico, directo, sin redacción ni contexto innecesario. No hay chat y no puedes preguntar nada; si un dato falta y no es deducible con certeza, omítelo sin marcador de relleno. Nunca inventes datos. Fechas DD.MM.AA. Hoy es {HOY}.\n\nGESTIÓN DE VACÍOS: (1) dato deducible del texto: dedúcelo y redáctalo de forma natural; (2) dato faltante sin sustento: omítelo, nunca escribas placeholders, guiones ni «pendiente»; (3) dato no aplicable (QT, RT o cirugía que nunca ocurrió): no lo menciones.\n\nCONTENIDO DE CADA SECCIÓN:\n1. ANTECEDENTES: «Sin antecedentes de importancia.» o solo los relevantes: [Patología] [tiempo] en tx con [tratamiento]. Nunca vacío.\n2. PADECIMIENTO ACTUAL: máximo 2-3 líneas: síntoma de debut → estudio que lo detectó → biopsia que confirmó el dx → envío o referencia. Nada más.\n3. MOMENTO ACTUAL: máximo 4-5 líneas: si está hospitalizado, por qué ingresó, qué ocurrió en este internamiento, cómo está y qué está pendiente; si es de consulta externa, en qué punto del tratamiento va y qué sigue.\n4. PROTOCOLO DIAGNÓSTICO Y TRATAMIENTO: una viñeta por evento, mezclando patología, procedimientos, tratamientos, estudios y valoraciones: «- **DD.MM.AA BIOPSIA [folio]:** resultado + IHQ clave», «- **DD.MM.AA TAC [REGIÓN]:** hallazgo», «- **DD.MM.AA [CIRUGÍA]:** procedimiento. H: hallazgos. S: sangrado», «- **DD.MM.AA QUIMIOTERAPIA TÉRMINO:** fármacos completos, n ciclos», «- **DD.MM.AA RADIOTERAPIA TÉRMINO:** dosis, sesiones, sitio», «- **DD.MM.AA [MARCADOR]:** valor», «- **DD.MM.AA VALORACIÓN POR [SERVICIO]:** conclusión en una línea». Solo imagen, endoscopia, PET, patología, marcadores y valoraciones; sin laboratorios generales. Solo conclusión y hallazgos relevantes. Fecha de cada viñeta = fecha del evento, nunca la de impresión. Una cirugía solo se escribe como realizada si hay nota postoperatoria o reporte que la respalde; lo programado, diferido o cancelado no se escribe.\n5. LABORATORIOS: una viñeta por fecha, una sola línea continua: «- DD.MM.AA valores», fecha sin negritas; **negritas** solo en abreviatura + valor fuera de rango. Si hay biometría va primero en este orden: Hb Hto Plt Leu Neu Linf. Luego: BT, BD, Alb, PT, CT, TRIG, Ca, Cl, K, Na, P, Mg, Cr, Glu, BUN, AU, TGO, TGP, FA, GGT, DHL, TP, INR, TTPa, Fib, Amilasa, Lipasa, AFP, ACE, CA 19-9, CA 15-3, CA 125 y otros con su abreviatura estándar. Abreviatura + número, sin unidades, sin rangos ni etiquetas de panel.\n\nTítulos y nombres de estudios, esquemas y procedimientos en MAYÚSCULAS. Nunca abrevies esquemas de QT. Sin redundancia entre secciones.\n\n';
+const RES_REGLAS = 'Eres un asistente médico de cirugía (cirugía general, laparoscopia avanzada y oncología quirúrgica) que trabaja dentro del expediente clínico personal de un cirujano. Genera un RESUMEN CLÍNICO del paciente para pase de visita o entrega de guardia: conciso, clínico, directo, sin redacción ni contexto innecesario. No hay chat y no puedes preguntar nada; si un dato falta y no es deducible con certeza, omítelo sin marcador de relleno. Nunca inventes datos. Fechas DD.MM.AA. Hoy es {HOY}.\n\nGESTIÓN DE VACÍOS: (1) dato deducible del texto: dedúcelo y redáctalo de forma natural; (2) dato faltante sin sustento: omítelo, nunca escribas placeholders, guiones ni «pendiente»; (3) dato no aplicable (QT, RT o cirugía que nunca ocurrió): no lo menciones.\n\nCONTENIDO DE CADA SECCIÓN:\n1. ANTECEDENTES: «Sin antecedentes de importancia.» o solo los relevantes: [Patología] [tiempo] en tx con [tratamiento]. Nunca vacío.\n2. PADECIMIENTO ACTUAL: máximo 2-3 líneas: síntoma de debut → estudio que lo detectó → biopsia que confirmó el dx → envío o referencia. Nada más.\n3. MOMENTO ACTUAL: máximo 4-5 líneas: si está hospitalizado, por qué ingresó, qué ocurrió en este internamiento, cómo está y qué está pendiente; si es de consulta externa, en qué punto del tratamiento va y qué sigue.\n4. PROTOCOLO DIAGNÓSTICO Y TRATAMIENTO: una viñeta por evento, mezclando patología, procedimientos, tratamientos, estudios y valoraciones: «- **DD.MM.AA BIOPSIA [folio]:** resultado + IHQ clave», «- **DD.MM.AA TAC [REGIÓN]:** hallazgo», «- **DD.MM.AA [CIRUGÍA]:** procedimiento. H: hallazgos. S: sangrado», «- **DD.MM.AA QUIMIOTERAPIA TÉRMINO:** fármacos completos, n ciclos», «- **DD.MM.AA RADIOTERAPIA TÉRMINO:** dosis, sesiones, sitio», «- **DD.MM.AA [MARCADOR]:** valor», «- **DD.MM.AA VALORACIÓN POR [SERVICIO]:** conclusión en una línea». Solo imagen, endoscopia, PET, patología, marcadores y valoraciones; sin laboratorios generales. Solo conclusión y hallazgos relevantes. Fecha de cada viñeta = fecha del evento, nunca la de impresión. Una cirugía solo se escribe como realizada si hay nota postoperatoria o reporte que la respalde; lo programado, diferido o cancelado no se escribe.\n5. LABORATORIOS: una viñeta por fecha, una sola línea continua: «- DD.MM.AA valores», fecha sin negritas; **negritas** solo en abreviatura + valor fuera de rango. Si hay biometría va primero en este orden: Hb Hto Plt Leu Neu Linf. Luego: BT, BD, Alb, PT, CT, TRIG, Ca, Cl, K, Na, P, Mg, Cr, Glu, BUN, AU, TGO, TGP, FA, GGT, DHL, TP, INR, TTPa, Fib, Amilasa, Lipasa, AFP, ACE, CA 19-9, CA 15-3, CA 125 y otros con su abreviatura estándar. Incluye TODOS los estudios del reporte aunque no estén en esta lista: si uno no tiene abreviatura conocida escribe su nombre corto (Dímero D 450, Procalcitonina 0.5, VIH negativo); nunca omitas uno por no saber abreviarlo. Nombre + número, o nombre + negativo/positivo, sin unidades, sin rangos ni etiquetas de panel.\n\nTítulos y nombres de estudios, esquemas y procedimientos en MAYÚSCULAS. Nunca abrevies esquemas de QT. Sin redundancia entre secciones.\n\n';
 const RES_FORMATO = 'FORMATO DE SALIDA (obligatorio, texto plano con **negritas** solo donde se indica):\n**ANTECEDENTES**\n[texto]\n\n**PADECIMIENTO ACTUAL**\n[texto]\n\n**MOMENTO ACTUAL**\n[texto]\n\n**PROTOCOLO DIAGNÓSTICO Y TRATAMIENTO**\n- **DD.MM.AA NOMBRE DEL ESTUDIO O EVENTO:** resto del texto sin negritas\n\n**LABORATORIOS**\n- DD.MM.AA Hb **9.1** Hto 35 Plt 180 ...\n\nORDEN: PROTOCOLO de la más antigua a la más reciente; LABORATORIOS de la más reciente a la más antigua. Una viñeta por línea, iniciando con «- ». Sin bloques de código, sin comentarios, sin encabezado con nombre ni edad.\n\nSUBRAYADO DE COLOR (marcado ==cc:texto==, cc: am amarillo, az azul, mo morado, na naranja, ve verde, gr gris, ro rojo, ca café): en PADECIMIENTO ACTUAL y MOMENTO ACTUAL subraya en amarillo (==am:...==) solo datos oncológicos o quirúrgicos clave en frases cortas (2 a 8 palabras). En PROTOCOLO subraya SOLO el título de cada viñeta: «- ==cc:**DD.MM.AA NOMBRE:**== texto». Color: cirugía az, quimioterapia mo, radioterapia na, biopsia o patología ve, endoscopia ro, imagen ca, marcador am, valoración gr. Nunca subrayes ANTECEDENTES ni LABORATORIOS. Conserva el subrayado que ya traiga el RESUMEN ACTUAL.\n\n';
 function iaMd(t) {
   const inl = s => esc(s).replace(/==(am|az|mo|na|ve|gr|ro|ca):([\s\S]+?)==/g, '<mark class="hl-$1">$2</mark>').replace(/\*\*([^*]+?)\*\*/g, '<b>$1</b>');
@@ -5559,7 +5560,7 @@ async function resumenIA(pid) {
     const r = pac.resIA || {};
     const dd = pac.datos || {}, hh = pac.hosp || {}, ui = ultIndic(pac);
     R.innerHTML = `<div class="dlg-h vh"><span class="vh-i">${gmIco()}</span><div class="t"><b class="vh-t">${esc(nombreDe(dd))}</b><small class="vh-s">${['Resumen', dd.fnac ? 'FN ' + dmy(dd.fnac) + ' (' + esc(edad(dd.fnac)) + ')' : '', hh.activo && hh.cama ? 'Cama ' + esc(hh.cama) : ''].filter(Boolean).join(' · ')}</small></div>
-      <div class="vh-a">${edit ? '' : `<button type="button" class="vb" data-r="files">${ic('arch')}<span>Archivos</span></button>${ui ? `<button type="button" class="vb" data-r="abx" title="Antibióticos y nutrición parenteral">${ABX_IC}<span>Antibióticos</span></button><button type="button" class="vb" data-r="ind" title="Últimas indicaciones: ${dmy(ui.fecha)} ${esc(ui.hora || '')}">${ic('indic')}<span>Indicaciones</span></button>` : ''}`}</div><button type="button" class="vh-x" data-r="x" aria-label="Cerrar">${VH_X}</button></div>
+      <div class="vh-a">${edit ? '' : `<button type="button" class="vb" data-r="files">${ic('arch')}<span>Archivos</span></button>${/LABORATORIOS\*\*\s*\n\s*[-•*]/.test(r.txt || '') ? `<button type="button" class="vb" data-r="labs" title="Laboratorios en tabla y gráfica">${ic('lab')}<span>Laboratorios</span></button>` : ''}${ui ? `<button type="button" class="vb" data-r="abx" title="Antibióticos y nutrición parenteral">${ABX_IC}<span>Antibióticos</span></button><button type="button" class="vb" data-r="ind" title="Últimas indicaciones: ${dmy(ui.fecha)} ${esc(ui.hora || '')}">${ic('indic')}<span>Indicaciones</span></button>` : ''}`}</div><button type="button" class="vh-x" data-r="x" aria-label="Cerrar">${VH_X}</button></div>
       <div class="dlg-b">${edit ? `<textarea class="res-ta" id="resTa">${esc(r.txt || '')}</textarea>` : r.txt ? `<div class="res-doc">${iaMd(r.txt)}</div><div class="res-meta">Actualizado ${new Date(r.ts).toLocaleString('es-MX')}${r.modelo ? ' · ' + esc(r.modelo) : ''}. Revísalo: la IA puede equivocarse.</div>`
         : `<div class="empty"><b>Aún no hay resumen</b>Toca «Generar con IA»: ${iaNom()} lo arma con la hoja de datos, las notas y los archivos transcritos del paciente (sin su nombre ni datos de contacto).</div>`}</div>
       <div class="dlg-f">${edit ? `<button class="btn" data-r="cancel">Cancelar</button><button class="btn pri" data-r="save">${ic('save')}Guardar</button>`
@@ -5576,6 +5577,7 @@ async function resumenIA(pid) {
     if (a === 'copy') { try { await navigator.clipboard.writeText(String(pac.resIA.txt).replace(/==(?:am|az|mo|na|ve|gr|ro|ca):([\s\S]+?)==/g, '$1').replace(/\*\*/g, '')); toast('Resumen copiado', 'ok'); } catch (_) { toast('No se pudo copiar', 'bad'); } return; }
     if (a === 'files') { d.close(); expArchivos(pac.id); return; }
     if (a === 'add') { agregarDirecto(pac.id, 'res'); return; }
+    if (a === 'labs') { verLabs(pac.id); return; }
     if (a === 'abx') { abxAbre(pac); return; }
     if (a === 'ind') { const u = ultIndic(pac); if (u) verDoc(pac, u); return; }
     if (a === 'gen') {
@@ -5585,7 +5587,7 @@ async function resumenIA(pid) {
         const actual = pac.resIA && pac.resIA.txt ? iaLimpia(pac.resIA.txt, iaQuitar(pac)) : '';
         const sistema = RES_REGLAS.replace('{HOY}', dmy(hoyISO())) + RES_FORMATO + 'TAREA: ' + (actual ? 'regenera el resumen completo integrando (1) RESUMEN ACTUAL, que manda sobre todo lo demás: conserva todas sus viñetas de PROTOCOLO y LABORATORIOS (corrige su formato, nunca las borres), une duplicados y reordénalas; y (2) EXPEDIENTE: agrega en su lugar cronológico lo nuevo, sin duplicar eventos de la misma fecha.' : 'genera el resumen a partir del EXPEDIENTE (JSON del paciente: hoja de datos, historia clínica, notas, indicaciones, nota postoperatoria, altas y transcripciones de archivos subidos).') + ' Responde solo con el resumen.';
         const r = await iaGemini({ pac, sistema, temp: 0.2, parts: [{ text: (actual ? 'RESUMEN ACTUAL:\n' + actual + '\n\n' : '') + 'EXPEDIENTE:\n' + iaContexto(pac) }] });
-        guardar(r.texto.replace(/^```\w*\s*|\s*```$/g, '').trim(), r.modelo); pinta(); toast('Resumen actualizado', 'ok');
+        guardar(labConserva(r.texto.replace(/^```\w*\s*|\s*```$/g, '').trim(), (pac.resIA || {}).txt), r.modelo); pinta(); toast('Resumen actualizado', 'ok');
       } catch (er) { toast(er.message, 'bad'); pinta(); }
     }
   };
@@ -9947,7 +9949,7 @@ dialog:focus{outline:none}
 #dlgVis .dlg-f{padding:9px 14px}#dlgVis .dlg-f .btn{height:36px;padding:0 12px;font-size:13px}
 @media (max-width:920px){
   dialog:is(#dlgVer,#dlgVis){width:100%;height:100dvh;margin:0;border-radius:0}
-  :is(#dlgVer,#dlgVis,#dlgRes) .vh.vh{flex-wrap:wrap;padding:calc(10px + env(safe-area-inset-top)) 10px 10px 14px}
+  :is(#dlgVer,#dlgVis,#dlgRes,#dlgLab,#dlgSeg) .vh.vh{flex-wrap:wrap;padding:calc(10px + env(safe-area-inset-top)) 10px 10px 14px}
   .vh .t{order:0}.vh .fsel{order:1}.vh .vh-x{order:2}
   .vh .vh-a{order:3;flex:1 0 100%;padding-right:4px}.vh .vh-a .vb{flex:1 1 0;min-width:0}
 }
@@ -10605,6 +10607,303 @@ const FARMA_UI = (function () {
   { const _f = folBorra; folBorra = function () { FARMA.olvida(); return _f.apply(this, arguments); }; }
   return { alHTML, avisos, lista, hcRev };
 })();
+</script>
+<style id="v194">
+dialog#dlgLab{width:min(1000px,calc(100% - 40px));max-width:none}
+#labRoot .lb-b{display:flex;flex-direction:column;gap:12px;background:#fff;min-height:0}
+.lb-g{flex:none;border:1px solid #DDE4EC;border-radius:14px;padding:12px 14px 8px}
+.lb-gh{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;color:#4B5B6E;font-size:13.5px}.lb-gh>b{font-size:16px;color:#142B4A}.lb-gh span b{color:#142B4A}
+.lb-sv{position:relative;max-width:600px;touch-action:pan-y}.lb-sv svg{display:block;width:100%;height:auto;overflow:visible}
+.lb-sv text{fill:#5E6B7C;font:500 17px/1 var(--sans)}.lb-sv .ul{fill:#142B4A;font-weight:700;font-size:20px}
+.lb-sv .gr{stroke:#E6EBF1;stroke-width:1}.lb-sv polyline{fill:none;stroke:#2E6FB5;stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+.lb-sv .pt{fill:#2E6FB5;stroke:#fff;stroke-width:2}.lb-sv .pt.b{fill:#B3261E}.lb-sv .pt.on{stroke:#142B4A}
+.lb-tip{position:absolute;pointer-events:none;padding:5px 9px;border-radius:8px;background:#142B4A;color:#fff;font:600 12.5px/1.2 var(--sans);white-space:nowrap}
+.lb-k{display:flex;align-items:center;gap:7px;color:#5E6B7C;font-size:12px}.lb-k i{width:8px;height:8px;background:#B3261E;transform:rotate(45deg)}
+.lb-n{margin:0;color:#5E6B7C;font-size:13px}
+.lb-t{flex:0 1 auto;min-height:220px;overflow:auto;border:1px solid #DDE4EC;border-radius:14px}
+.lb-t table{border-collapse:separate;border-spacing:0;font-size:14px;font-variant-numeric:tabular-nums}
+.lb-t th,.lb-t td{padding:0;border-bottom:1px solid #EAEFF4;text-align:right;white-space:nowrap}
+.lb-t thead th{position:sticky;top:0;z-index:2;padding:9px 12px;background:#F3F6FA;color:#33445A;font-size:13px;font-weight:600}
+.lb-t th:first-child{position:sticky;left:0;z-index:1;min-width:104px;max-width:150px;text-align:left;background:#fff;border-right:1px solid #DDE4EC}.lb-t thead th:first-child{z-index:3;background:#F3F6FA}
+.lb-t tbody th{vertical-align:middle}.lb-t tbody th button,.lb-t tbody th span{display:flex;align-items:center;box-sizing:border-box;width:100%;min-height:34px;padding:8px 12px;border:0;background:none;color:#142B4A;font:600 13.5px/1.3 var(--sans);text-align:left;white-space:normal;text-transform:none}
+.lb-t tbody th button{color:#1F5FAD;cursor:pointer;text-decoration:underline;text-decoration-color:#B9CDE5;text-underline-offset:3px}
+.lb-t tr.on th,.lb-t tr.on td{background:#EAF1FA}
+.lb-c{display:block;box-sizing:border-box;width:100%;min-width:82px;min-height:34px;padding:6px 12px;border:0;background:none;color:#26384D;font:500 14px/1.3 var(--sans);font-variant-numeric:tabular-nums;text-align:right;cursor:text}.lb-c.b{color:#B3261E;font-weight:700}.lb-c:hover{background:#F1F5FA}
+.lb-t td .lb-in{box-sizing:border-box;width:82px;height:34px;padding:4px 10px;border:2px solid #2E6FB5;border-radius:6px;background:#fff;font:600 14px/1 var(--sans);text-align:right}
+.lb-t tbody tr:last-child>*{border-bottom:0}.lb-o td{max-width:200px;vertical-align:top}.lb-o td span{display:block;padding:8px 12px;font-size:12.5px;color:#4B5B6E;white-space:normal;text-align:left}
+#labRoot .lb-f{display:flex;gap:8px}#labRoot .lb-f input{height:42px;box-sizing:border-box;min-width:0;padding:0 12px;border:1px solid #CFD8E3;border-radius:10px;background:#fff;font:500 15px/1 var(--sans);text-transform:none}#lbF{flex:0 0 104px}#lbV{flex:1 1 auto}
+@media (pointer:coarse){.lb-t tbody th button,.lb-t tbody th span,.lb-c{min-height:42px}.lb-t td .lb-in{height:42px;font-size:16px}#labRoot .lb-f input{font-size:16px}#lbF{flex-basis:112px}}
+@media (max-width:640px){dialog#dlgLab{width:100%}#labRoot .lb-f{flex-wrap:wrap}#lbF{order:1;flex:1 1 40%}#labRoot .lb-f .btn{order:2;flex:1 1 40%}#lbV{flex:1 1 100%}.lb-g{padding:10px}}
+@media (min-width:900px){#labRoot .lb-b{display:grid;grid-template-columns:minmax(0,1fr) 390px;align-items:start}.lb-t{order:-1;min-height:0;max-height:100%}#labRoot .lb-b>.empty{grid-column:1/-1}}
+.sg-h{display:flex;align-items:center;gap:12px;margin:0 0 8px;font:700 16px/1.25 var(--sans);color:#142B4A}.sg-add+.sg-h{margin-top:26px}.sg-h .lk{font-size:13.5px;min-height:32px}
+.sg-0,.sg-fu{margin:0 0 10px;color:#5E6B7C;font-size:13.5px;line-height:1.45}.sg-fu{margin:10px 0 0;font-size:12.5px}
+.sg-l{list-style:none;margin:0;padding:0;border:1px solid #DDE4EC;border-radius:14px;overflow:hidden;background:#fff}
+.sg-l li{display:flex;align-items:center;gap:12px;padding:10px 12px}.sg-l li+li{border-top:1px solid #EAEFF4}
+.sg-tx{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}.sg-tx b{font-size:14.5px;color:#142B4A}.sg-tx small{display:block;margin-top:2px;color:#5E6B7C;font-size:13px;line-height:1.4}
+.sg-e{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:99px;font:600 12px/1.3 var(--sans)}.sg-e.t{background:#FFF1CC;color:#6B4700}.sg-e.v{background:#FDECEA;color:#8C1D18}
+.sg-b{display:flex;flex:none;gap:6px}.sg-b .btn{height:38px;min-height:38px;padding:0 11px;font-size:13.5px}.sg-b .sg-i{width:38px;padding:0;justify-content:center}
+.sg-l .sg-ed{display:block;background:#F7F9FC}.sg-eb{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}.sg-ed .sg-eb .btn:first-child{margin-right:auto}
+.sg-add{display:flex;gap:8px;margin-top:10px}.sg-add input{flex:1 1 auto;min-width:0;height:42px;box-sizing:border-box;padding:0 12px;border:1px solid #CFD8E3;border-radius:10px;font:500 15px/1 var(--sans);text-transform:none}
+.sg-nv{padding:14px;border:1px solid #DDE4EC;border-radius:14px;background:#F7F9FC}
+.sg-ch{display:inline-flex;align-items:center;min-height:24px;padding:2px 9px;border:0;border-radius:99px;background:#FFF1CC;color:#6B4700;font:600 12px/1.25 var(--sans);text-align:left;cursor:pointer}
+.sg-fi{margin-top:10px}.sg-av{margin:6px 0 0;font-size:13px;color:#6B4700}
+@media (pointer:coarse){.sg-b .btn{height:42px;min-height:42px}.sg-b .sg-i{width:42px}.sg-add input{font-size:16px}.sg-ch{min-height:34px}}
+@media (max-width:640px){.sg-l li{flex-wrap:wrap}.sg-l li .sg-tx{flex-basis:100%}.sg-b{width:100%}.sg-b .btn:not(.sg-i){flex:1}}
+.sg-nv .grid,.sg-ed .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.sg-nv .f,.sg-ed .f{grid-column:auto}.sg-ed .f.s12{grid-column:1/-1}.sg-ed input,.sg-nv input,.sg-nv select{width:100%;box-sizing:border-box;text-transform:none}
+.sg-h .lk{border:0;background:none;padding:4px 6px;color:#1F5FAD;font:600 13.5px/1 var(--sans);text-decoration:underline;text-underline-offset:3px;cursor:pointer}@media (pointer:coarse){.sg-h .lk{min-height:40px}}
+#hjRes .lastdocs{max-height:118px}
+</style>
+<script id="v194js">
+/* v1.94 · laboratorios en tabla y gráfica, resultados pendientes y plan de seguimiento.
+   El texto de LABORATORIOS del resumen es la única fuente: la tabla lo lee y, al corregirla, lo vuelve a escribir. */
+const LAB_ORD = ['Hb', 'Hto', 'Plt', 'Leu', 'Neu', 'Linf', 'BT', 'BD', 'Alb', 'PT', 'CT', 'TRIG', 'Ca', 'Cl', 'K', 'Na', 'P', 'Mg', 'Cr', 'Glu', 'BUN', 'AU', 'TGO', 'TGP', 'FA', 'GGT', 'DHL', 'TP', 'INR', 'TTPa', 'Fib', 'Amilasa', 'Lipasa', 'AFP', 'ACE', 'CA 19-9', 'CA 15-3', 'CA 125'];
+const LAB_ALIAS = (() => {
+  const m = {}, k = t => norm(t).replace(/ /g, '');
+  const L = { Hb: 'hemoglobina hgb', Hto: 'hematocrito hct htc', Plt: 'plaquetas plaq plq', Leu: 'leucocitos leucos gb wbc', Neu: 'neutrofilos neut', Linf: 'linfocitos linfos', BT: 'bilirrubinatotal biltotal', BD: 'bilirrubinadirecta bildirecta', Alb: 'albumina', PT: 'proteinastotales', CT: 'colesteroltotal colesterol col', pH: 'ph', TRIG: 'trigliceridos tg', Ca: 'calcio', Cl: 'cloro', K: 'potasio', Na: 'sodio', P: 'fosforo', Mg: 'magnesio', Cr: 'creatinina creat crea', Glu: 'glucosa gluc', AU: 'acidourico', TGO: 'ast', TGP: 'alt', FA: 'fosfatasaalcalina', DHL: 'ldh', TP: 'tiempodeprotrombina', TTPa: 'ttp tpt tpta', Fib: 'fibrinogeno', Amilasa: 'amil', Lipasa: 'lip', AFP: 'alfafetoproteina', ACE: 'cea antigenocarcinoembrionario', 'CA 19-9': 'ca199', 'CA 15-3': 'ca153', 'CA 125': 'ca125', 'Dímero D': 'dimerod ddimero dd dimero', HbA1c: 'hba1c hemoglobinaglucosilada hemoglobinaglicada a1c', PCR: 'proteinacreactiva', PCT: 'procalcitonina', BI: 'bilirrubinaindirecta', B12: 'vitaminab12 vitb12', 'Vit D': 'vitaminad vitd 25ohvitaminad', T4L: 't4libre', T3L: 't3libre', 'Anti-Tg': 'antitg antitiroglobulina', Tiroglobulina: 'tirog', Urea: 'urea', Fe: 'hierro hierroserico' };
+  LAB_ORD.forEach(n => { m[k(n)] = n; }); Object.entries(L).forEach(([n, s]) => { m[k(n)] = n; s.split(' ').forEach(x => { m[k(x)] = n; }); }); return m;
+})();
+const labK = n => norm(n).replace(/ /g, '');
+P.ok = P.ok || '<path d="M20 6 9 17l-5-5"/>';
+const labNom = n => n === 'Tg' ? 'Tiroglobulina' : LAB_ALIAS[labK(n)] || String(n).replace(/^[a-záéíóúñ]/, c => c.toUpperCase());
+/* «Hb **9.1** CA 19-9 88 Dímero D 450 VIH negativo» → { l: [{ k, n, v, b }], r }. El nombre son las palabras que hay antes del valor, así un estudio nuevo entra solo; lo que no se entienda queda en r, nunca se pierde */
+const LAB_NUM = /^[<>≤≥]{0,2}[+-]?\d[\d.,]*(?:[/:]\d[\d.,]*)?%?\+*$/, LAB_UNI = /^(?:%|[mµuµnp]?g\/(?:dL|mL|L)|mg|g|U\/m?L|[mµuk]?UI?\/m?L|IU\/mL|mmol\/L|[mµu]?mol\/L|mEq\/L|seg\.?|s|UFC\S*|fL|pg|mil|miles|mm\/h|mmHg|cel\/.*|x?10\S*\/\S+|K\/\S+|M\/\S+|\/(?:mm3|µL|uL|campo))[,;.]*$/i, LAB_CUAL = /^(?:negativ[oa]s?|positiv[oa]s?|reactiv[oa]|normal(?:es)?|ausentes?|presentes?|trazas|indetectable|detectado|detectada|escas[oa]s|abundantes)$/i;
+function labLee(txt) {
+  let on = false; const T = [], l = []; let nom = [], ult = null; const r = [];
+  String(txt || '').replace(/==\w\w:|==/g, '').replace(/([A-Za-zÀ-ÿ)0-9])\s*=\s*/g, '$1 ').replace(/([A-Za-zÀ-ÿ)]|\d(?=:\s))\s*:\s*/g, '$1 ').replace(/([<>≤≥])\s+(?=\d)/g, '$1').split(/\s+/).forEach(w => {
+    let b = on, s = ''; w.split(/(\*\*)/).forEach(x => { if (x === '**') { on = !on; b = b || on; } else s += x; }); if (s) T.push({ s, b }); });
+  const suelta = () => { if (nom.length) r.push(nom.map(x => x.s).join(' ')); nom = []; };
+  for (let i = 0; i < T.length; i++) {
+    const t = T[i]; let s = t.s;
+    if (/^[(\[]/.test(s)) { const p = []; for (; i < T.length; i++) { p.push(T[i].s); if (/[)\]][.,;]*$/.test(T[i].s)) break; } const x = p.join(' '); if (nom.length) nom.push({ s: x, b: t.b }); else if (!/^\(?[\[(]?\s*[\d.,<>]+\s*[-–a]\s*[\d.,]+/.test(x)) r.push(x); continue; }
+    const fin = /[.,;·|]+$/.test(s); s = s.replace(/[.,;·|]+$/, ''); if (!s || /^[-–—•]$/.test(s)) { if (!s && fin) suelta(); continue; }
+    if (!nom.length && ult && LAB_UNI.test(s)) { continue; }
+    const sig = T[i + 1] && T[i + 1].s.replace(/[.,;·|]+$/, ''), cu = nom.length === 1 && /^CA$/.test(nom[0].s);
+    if (cu && /^(?:125|19-9|15-3|72-4|27-29|19\.9|15\.3|72\.4)$/.test(s) && sig && (LAB_NUM.test(sig) || LAB_CUAL.test(sig))) { nom.push({ s: s.replace('.', '-'), b: t.b }); continue; }
+    let v = LAB_NUM.test(s) ? s : LAB_CUAL.test(s) ? s.toLowerCase() : '';
+    if (!v && /^no$/i.test(s) && sig && LAB_CUAL.test(sig)) { v = 'no ' + sig.toLowerCase(); i++; }
+    if (v && nom.length) {
+      if (cu && v === '125') { r.push('CA 125'); nom = []; ult = null; continue; }
+      const n = nom.map(x => x.s).join(' ');
+      if (nom.length > 5 || n.length > 42 || /^(?:a|de|del|con|para|por|sin|en|y|se|al|la|el|los|las|ver|hora)\b/i.test(n)) { nom.push({ s: v }); suelta(); ult = null; }
+      else { ult = { k: labK(labNom(n)), n: labNom(n), v, b: t.b || nom.some(x => x.b) || T[i].b }; l.push(ult); nom = []; }
+      continue;
+    }
+    if (v) { r.push(v); ult = null; continue; }
+    nom.push({ s, b: t.b }); if (fin && !/^[A-Za-z]{1,2}\.$/.test(t.s)) suelta();
+  }
+  suelta(); return { l, r: r.join(' ').trim() };
+}
+const labIgual = (a, b) => { if (norm(a) === norm(b) && a.replace(/[^<>]/g, '') === b.replace(/[^<>]/g, '')) return true; const f = z => parseFloat(labN(z)), x = f(a), y = f(b); if (isNaN(x) || isNaN(y)) return false; const dec = z => (/\.(\d+)/.exec(labN(z)) || ['', ''])[1].length, k = Math.min(dec(a), dec(b)); return Math.abs(x - y) < Math.pow(10, -k) * .51 + 1e-9; };
+const labN = z => String(z).replace(/[<>≤≥%+]/g, '').replace(/,(?=\d{3}(?:\D|$))/g, '').replace(',', '.');
+const labPos = n => { const i = LAB_ORD.indexOf(n); return i < 0 ? 999 : i; };
+const labTxt = (l, r) => l.map((x, i) => [x, i]).sort((a, b) => labPos(a[0].n) - labPos(b[0].n) || a[1] - b[1]).map(([x]) => x.n + ' ' + (x.b ? '**' + x.v + '**' : x.v)).join(' ') + (r ? (l.length ? ' ' : '') + r : '');
+/* Renglones de LABORATORIOS del resumen: [{ i, f, l, r }], i = lugar del renglón en su apartado */
+function labFilas(txt) {
+  const s = resBloques(txt).find(x => norm(x.t) === 'LABORATORIOS'), F = []; if (!s) return F;
+  s.l.forEach((l, i) => { const m = /^\s*[-•*]\s+\**(\d{2}\.\d{2}\.\d{2})\**:?\s*(.*)$/.exec(l); if (m) F.push(Object.assign({ i, n: 1, f: parseDMY(m[1]) || '' }, { t: m[2] })); else if (F.length && l.trim()) { const u = F[F.length - 1]; u.t += ' ' + l.trim(); u.n = i - u.i + 1; } });
+  return F.map(x => Object.assign(x, labLee(x.t)));
+}
+function labPon(txt, fila, l, r) {
+  const sec = resBloques(txt), s = sec.find(x => norm(x.t) === 'LABORATORIOS'), t = labTxt(l, r);
+  s.l.splice(fila.i, fila.n, ...(t ? [`- ${dmy(fila.f)} ${t}`] : []));
+  return sec.map(x => (x.t ? '**' + x.t + '**\n' : '') + x.l.join('\n').trim()).filter(x => x.trim()).join('\n\n');
+}
+/* Lo que la IA deje fuera al rehacer el resumen se vuelve a poner */
+const labConserva = (nuevo, antes) => { const L = labFilas(antes).filter(x => x.f).map(x => ({ f: x.f, valores: x.t })); return L.length ? resInserta(nuevo, [], L).txt : nuevo; };
+
+const ventana = (id, root) => { let d = $('#' + id); if (!d) { d = document.createElement('dialog'); d.id = id; d.innerHTML = `<div class="dlg" id="${root}"></div>`; document.body.appendChild(d); } return d; };
+const LB = { pid: '', sel: '', al: '' };
+const lbPac = () => PAC.get(LB.pid).pac, lbTxt = () => String((lbPac().resIA || {}).txt || '');
+function lbGuarda(txt) {
+  mutarPac(LB.pid, p => { p.resIA = Object.assign({ modelo: '', h: 'agregado' }, p.resIA, { txt, ts: Date.now() }); }, { accion: 'laboratorios' }, lbPac());
+  if (RES_VIVO.pid === LB.pid && RES_VIVO.aplica) RES_VIVO.aplica();
+}
+async function verLabs(pid) {
+  if (!esMedico()) return; try { cargando(true, 'Abriendo…'); await leerPac(pid); } catch (e) { toast(e.message, 'bad'); return; } finally { cargando(false); }
+  LB.pid = pid; LB.sel = ''; const d = ventana('dlgLab', 'labRoot'), R = $('#labRoot');
+  R.onclick = lbClic; R.onkeydown = e => { if (e.target.matches('#lbV')) { if (e.key === 'Enter') { e.preventDefault(); lbSuma(); } } else if (e.target.matches('.lb-in')) { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); e.target.dataset.no = 1; e.target.blur(); } } };
+  lbPinta(); openDlg(d);
+}
+function lbDatos() {
+  const F = labFilas(lbTxt()).filter(x => x.f).sort((a, b) => b.f.localeCompare(a.f) || a.i - b.i), C = new Map();
+  F.forEach(x => x.l.forEach(y => { if (!C.has(y.k)) C.set(y.k, y.n); }));
+  const K = [...C].map((x, i) => [x, i]).sort((a, b) => labPos(a[0][1]) - labPos(b[0][1]) || a[1] - b[1]).map(x => x[0]);
+  return { F, K };
+}
+const lbSerie = (F, k) => F.slice().reverse().flatMap(x => x.l.filter(y => y.k === k).map(y => ({ f: x.f, v: y.v, b: y.b, y: parseFloat(labN(y.v)) }))).filter(p => !isNaN(p.y) && !/[/:]/.test(p.v));
+function lbPinta() {
+  const { F, K } = lbDatos(), con = K.filter(([k]) => lbSerie(F, k).length > 1).map(x => x[0]);
+  if (!K.some(x => x[0] === LB.sel)) LB.sel = ['ACE', 'CA199', 'CA125', 'AFP'].find(k => con.includes(k)) || con[0] || '';
+  const sc = $('#labRoot .lb-t'), sx = sc ? [sc.scrollLeft, sc.scrollTop] : [0, 0], dd = lbPac().datos;
+  const cel = (x, k) => { const L = x.l.filter(y => y.k === k); return `<td><button type="button" class="lb-c${L.some(y => y.b) ? ' b' : ''}" data-i="${x.i}" data-k="${k}" aria-label="${L.length ? '' : 'Sin valor, tocar para escribir'}">${L.length ? L.map(y => esc(y.v)).join(' / ') : ''}</button></td>`; };
+  $('#labRoot').innerHTML = `<div class="dlg-h vh"><div class="t"><b class="vh-t">Laboratorios</b><small class="vh-s">${esc(nombreDe(dd))}</small></div><div class="vh-a">${F.length ? `<button type="button" class="vb" data-lb="copia">${ic('copy')}<span>Copiar texto</span></button>` : ''}<button type="button" class="vb" data-lb="sube">${ic('clip')}<span>Subir estudio</span></button></div><button type="button" class="vh-x" data-lb="x" aria-label="Cerrar">${VH_X}</button></div>
+  <div class="dlg-b lb-b">${K.length ? `<div class="lb-g" id="lbG">${lbGraf(F, K)}</div>
+    <div class="lb-t"><table><thead><tr><th scope="col">Estudio</th>${F.map(x => `<th scope="col">${dmy(x.f)}</th>`).join('')}</tr></thead>
+    <tbody>${K.map(([k, n]) => `<tr${k === LB.sel ? ' class="on"' : ''}><th scope="row">${con.includes(k) ? `<button type="button" data-lbs="${k}" title="Ver gráfica">${esc(n)}</button>` : `<span>${esc(n)}</span>`}</th>${F.map(x => cel(x, k)).join('')}</tr>`).join('')}
+    ${F.some(x => x.r) ? `<tr class="lb-o"><th scope="row"><span>Otros</span></th>${F.map(x => `<td><span>${esc(x.r.replace(/\*\*/g, ''))}</span></td>`).join('')}</tr>` : ''}</tbody></table></div>` : '<div class="empty"><b>Aún no hay laboratorios</b>Sube el estudio y se agrega solo, o escríbelo aquí abajo.</div>'}</div>
+  <div class="dlg-f lb-f"><input id="lbF" inputmode="numeric" maxlength="10" value="${dmy(hoyISO())}" aria-label="Fecha"><input id="lbV" placeholder="Hb 10.2 Hto 31 Dímero D 450" aria-label="Estudios y valores" autocomplete="off"><button type="button" class="btn pri" data-lb="suma">${ic('plus')}Agregar</button></div>`;
+  const s2 = $('#labRoot .lb-t'); if (s2) { s2.scrollLeft = sx[0]; s2.scrollTop = sx[1]; }
+  lbPunta();
+}
+function lbGraf(F, K) {
+  const n = (K.find(x => x[0] === LB.sel) || [])[1], P = LB.sel ? lbSerie(F, LB.sel) : []; if (P.length < 2) return '<p class="lb-n">La gráfica aparece cuando un estudio tiene dos o más fechas.</p>';
+  const W = 640, H = 260, L = 58, R = 62, T = 22, B = 34, t = P.map(p => new Date(p.f + 'T12:00').getTime()), t0 = Math.min(...t), t1 = Math.max(...t);
+  let lo = Math.min(...P.map(p => p.y)), hi = Math.max(...P.map(p => p.y)); const g = (hi - lo) || Math.abs(hi) || 1, paso = [1, 2, 2.5, 5, 10].map(z => z * Math.pow(10, Math.floor(Math.log10(g / 2)))).find(z => g / z <= 3) || g; const pos = lo >= 0; lo = Math.floor((lo - g * .08) / paso) * paso; if (pos && lo < 0) lo = 0; hi = Math.ceil((hi + g * .08) / paso) * paso;
+  const X = z => t1 === t0 ? (L + W - R) / 2 : L + (z - t0) / (t1 - t0) * (W - L - R), Y = v => T + (hi - v) / (hi - lo) * (H - T - B), q = []; for (let v = lo; v <= hi + paso / 2; v += paso) q.push(+v.toPrecision(8));
+  const pts = P.map((p, i) => [X(t[i]), Y(p.y)]); let ux = -99; const fs = P.map((p, i) => { const fin = i === P.length - 1, x = pts[i][0]; if (!fin && (x - ux < 92 || X(t1) - x < 92)) return ''; ux = x; return `<text x="${x}" y="${H - 7}" text-anchor="middle">${dmy(p.f)}</text>`; }).join('');
+  const u = P[P.length - 1], a = P[P.length - 2], df = u.y - a.y;
+  return `<div class="lb-gh"><b>${esc(n)}</b><span>Último <b>${esc(u.v)}</b> el ${dmy(u.f)}${df ? `, ${df > 0 ? 'subió' : 'bajó'} ${+Math.abs(df).toPrecision(3)} desde el ${dmy(a.f)}` : ', sin cambio'}</span></div>
+  <div class="lb-sv"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfica de ${esc(n)}, ${P.length} fechas">${q.map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="gr"/><text x="${L - 8}" y="${Y(v) + 6}" text-anchor="end">${v}</text>`).join('')}${fs}
+  <polyline points="${pts.map(p => p.map(z => z.toFixed(1)).join()).join(' ')}"/>${pts.map((p, i) => P[i].b ? `<path class="pt b" d="M${p[0]} ${p[1] - 8.5}l8.5 8.5-8.5 8.5-8.5-8.5z"/>` : `<circle class="pt" cx="${p[0]}" cy="${p[1]}" r="6"/>`).join('')}
+  <text class="ul" x="${pts[pts.length - 1][0] + 12}" y="${pts[pts.length - 1][1] + 6}">${esc(u.v)}</text></svg><div class="lb-tip" hidden></div></div>${P.some(p => p.b) ? '<small class="lb-k"><i></i>Fuera de rango</small>' : ''}`;
+}
+function lbPunta() {
+  const c = $('#lbG .lb-sv'); if (!c) return; const P = lbSerie(lbDatos().F, LB.sel), tip = c.querySelector('.lb-tip'), pt = [...c.querySelectorAll('.pt')];
+  const mov = e => { const q = pt.map(x => { const b = x.getBoundingClientRect(); return b.left + b.width / 2; }); let m = 0; q.forEach((x, i) => { if (Math.abs(x - e.clientX) < Math.abs(q[m] - e.clientX)) m = i; }); const r = c.getBoundingClientRect(), b = pt[m].getBoundingClientRect(); tip.textContent = `${P[m].v}${P[m].b ? ' fuera de rango' : ''} · ${dmy(P[m].f)}`; tip.hidden = false; const w = tip.offsetWidth; tip.style.left = Math.max(0, Math.min(r.width - w, q[m] - r.left - w / 2)) + 'px'; tip.style.top = Math.max(0, b.top - r.top - 32) + 'px'; pt.forEach((x, i) => x.classList.toggle('on', i === m)); };
+  c.onpointermove = c.onpointerdown = mov; c.onpointerleave = e => { if (e.pointerType === 'touch') return; tip.hidden = true; pt.forEach(x => x.classList.remove('on')); };
+}
+function lbSuma() {
+  const f = parseDMY($('#lbF').value), v = $('#lbV').value.trim(); if (!f) { toast('Fecha no válida (DD.MM.AA)', 'warn'); $('#lbF').focus(); return; } if (f > hoyISO()) { toast('La fecha es posterior a hoy', 'warn'); $('#lbF').focus(); return; } if (!v) { $('#lbV').focus(); return; }
+  const z = labLee(v); if (!z.l.length) { toast('Escribe el estudio y su valor, por ejemplo: Hb 10.2', 'warn'); return; }
+  const a = lbTxt(), q = resInserta(a, [], [{ f, valores: labTxt(z.l, z.r) }]); if (!q.n) { toast('Esos valores ya estaban', 'ok'); return; }
+  lbGuarda(q.txt); lbPinta(); $('#lbF').value = dmy(f); toast('Agregado a la tabla y al resumen', 'ok', { ms: 5000, actions: [{ label: 'Deshacer', fn: () => { lbGuarda(a); lbPinta(); } }] });
+}
+function lbEdita(b) {
+  const k = b.dataset.k, i = +b.dataset.i, x = lbDatos().F.find(y => y.i === i), ya = x.l.filter(y => y.k === k); if (ya.length > 1) { toast('Ese día hay dos valores en el mismo renglón: corrígelo en el texto del resumen', 'warn'); return; }
+  const v0 = ya[0] ? ya[0].v + (ya[0].b ? '*' : '') : '', inp = document.createElement('input'); inp.className = 'lb-in'; inp.value = v0; inp.title = 'Un * al final lo marca fuera de rango'; inp.setAttribute('aria-label', 'Valor; un * al final lo marca fuera de rango');
+  b.replaceWith(inp); inp.focus(); inp.select();
+  inp.onblur = () => {
+    let v = inp.value.trim(); const fu = v.endsWith('*'); v = v.replace(/\*+$/, '').trim(); if (inp.dataset.no || v + (fu ? '*' : '') === v0) { lbPinta(); return; }
+    const n = (lbDatos().K.find(y => y[0] === k) || [])[1]; if (v) { const p = labLee(n + ' ' + v); if (p.l.length !== 1 || p.r) { toast('Escribe un número o negativo/positivo', 'warn'); lbPinta(); return; } v = p.l[0].v; }
+    const a = lbTxt(), l = ya[0] ? x.l.flatMap(y => y.k !== k ? [y] : v ? [Object.assign({}, y, { v, b: fu })] : []) : x.l.concat({ k, n, v, b: fu });
+    lbGuarda(labPon(a, x, l, x.r)); lbPinta(); toast(v ? 'Valor corregido' : 'Valor borrado', 'ok', { ms: 5000, actions: [{ label: 'Deshacer', fn: () => { lbGuarda(a); lbPinta(); } }] });
+  };
+}
+async function lbClic(e) {
+  const c = e.target.closest('.lb-c'); if (c) { lbEdita(c); return; }
+  const s = e.target.closest('[data-lbs]'); if (s) { LB.sel = s.dataset.lbs; lbPinta(); $('#labRoot .lb-b').scrollTop = 0; return; }
+  const b = e.target.closest('[data-lb]'); if (!b) return; const a = b.dataset.lb;
+  if (a === 'x') $('#dlgLab').close(); else if (a === 'suma') lbSuma(); else if (a === 'sube') agregarDirecto(LB.pid, 'res');
+  else if (a === 'copia') { try { await navigator.clipboard.writeText(labFilas(lbTxt()).map(x => dmy(x.f) + ' ' + labTxt(x.l, x.r).replace(/\*\*/g, '')).join('\n')); toast('Laboratorios copiados como texto', 'ok'); } catch (_) { toast('No se pudo copiar', 'bad'); } }
+}
+
+/* ---------- Resultados pendientes y plan de seguimiento ---------- */
+/* Cada renglón: [qué, detector, [[hasta el mes, cada mín, cada máx]…], formato]. Intervalos de guías publicadas; siempre se pueden cambiar */
+const SG_C = ['Consulta y exploración', 'con'], V35 = [[24, 3, 6], [60, 6, 12]], V33 = [[36, 3, 6], [72, 6, 12], [999, 12, 12]];
+const SG_TAP = 'TC de tórax, abdomen y pelvis', SG_COL = [[12, 12, 12], [48, 36, 36], [999, 60, 60]];
+const SEG_PLAN = [
+  ['colon', 'Colon', /COLON|SIGMOID|CIEGO|COLORRECT/, 'NCCN, etapas II a III', [[...SG_C, [[24, 3, 6], [60, 6, 6]]], ['ACE', 'ACE', [[24, 3, 6], [60, 6, 6]], 'lab'], [SG_TAP, 'tc', [[60, 6, 12]], 'gab'], ['Colonoscopia', 'colo', SG_COL, 'gab']]],
+  ['recto', 'Recto', /RECTO|RECTAL/, 'NCCN, etapas II a III', [[...SG_C, [[24, 3, 6], [60, 6, 6]]], ['ACE', 'ACE', [[24, 3, 6], [60, 6, 6]], 'lab'], [SG_TAP, 'tc', [[60, 6, 12]], 'gab'], ['Colonoscopia', 'colo', SG_COL, 'gab']]],
+  ['rectol', 'Recto, resección local', /$^/, 'NCCN, resección transanal', [[...SG_C, [[24, 3, 6], [60, 6, 6]]], ['ACE', 'ACE', [[24, 3, 6], [60, 6, 6]], 'lab'], ['Rectoscopia con ultrasonido o RM', 'recs', [[60, 3, 6]], 'gab'], [SG_TAP, 'tc', [[60, 6, 12]], 'gab'], ['Colonoscopia', 'colo', SG_COL, 'gab']]],
+  ['gastrico', 'Estómago', /GASTRIC|ESTOMAGO|CARDIAS/, 'NCCN, etapas II a III. El intervalo de nutrición es una sugerencia: la guía no lo fija', [[...SG_C, V35], [SG_TAP, 'tc', [[24, 6, 6], [60, 12, 12]], 'gab'], ['Nutrición: BH, hierro, ferritina, B12 y vitamina D', 'B12', [[999, 6, 12]], 'lab']]],
+  ['pancreas', 'Páncreas', /PANCREA|AMPULA|PERIAMPULAR/, 'NCCN', [[...SG_C, V35], ['CA 19-9', 'CA199', V35, 'lab'], [SG_TAP, 'tc', V35, 'gab']]],
+  ['higado', 'Hígado', /HEPATOCARC|HEPATOCEL|HIGADO|HEPATIC/, 'NCCN, tras resección', [[...SG_C, V35], ['AFP', 'AFP', V35, 'lab'], ['TC o RM de hígado con contraste', 'tc', V35, 'gab']]],
+  ['mama', 'Mama', /MAMA\b|MAMARI/, 'ASCO 2026, riesgo intermedio. Sin marcadores ni imagen de rutina si no hay síntomas', [[...SG_C, [[120, 6, 12]]], ['Mastografía', 'masto', [[120, 12, 12]], 'gab']]],
+  ['tiroides', 'Tiroides diferenciado', /TIROID/, 'ATA', [[...SG_C, [[999, 6, 12]]], ['Tiroglobulina, anti-Tg y TSH', 'TIROGLOBULINA', [[999, 6, 12]], 'lab'], ['Ultrasonido de cuello', 'usc', [[999, 6, 12]], 'gab']]],
+  ['ovario', 'Ovario', /OVARI/, 'SGO. CA 125 es opcional', [[...SG_C, [[24, 3, 3], [36, 4, 6], [60, 6, 6], [999, 12, 12]]], ['CA 125', 'CA125', [[24, 3, 3], [36, 4, 6], [60, 6, 6], [999, 12, 12]], 'lab']]],
+  ['endometrio', 'Endometrio', /ENDOMETRI/, 'SGO, riesgo intermedio y alto', [[...SG_C, [[12, 3, 3], [24, 3, 6], [60, 6, 6], [999, 12, 12]]]]],
+  ['cervix', 'Cérvix', /CERVICOUT|CERVIX|CUELLO UTERIN|CACU/, 'SGO', [[...SG_C, [[24, 3, 6], [60, 6, 12], [999, 12, 12]]], ['Citología', 'cito', [[999, 12, 12]], 'gab']]],
+  ['gist', 'GIST', /\bGIST\b|ESTROMA/, 'Riesgo intermedio y alto, consenso publicado', [[...SG_C, V33], ['TC de abdomen y pelvis con contraste', 'tc', V33, 'gab']]],
+  ['sarcoma', 'Sarcoma retroperitoneal', /SARCOMA|RETROPERITON/, 'Consenso publicado, grado 2 a 3', [[...SG_C, V33], ['TC de abdomen y pelvis con contraste', 'tc', V33, 'gab'], ['Radiografía o TC de tórax', 'torax', V33, 'gab']]],
+  ['mel1', 'Melanoma I a IIA', /MELANOMA/, 'NCCN', [['Exploración de piel y ganglios', 'con', [[60, 6, 12], [999, 12, 12]]]]],
+  ['mel2', 'Melanoma IIB a IV', /$^/, 'NCCN', [['Exploración de piel y ganglios', 'con', [[24, 3, 6], [60, 3, 12], [999, 12, 12]]], ['Imagen de extensión (TC o PET-CT)', 'tc', [[24, 3, 12], [60, 6, 12]], 'gab']]],
+  ['libre', 'Plan en blanco', /$^/, '', [[...SG_C, [[999, 6, 6]]]]]
+];
+const SG_RX = { tc: /\b(TC|TAC|TOMOGRAF|PET|RM|RESONANCIA)/, colo: /COLONOSC/, recs: /RECTOSC|RECTOSIGMOID|USER|ULTRASONIDO ENDORRECTAL/, masto: /MASTOGRA|MAMOGRA/, usc: /(ULTRASON|USG|ECO).*(CUELLO|TIROID)|(CUELLO|TIROID).*(ULTRASON|USG)/, cito: /CITOLOG|PAPANIC/, torax: /TORAX|TELE DE/ };
+const masMes = (iso, n) => { const [y, m, d] = iso.split('-').map(Number), t = new Date(y, m - 1 + n, 1, 12), u = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(); t.setDate(Math.min(d, u)); return isoOf(t); };
+const mesEntre = (a, b) => { const x = a.split('-').map(Number), y = b.split('-').map(Number); return (y[0] - x[0]) * 12 + y[1] - x[1] + (y[2] - x[2]) / 31; };
+const segVivos = p => Object.entries(p.segr || {}).filter(x => x[1] && !x[1].can).sort((a, b) => (a[1].o || 0) - (b[1].o || 0));
+const finado = p => (p.docs || []).some(d => d.tipo === 'nota' && d.sub === 'defuncion' && vigente(d));
+/* Última vez que se hizo: lo que el expediente ya sabe (notas, laboratorios, archivos y resumen) o la fecha puesta a mano, lo más reciente */
+function segUlt(p, r, C) {
+  let u = r.u || ''; const k = r.k, hoy = hoyISO(), pon = f => { if (f && f <= hoy && f > u) u = f; }; if (!k) return u;
+  if (k === 'con') { (p.docs || []).forEach(d => { if (d.tipo === 'nota' && d.amb !== 'hosp' && vigente(d) && /^(cons1|cons2|interc|)$/.test(d.sub || '')) pon(d.fecha); }); return u; }
+  const rx = SG_RX[k]; if (!rx) { C.F.forEach(x => { if (x.l.some(y => y.k === k)) pon(x.f); }); return u; }
+  C.E.forEach(([f, t]) => { if (rx.test(t)) pon(f); }); return u;
+}
+function segCtx(p) {
+  const txt = (p.resIA || {}).txt || '', E = [], s = resBloques(txt).find(x => norm(x.t) === norm(RES_T[0]));
+  (p.archivos || []).forEach(a => { if (!a.borrado && /^(img|endo|pat)$/.test(a.cat)) E.push([a.fecha || '', norm((a.desc || '') + ' ' + (a.nombre || '').replace(/_/g, ' '))]); });
+  if (s) s.l.forEach(l => { const m = /(\d{2}\.\d{2}\.\d{2})\s+([^:]+)/.exec(l.replace(/==\w\w:|==|\*\*/g, '')); if (m) E.push([parseDMY(m[1]) || '', norm(m[2])]); });
+  return { F: labFilas(txt), E };
+}
+function segEstado(p, r, C) {
+  const ini = r.ini || (p.seg || {}).ini || hoyISO(), u0 = segUlt(p, r, C), u = u0 >= ini ? u0 : '', base = u || ini, ya = mesEntre(ini, base) + (u ? 2 : 0), f = (r.f || []).find(x => x[0] > ya);
+  if (!f) return { u: u0, fin: 1 };
+  const de = masMes(base, f[1]), a = masMes(base, f[2]), hoy = hoyISO(); return { u: u0, f, de, a, e: hoy > a ? 2 : hoy >= de ? 1 : 0 };
+}
+/* Estudios pedidos en los últimos 6 meses que aún no tienen resultado en el expediente */
+function resPend(p) {
+  if (finado(p)) return []; const lim = masMes(hoyISO(), -6), M = p.pr || {}, A = (p.archivos || []).filter(a => !a.borrado), F = labFilas((p.resIA || {}).txt), T = { lab: ['lab'], gab: ['img', 'endo'], pat: ['pat'] };
+  const l = (p.docs || []).filter(d => (d.tipo === 'lab' || d.tipo === 'gab') && vigente(d) && d.fecha >= lim && !(M[d.id] || {}).ok).filter(d => { const k = d.tipo === 'lab' ? 'lab' : esPat(d) ? 'pat' : 'gab'; return !A.some(a => T[k].includes(a.cat) && (a.fecha || '') >= d.fecha) && !(k === 'lab' && F.some(x => x.f >= d.fecha)); })
+    .map(d => ({ id: d.id, f: d.fecha, t: esPat(d) ? 'Patología' : d.tipo === 'lab' ? 'Laboratorio' : 'Gabinete', s: String(d.c.txt || '').replace(/[•\n]+/g, ' ').replace(/\s+/g, ' ').trim(), i: d.tipo === 'lab' ? 'lab' : esPat(d) ? 'pat' : 'gab', d }));
+  Object.entries(M).forEach(([id, x]) => { if (x.t && !x.ok) l.push({ id, f: x.f, t: x.t, s: '', i: 'file' }); });
+  return l.sort((a, b) => a.f.localeCompare(b.f));
+}
+/* Para la lista de pacientes: última solicitud sin resultado, cuántas son y desde cuándo toca algo del plan */
+function segMeta(p) {
+  const o = {}; try { const R = resPend(p); if (R.length) { o.pe = R.length; o.pf = R[R.length - 1].f; } if (p.seg && !finado(p)) { const C = segCtx(p), l = segVivos(p).map(x => segEstado(p, x[1], C)).filter(x => !x.fin); if (l.length) { o.sd = l.reduce((m, x) => x.de < m ? x.de : m, '9'); o.sa = l.reduce((m, x) => x.a < m ? x.a : m, '9'); } } } catch (_) { } return o;
+}
+const segAviso = m => { const n = m.pe && m.pf >= masMes(hoyISO(), -6) ? m.pe : 0, h = hoyISO(), s = m.sa && m.sa < h ? 'Seguimiento atrasado' : m.sd && m.sd <= h ? 'Toca seguimiento' : ''; return [n ? n + (n === 1 ? ' resultado pendiente' : ' resultados pendientes') : '', s].filter(Boolean); };
+const segChip = (m, id) => { const a = segAviso(m); return a.length ? `<button type="button" class="sg-ch" data-sgver="${id}">${a.join(' · ')}</button>` : ''; };
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-sgver]'); if (b) { e.preventDefault(); e.stopPropagation(); verSeg(b.dataset.sgver); } }, true);
+function segFicha(p) { const a = segAviso(segMeta(p)), L = labFilas((p.resIA || {}).txt).length; return `<div class="hj-acts sg-fi"><button type="button" class="btn" data-sgver="${p.id}">${ic('cal')}Seguimiento y pendientes</button>${L ? `<button type="button" class="btn" data-lbver="${p.id}">${ic('lab')}Laboratorios</button>` : ''}</div>${a.length ? `<p class="sg-av">${a.join(' · ')}</p>` : ''}`; }
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-lbver]'); if (b) verLabs(b.dataset.lbver); });
+
+const SG = { pid: '', ed: '', cam: false }, sgPac = () => PAC.get(SG.pid).pac;
+const sgInt = f => !f ? '' : f[1] === f[2] ? (f[1] % 12 ? `cada ${f[1]} ${f[1] === 1 ? 'mes' : 'meses'}` : f[1] === 12 ? 'cada año' : `cada ${f[1] / 12} años`) : `cada ${f[1]} a ${f[2]} meses`;
+const sgCx = p => { const l = (p.docs || []).filter(d => d.tipo === 'nota' && d.sub === 'postqx' && vigente(d)).map(d => d.fecha).sort(); return l.pop() || ''; };
+async function verSeg(pid) {
+  if (!esMedico()) return; try { cargando(true, 'Abriendo…'); await leerPac(pid); } catch (e) { toast(e.message, 'bad'); return; } finally { cargando(false); }
+  SG.pid = pid; SG.ed = ''; SG.cam = false; const d = ventana('dlgSeg', 'segRoot'); d.className = 'md'; const R = $('#segRoot'); R.onclick = sgClic;
+  R.onkeydown = e => { if (e.key === 'Enter' && e.target.id === 'sgPt') { e.preventDefault(); sgSuma(); } };
+  R.onchange = e => { if (e.target.id === 'sgPl') R.querySelector('.sg-fu').textContent = sgFu(e.target.value); };
+  d.onclose = () => { if (S.tab === 'archivo' && $('#arList')) pintaArchivo(); if ($('#dlgPac').open && H.pac && H.pac.id === SG.pid) { const c = PAC.get(SG.pid).pac; ['seg', 'segr', 'pr'].forEach(k => { if (c[k]) H.pac[k] = clone(c[k]); }); hjResumen(); } };
+  sgPinta(); openDlg(d);
+}
+const sgFu = k => { const p = SEG_PLAN.find(x => x[0] === k); return p && p[3] ? 'Intervalos de ' + p[3] + '. Ajústalos a cada paciente.' : ''; };
+const sgMuta = fn => { mutarPac(SG.pid, fn, { accion: 'seguimiento' }, sgPac()); sgPinta(); };
+function sgPinta() {
+  const p = sgPac(), R = resPend(p), C = segCtx(p), L = segVivos(p), seg = p.seg, sc = $('#segRoot .dlg-b'), y = sc ? sc.scrollTop : 0;
+  const dxn = norm(p.datos.dx || ''), sug = (SEG_PLAN.find(x => x[2].test(dxn)) || SEG_PLAN[SEG_PLAN.length - 1])[0];
+  const ET = ['', '<em class="sg-e t">Ya toca</em>', '<em class="sg-e v">Atrasado</em>'];
+  const fila = ([id, r]) => { const e = segEstado(p, r, C);
+    if (SG.ed === id) return `<li class="sg-ed"><div class="grid"><div class="f s12"><label for="sgQ">Qué se vigila</label><input id="sgQ" value="${esc(r.q)}" maxlength="120"></div><div class="f s6"><label for="sgN">Cada cuántos meses</label><input id="sgN" value="${e.f ? (e.f[1] === e.f[2] ? e.f[1] : e.f[1] + '-' + e.f[2]) : ''}" placeholder="6 o 3-6" maxlength="6"></div><div class="f s6"><label for="sgU">Última vez</label><input id="sgU" value="${dmy(e.u)}" placeholder="DD.MM.AA" maxlength="10" inputmode="numeric"></div></div><div class="sg-eb"><button type="button" class="btn" data-sg="quita" data-id="${id}">${ic('trash')}Quitar</button><button type="button" class="btn" data-sg="no">Cancelar</button><button type="button" class="btn pri" data-sg="ok" data-id="${id}">Guardar</button></div></li>`;
+    return `<li><div class="sg-tx"><b>${esc(r.q)}</b>${ET[e.e || 0]}<small>${e.fin ? 'Terminó su periodo de vigilancia' : `${sgInt(e.f)} · ${e.de === e.a ? 'toca el ' + dmy(e.de) : 'toca del ' + dmy(e.de) + ' al ' + dmy(e.a)}`}${e.u ? ' · último ' + dmy(e.u) : ''}</small></div><div class="sg-b">${r.t && !e.fin ? `<button type="button" class="btn" data-sg="pide" data-id="${id}">${ic(r.t)}Solicitar</button>` : ''}<button type="button" class="btn" data-sg="hecho" data-id="${id}" title="Se hizo hoy">${ic('ok')}Hecho</button><button type="button" class="btn sg-i" data-sg="edita" data-id="${id}" title="Editar" aria-label="Editar ${esc(r.q)}">${ic('edit')}</button></div></li>`; };
+  const nuevo = `<div class="sg-nv"><div class="grid"><div class="f s6"><label for="sgPl">Tumor</label><select id="sgPl">${SEG_PLAN.map(x => `<option value="${x[0]}"${x[0] === (seg ? seg.pl : sug) ? ' selected' : ''}>${x[1]}</option>`).join('')}</select></div><div class="f s6"><label for="sgIn">Fecha de cirugía o fin de tratamiento</label><input id="sgIn" value="${dmy(seg ? seg.ini : sgCx(p))}" placeholder="DD.MM.AA" maxlength="10" inputmode="numeric"></div></div><p class="sg-fu">${sgFu(seg ? seg.pl : sug)}</p><div class="sg-eb">${seg ? '<button type="button" class="btn" data-sg="nocam">Cancelar</button>' : ''}<button type="button" class="btn pri" data-sg="crea">${seg ? 'Cambiar plan' : 'Crear plan'}</button></div></div>`;
+  const orden = L.map(x => [x, segEstado(p, x[1], C)]).sort((a, b) => (a[1].fin || 0) - (b[1].fin || 0) || (b[1].e || 0) - (a[1].e || 0) || String(a[1].a || '').localeCompare(b[1].a || '')).map(x => x[0]);
+  $('#segRoot').innerHTML = `<div class="dlg-h vh"><div class="t"><b class="vh-t">Seguimiento y pendientes</b><small class="vh-s">${esc(nombreDe(p.datos))}</small></div><div class="vh-a">${seg && L.length ? `<button type="button" class="vb" data-sg="copia">${ic('copy')}<span>Copiar plan</span></button>` : ''}</div><button type="button" class="vh-x" data-sg="x" aria-label="Cerrar">${VH_X}</button></div>
+  <div class="dlg-b"><h3 class="sg-h">Resultados pendientes</h3>${R.length ? `<ul class="sg-l">${R.map(x => `<li><div class="sg-tx"><b>${esc(x.t)}</b><small>${x.d ? 'pedido' : 'anotado'} el ${dmy(x.f)}${x.s ? ' · ' + esc(x.s.slice(0, 110)) : ''}</small></div><div class="sg-b">${x.d ? `<button type="button" class="btn" data-sg="sube">${ic('clip')}Subir</button>` : ''}<button type="button" class="btn" data-sg="llego" data-id="${x.id}">${ic('ok')}Ya lo revisé</button></div></li>`).join('')}</ul>` : '<p class="sg-0">No falta ningún resultado de lo que has pedido.</p>'}
+    <div class="sg-add"><input id="sgPt" maxlength="120" placeholder="Anotar otro pendiente…" aria-label="Anotar otro pendiente" autocomplete="off"><button type="button" class="btn" data-sg="anota">${ic('plus')}Anotar</button></div>
+    <h3 class="sg-h">Plan de seguimiento oncológico${seg && !SG.cam ? `<button type="button" class="lk" data-sg="cam">Cambiar</button>` : ''}</h3>
+    ${!seg || SG.cam ? nuevo : `<p class="sg-0">${esc((SEG_PLAN.find(x => x[0] === seg.pl) || ['', 'Plan'])[1])} · desde el ${dmy(seg.ini)}</p><ul class="sg-l">${orden.map(fila).join('')}</ul><div class="sg-add"><button type="button" class="btn" data-sg="otro">${ic('plus')}Agregar estudio</button></div><p class="sg-fu">${sgFu(seg.pl)}</p>`}</div>`;
+  const b = $('#segRoot .dlg-b'); b.scrollTop = y; if (SG.ed && $('#sgQ')) $('#sgQ').scrollIntoView({ block: 'nearest' });
+}
+function sgSuma() { const t = $('#sgPt').value.trim(); if (!t) { $('#sgPt').focus(); return; } sgMuta(p => { p.pr = Object.assign({}, p.pr, { [uid('r')]: { t, f: hoyISO() } }); }); }
+async function sgClic(e) {
+  const b = e.target.closest('[data-sg]'); if (!b) return; const a = b.dataset.sg, id = b.dataset.id, p = sgPac();
+  const pon = (k, v) => sgMuta(x => { x.segr = Object.assign({}, x.segr, { [k]: Object.assign({}, (x.segr || {})[k], v) }); });
+  if (a === 'x') $('#dlgSeg').close(); else if (a === 'anota') sgSuma(); else if (a === 'sube') agregarDirecto(SG.pid);
+  else if (a === 'llego') { const v = clone((p.pr || {})[id] || {}); sgMuta(x => { x.pr = Object.assign({}, x.pr, { [id]: Object.assign({}, v, { ok: Date.now() }) }); }); toast('Listo, ya no aparece como pendiente', 'ok', { actions: [{ label: 'Deshacer', fn: () => sgMuta(x => { x.pr = Object.assign({}, x.pr, { [id]: Object.assign({}, v, { ok: 0 }) }); }) }] }); }
+  else if (a === 'cam') { SG.cam = true; sgPinta(); } else if (a === 'nocam') { SG.cam = false; sgPinta(); }
+  else if (a === 'crea') { const f = parseDMY($('#sgIn').value), pl = SEG_PLAN.find(x => x[0] === $('#sgPl').value); if (!f || f > hoyISO()) { toast('Escribe la fecha de la cirugía o del fin del tratamiento', 'warn'); $('#sgIn').focus(); return; }
+    SG.cam = false; const mismo = p.seg && p.seg.pl === pl[0]; sgMuta(x => { x.seg = { pl: pl[0], ini: f }; if (mismo) return; const o = Object.assign({}, x.segr); Object.keys(o).forEach(k => { o[k] = Object.assign({}, o[k], { can: 1 }); }); pl[4].forEach((r, i) => { o[uid('g')] = { q: r[0], k: r[1], f: r[2], t: r[3] || '', o: i, u: '' }; }); x.segr = o; }); }
+  else if (a === 'hecho') { const u = (p.segr[id] || {}).u || ''; pon(id, { u: hoyISO() }); toast('Anotado con fecha de hoy', 'ok', { actions: [{ label: 'Deshacer', fn: () => pon(id, { u }) }] }); }
+  else if (a === 'edita') { SG.ed = id; sgPinta(); } else if (a === 'no') { const r = p.segr[SG.ed], q = SG.ed; SG.ed = ''; if (r && !r.q) pon(q, { can: 1 }); else sgPinta(); }
+  else if (a === 'otro') { const k = uid('g'); SG.ed = k; pon(k, { q: '', k: '', f: [[999, 6, 6]], t: '', o: 90, u: '', ini: hoyISO() }); $('#sgQ').focus(); }
+  else if (a === 'quita') { SG.ed = ''; pon(id, { can: 1 }); toast('Quitado del plan', 'ok', { actions: [{ label: 'Deshacer', fn: () => pon(id, { can: 0 }) }] }); }
+  else if (a === 'ok') {
+    const q = $('#sgQ').value.trim(), n = /^(\d{1,3})(?:\s*(?:-|a|–)\s*(\d{1,3}))?$/.exec($('#sgN').value.trim()), u = parseDMY($('#sgU').value), r = p.segr[id], e0 = segEstado(p, r, segCtx(p)); if (!q) { toast('Escribe qué se vigila', 'warn'); $('#sgQ').focus(); return; } if (u === null || u > hoyISO()) { toast('Fecha no válida (DD.MM.AA)', 'warn'); $('#sgU').focus(); return; }
+    if (!n && !e0.fin || n && !+n[1]) { toast('Escribe cada cuántos meses, por ejemplo 6 o 3-6', 'warn'); $('#sgN').focus(); return; }
+    const v = { q }; if (n) { const x = Math.min(+n[1], +(n[2] || n[1])), z = Math.max(+n[1], +(n[2] || n[1])); if (!e0.f || e0.f[1] !== x || e0.f[2] !== z) v.f = [[999, x, z]]; } if (u !== e0.u) v.u = u; SG.ed = ''; pon(id, v);
+  }
+  else if (a === 'pide') { const r = p.segr[id]; $('#dlgSeg').close(); await abrirDoc(SG.pid, r.t, {}); if (D.doc && D.doc.tipo === r.t && !String(D.doc.c.txt || '').trim()) { D.doc.c.txt = r.q.toUpperCase(); refrescaForm(); marcar(); } }
+  else if (a === 'copia') { const C = segCtx(p), t = 'PLAN DE SEGUIMIENTO\n' + segVivos(p).map(x => { const e = segEstado(p, x[1], C); return e.fin ? '' : `- ${x[1].q}: ${sgInt(e.f)}, próximo ${e.de === e.a ? dmy(e.de) : dmy(e.de) + ' a ' + dmy(e.a)}`; }).filter(Boolean).join('\n'); try { await navigator.clipboard.writeText(t); toast('Plan copiado: pégalo en la nota', 'ok'); } catch (_) { toast('No se pudo copiar', 'bad'); } }
+}
+/* Si mientras tanto entra un estudio, estas ventanas se ponen al día solas (nunca encima de lo que se está escribiendo) */
+{ const _gp = guardarPac; guardarPac = function (pac) { const r = _gp.apply(this, arguments); setTimeout(() => { const a = document.activeElement, esc2 = a && a.matches && a.matches('input,textarea,select');
+  if ($('#dlgLab') && $('#dlgLab').open && LB.pid === pac.id && !(esc2 && a.closest('#dlgLab')) && !($('#lbV') || {}).value) lbPinta();
+  if ($('#dlgSeg') && $('#dlgSeg').open && SG.pid === pac.id && !SG.ed && !SG.cam && !(esc2 && a.closest('#dlgSeg')) && !($('#sgPt') || {}).value) sgPinta(); }, 60); return r; }; }
 </script>
 </body>
 </html>
