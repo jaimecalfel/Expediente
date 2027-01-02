@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="application-version" content="1.95">
+<meta name="application-version" content="1.96">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Expediente clínico</title>
@@ -1010,7 +1010,7 @@ document.addEventListener('focusin',function(e){var x=e.target;if(x&&x.matches&&
    Todo (nombre del médico, cédulas, sedes, pacientes, agenda) llega desde el
    servidor de Google Apps Script (Codigo.gs) después de iniciar sesión con Google.
    ===================================================================== */
-const APP_VERSION = '1.95', APP_FECHA = '02.01.27';
+const APP_VERSION = '1.96', APP_FECHA = '02.01.27';
 const API_URL = 'https://script.google.com/macros/s/AKfycbz_9hfMddP7shfJWesMulZP3dqdAww2TQ6K386NTv4G4f05IHDHQ-OkxTcm-BYProeg/exec';   // enlace /exec personal
 const CLIENT_ID = '326061599193-1udphb9fgu5ss463i4mcnom7f7tf6cmb.apps.googleusercontent.com';   // ID de cliente OAuth 
 
@@ -1027,6 +1027,12 @@ const pad = n => String(n).padStart(2, '0');
 const isoOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const hoyISO = () => isoOf(new Date());
 const ahoraHM = () => { const d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+/* v1.96 · notas, recetas y solicitudes llevan la hora en :00 o :30, la más cercana; nunca pasa al día siguiente. La hora que el médico escribe a mano se respeta */
+const horaMedia = h => { const m = /^(\d{1,2}):(\d{2})$/.exec(h || ''); if (!m) return h || ''; const r = Math.min(Math.round((+m[1] * 60 + +m[2]) / 30) * 30, 1410); return pad(Math.floor(r / 60)) + ':' + pad(r % 60); };
+/* Los avisos legales (egreso voluntario, urgencia sin familiar y Ministerio Público) conservan la hora exacta */
+const horaDoc = ctipo => ['EGR', 'URG', 'MP'].includes(ctipo) ? ahoraHM() : horaMedia(ahoraHM());
+/* Orden por fecha y hora; con la misma hora manda el que se creó después (el id empieza con el momento de creación) */
+const docOrd = (a, b) => ((a.fecha || '') + (a.hora || '')).localeCompare((b.fecha || '') + (b.hora || '')) || (/^d/.test(a.id || '') && /^d/.test(b.id || '') ? String(a.id).localeCompare(String(b.id)) : 0);
 const dISO = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3], 12) : null; };
 function dmy(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? m[3] + '.' + m[2] + '.' + m[1].slice(2) : (iso || ''); }
 function parseDMY(t) {
@@ -2229,18 +2235,18 @@ const FMT_CAT = [
 /* v1.82 · índice completo: arriba lo de todos los días y abajo cinco apartados en el orden en que se usan. La receta entra directo con el formato elegido en Configuración › Preferencias */
 const FMT_TOP = [['nota', '', 'Nota médica', 'nota'], ['receta', '', 'Receta', 'receta'], ['lab', '', 'Laboratorio', 'lab'], ['gab', '', 'Gabinete', 'gab']];
 const FMT_IDX = [
-  ['Consulta', 'con', 'cons', [['@hc', '', 'Historia clínica'], ['nota', 'cons1', 'Primera vez'], ['nota', 'cons2', 'Subsecuente'], ['nota', 'interc', 'Interconsulta'], ['nota', 'urg', 'Urgencias'], ['nota', 'ref', 'Referencia o traslado'], ['nota', 'resumen', 'Resumen clínico'], ['nota', 'constancia', 'Constancia médica'], ['@seg', '', 'Seguimiento y pendientes']]],
+  ['Consulta', 'con', 'cons', [['@hc', '', 'Historia clínica'], ['nota', 'cons1', 'Nota de primera vez'], ['nota', 'cons2', 'Nota subsecuente'], ['nota', 'interc', 'Nota de interconsulta'], ['nota', 'urg', 'Nota de urgencias'], ['nota', 'constancia', 'Constancia médica'], ['nota', 'resumen', 'Resumen clínico'], ['nota', 'ref', 'Referencia o traslado'], ['@seg', '', 'Seguimiento y pendientes']]],
   ['Cirugía', 'cx', 'qx', [['@cita', '', 'Programar cirugía'], ['nota', 'preop', 'Nota preoperatoria'], ['consent', '', 'Consentimiento de cirugía', '', { ctipo: 'CX' }], ['postqx', '', 'Nota postoperatoria'], ['gab', 'pat', 'Solicitud de patología'], ['nota', 'diferimiento', 'Diferimiento de cirugía']]],
-  ['Hospitalización', 'hosp', 'bed', [['nota', 'ingreso', 'Nota de ingreso'], ['consent', '', 'Consentimiento de hospitalización', '', { ctipo: 'HOSP' }], ['indic', '', 'Indicaciones médicas', '', { amb: 'hosp' }], ['nota', 'evol', 'Nota de evolución'], ['nota', 'gravedad', 'Nota de gravedad'], ['nota', 'reingreso', 'Reingreso a piso'], ['alta', '', 'Nota de alta'], ['nota', 'defuncion', 'Nota de defunción']]],
+  ['Hospitalización', 'hosp', 'bed', [['nota', 'ingreso', 'Nota de ingreso'], ['consent', '', 'Consentimiento de hospitalización', '', { ctipo: 'HOSP' }], ['indic', '', 'Indicaciones médicas', '', { amb: 'hosp' }], ['nota', 'evol', 'Nota de evolución'], ['nota', 'gravedad', 'Nota de gravedad'], ['nota', 'reingreso', 'Nota de reingreso a piso'], ['alta', '', 'Nota de alta'], ['nota', 'defuncion', 'Nota de defunción']]],
   ['Avisos legales', 'cons', 'mp', [['consent', '', 'Egreso voluntario', '', { ctipo: 'EGR' }], ['consent', '', 'Urgencia sin familiar', '', { ctipo: 'URG' }], ['consent', '', 'Aviso al Ministerio Público', '', { ctipo: 'MP' }]]],
   ['Aseguradoras y cobros', 'ase', 'escudo', FMT_ASE]
 ];
 /* Otras palabras con las que se busca cada formato */
 const FMT_SIN = { 'Nota médica': 'consulta evolucion', 'Receta': 'medicamento tratamiento prescripcion rx', 'Laboratorio': 'labs sangre estudios examenes biometria quimica orina solicitud', 'Gabinete': 'imagen rayos radiografia rx tac tomografia ultrasonido usg resonancia rm endoscopia colonoscopia electrocardiograma solicitud estudios',
-  'Historia clínica': 'hc antecedentes expediente ficha', 'Primera vez': 'nota consulta inicial', 'Subsecuente': 'nota consulta seguimiento control revision', 'Interconsulta': 'nota valoracion respuesta', 'Urgencias': 'nota valoracion', 'Referencia o traslado': 'nota contrarreferencia envio', 'Resumen clínico': 'informe', 'Constancia médica': 'certificado justificante incapacidad reposo asistencia salud acompanante escuela trabajo',
+  'Historia clínica': 'hc antecedentes expediente ficha', 'Nota de primera vez': 'consulta inicial', 'Nota subsecuente': 'consulta seguimiento control revision', 'Nota de interconsulta': 'valoracion respuesta', 'Nota de urgencias': 'valoracion', 'Referencia o traslado': 'nota contrarreferencia envio', 'Resumen clínico': 'informe', 'Constancia médica': 'certificado justificante incapacidad reposo asistencia salud acompanante escuela trabajo',
   'Seguimiento y pendientes': 'plan oncologico vigilancia control resultados estudios marcadores cea ace proxima',
   'Programar cirugía': 'agenda quirofano cita', 'Nota preoperatoria': 'prequirurgica preqx riesgo', 'Consentimiento de cirugía': 'informado procedimiento anestesia transfusion privacidad firma carta autorizacion', 'Nota postoperatoria': 'postquirurgica postqx posoperatoria reporte quirurgico', 'Solicitud de patología': 'biopsia histopatologia pieza citologia transoperatorio laminillas inmunohistoquimica', 'Diferimiento de cirugía': 'nota diferir suspender cancelar posponer',
-  'Nota de ingreso': 'hospitalizar internar', 'Consentimiento de hospitalización': 'informado ingreso privacidad firma carta autorizacion', 'Indicaciones médicas': 'dieta soluciones ordenes', 'Nota de evolución': 'diaria', 'Nota de gravedad': 'grave', 'Reingreso a piso': 'nota terapia', 'Nota de alta': 'egreso', 'Nota de defunción': 'muerte fallecimiento',
+  'Nota de ingreso': 'hospitalizar internar', 'Consentimiento de hospitalización': 'informado ingreso privacidad firma carta autorizacion', 'Indicaciones médicas': 'dieta soluciones ordenes', 'Nota de evolución': 'diaria', 'Nota de gravedad': 'grave', 'Nota de reingreso a piso': 'terapia', 'Nota de alta': 'egreso', 'Nota de defunción': 'muerte fallecimiento',
   'Egreso voluntario': 'alta hoja', 'Urgencia sin familiar': 'constancia consentimiento', 'Aviso al Ministerio Público': 'mp notificacion lesiones legal', 'Informe médico': 'seguro gastos', 'Presupuesto quirúrgico': 'cotizacion honorarios seguro', 'Trámites y reclamaciones': 'seguro reembolso', 'Cobros y recibos': 'honorarios pago dinero', 'Nota final de cobro': 'honorarios cuenta', 'Datos para factura': 'sat rfc fiscal' };
 const FMT_TODOS = FMT_TOP.concat(FMT_IDX.flatMap(g => g[3]));
 const idxBtn = (f, i) => `<button type="button" class="fmt-i" data-fc="${FMT_TODOS.indexOf(f)}" data-s="${FMT_SIN[f[2]] || ''}">${i ? `<span class="ti">${ic(f[3])}</span>` : ''}<b>${f[2]}</b></button>`;
@@ -2419,7 +2425,7 @@ function hjDots() {
 }
 function hjResumen() {
   const p = H.pac, docs = (p.docs || []).filter(d => d.est !== 'anulado');
-  const ult = docs.slice().sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora)).slice(0, 6);
+  const ult = docs.slice().sort((a, b) => docOrd(b, a)).slice(0, 6);
   $('#hjRes').innerHTML = `<div class="sub">Últimos documentos</div><div class="lastdocs">${ult.length ? ult.map(d => `<button class="it" data-abrirdoc="${d.id}"><b>${esc(tituloDoc(d))}${d.est === 'borrador' ? ' · BORRADOR' : ''}</b><small>${dmy(d.fecha)} ${esc(d.hora || '')}</small></button>`).join('') : '<p class="muted" style="font-size:13px">Todavía no hay documentos.</p>'}</div>${p.id && (docs.length || p.seg || p.resIA) ? segFicha(p) : ''}`;
   const hc = docs.filter(d => d.tipo === 'hc' && vigente(d)).pop(); const u = $('#hjHcUlt'); if (u) u.textContent = hc ? 'Última HC archivada: ' + dmy(hc.fecha) : '';
 }
@@ -2463,7 +2469,7 @@ async function hjEliminar() {
   if (await eliminarPaciente(H.pac.id)) { H.dirty = false; $('#dlgPac').close(); }
 }
 function docHC(p, est) {
-  return { id: uid('d'), tipo: 'hc', fecha: p.hc.fecha || hoyISO(), hora: ahoraHM(), sede: '', est, c: clone(p.hc), dsnap: clone(p.datos) };
+  return { id: uid('d'), tipo: 'hc', fecha: p.hc.fecha || hoyISO(), hora: horaDoc(), sede: '', est, c: clone(p.hc), dsnap: clone(p.datos) };
 }
 /* v1.92 · la historia clínica se llena en la Hoja de datos y se ve, imprime, comparte o guarda como documento. Solo se archiva una copia nueva si algo cambió desde la última */
 const hcVacia = p => !Object.entries(p.hc || {}).some(([k, v]) => !['fecha', 'interr', 'informante'].includes(k) && String(v || '').trim());
@@ -2628,7 +2634,7 @@ const PAT_PRE = [['Vesícula biliar', 'VESÍCULA BILIAR'], ['Apéndice', 'APÉND
 const solPre = d => esPat(d) ? PAT_PRE : d.tipo === 'lab' ? LAB_PRE : GAB_PRE;
 function patNuevo(d, pac, pre) {
   /* Lo que ya se escribió en la nota postoperatoria más reciente no se vuelve a capturar */
-  const q = (pac.docs || []).filter(x => esPostqx(x) && x.est !== 'anulado' && x.est !== 'nuevo').sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora))[0], t = q ? String(q.c.txt || '').replace(/\*\*|__/g, '') : '', de = re => ((re.exec(t) || [])[1] || '').trim().toUpperCase(), cx = cxDe(pac);
+  const q = (pac.docs || []).filter(x => esPostqx(x) && x.est !== 'anulado' && x.est !== 'nuevo').sort((a, b) => docOrd(b, a))[0], t = q ? String(q.c.txt || '').replace(/\*\*|__/g, '') : '', de = re => ((re.exec(t) || [])[1] || '').trim().toUpperCase(), cx = cxDe(pac);
   const pz = de(/env[ií]o de (?:muestras|piezas) a patolog[ií]a:[ \t]*([^\n]*)/i);
   Object.assign(d.c, { est: PAT_EST[0], txt: /^(NO|NINGUN[AO]|NEGADO)?\.?$/.test(pz) ? '' : pz.replace(/^S[IÍ][,.: ]+/, ''), marc: '', fij: PAT_FIJ[0], nf: '', cxr: de(/cirug[ií]a realizada:[ \t]*([^\n]*)/i) || pre.cx || (q ? '' : cx.planeada) || '', fProc: q ? q.fecha : hoyISO(), dx: pre.dx || pac.datos.dx || '', datos: '', obs: '' });
 }
@@ -2682,7 +2688,7 @@ const SUB_HOSP = ['ingreso', 'evol', 'gravedad', 'reingreso', 'defuncion'];
 function docNuevo(tipo, opt, pac) {
   if (tipo === 'postqx') { tipo = 'nota'; opt = Object.assign({}, opt, { sub: 'postqx' }); }
   const h = pac.hosp || {}, pre = opt.pre || {}, dx = pre.dx || pac.datos.dx || '', enH = !opt.cita && (h.activo || opt.amb === 'hosp' || ['HOSP', 'EGR', 'URG'].includes(opt.ctipo) || tipo === 'alta' || SUB_HOSP.includes(opt.sub));
-  const d = { id: uid('d'), tipo, sub: '', fecha: pre.fecha || hoyISO(), hora: pre.hora || (tipo === 'indic' ? '07:00' : ahoraHM()),
+  const d = { id: uid('d'), tipo, sub: '', fecha: pre.fecha || hoyISO(), hora: pre.hora ? horaMedia(pre.hora) : tipo === 'indic' ? '07:00' : horaDoc(opt.ctipo),
     amb: enH ? 'hosp' : 'cext', sede: pre.sede || (h.activo && !opt.cita ? h.sede : '') || sedeDef(), cama: h.activo && !opt.cita ? h.cama || '' : '', sv: {}, c: {}, est: 'nuevo' };
   if (opt.cita) d.cita = opt.cita;
   if (tipo === 'nota') { d.sub = notaSugerida(pac, opt); d.c.txt = ''; if (esCons(d)) consMedNueva(d, pac); }
@@ -2698,7 +2704,7 @@ function docNuevo(tipo, opt, pac) {
   if (opt.ref) { d.c.ref = opt.ref; d.amb = opt.amb || d.amb; }
   return d;
 }
-const ultimoDoc = (pac, tipo, sin, sub) => (pac.docs || []).filter(x => x.tipo === tipo && (sub ? x.sub === sub : !['pat', 'constancia', 'resumen'].includes(x.sub)) && vigente(x) && x.id !== sin).sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora))[0];
+const ultimoDoc = (pac, tipo, sin, sub) => (pac.docs || []).filter(x => x.tipo === tipo && (sub ? x.sub === sub : !['pat', 'constancia', 'resumen'].includes(x.sub)) && vigente(x) && x.id !== sin).sort((a, b) => docOrd(b, a))[0];
 /* Abre el editor al instante con lo que ya está en memoria */
 async function abrirDoc(pacId, tipo, opt = {}, yaCargando) {
   if (!esMedico()) return;
@@ -2769,7 +2775,7 @@ function accionesDocViejo(d) {
     : RB('view', 'Ver', `data-rv="${d.id}"`) + RB('edit', 'Editar', `data-re="${d.id}"`) + RB('print', 'Imprimir', `data-rp="${d.id}"`) + RB('dl', 'Descargar', `data-rd="${d.id}"`) + (puedeCompartir(d) ? RB('sh', 'Compartir', `data-rs="${d.id}"`) : '') + RB('del', 'Cancelar', `data-rc="${d.id}"`);
 }
 function ultimosHTML(tipo) {
-  const l = (D.pac.docs || []).filter(x => x.tipo === tipo && x.est !== 'nuevo' && (tipo !== 'consent' || esAse(x) === esAse(D.doc)) && esPat(x) === esPat(D.doc) && esCons(x) === esCons(D.doc)).sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora)).slice(0, 15);
+  const l = (D.pac.docs || []).filter(x => x.tipo === tipo && x.est !== 'nuevo' && (tipo !== 'consent' || esAse(x) === esAse(D.doc)) && esPat(x) === esPat(D.doc) && esCons(x) === esCons(D.doc)).sort((a, b) => docOrd(b, a)).slice(0, 15);
   return l.length ? l.map(x => `<div class="rec${x.id === D.doc.id ? ' cur' : ''}${x.est === 'anulado' ? ' anul' : ''}"><div class="rec-t"><b>${esc(tituloDoc(x))}</b><small>${dmy(x.fecha)} · ${esc(x.hora || '')}${x.est === 'anulado' ? ' · CANCELADO' : ''}</small></div><div class="rec-a">${accionesDoc(x)}</div></div>`).join('')
     : '<p class="muted" style="text-align:center;font-size:13px;padding:14px 0;margin:0">Todavía no hay registros de este tipo.</p>';
 }
@@ -2785,7 +2791,7 @@ const HALF_IC = {
 function ladoDoc(d) {
   let h = '';
   if (d.tipo === 'indic') {
-    const otras = (D.pac.docs || []).filter(x => x.tipo === 'indic' && vigente(x) && x.id !== d.id).sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora)).slice(0, 40);
+    const otras = (D.pac.docs || []).filter(x => x.tipo === 'indic' && vigente(x) && x.id !== d.id).sort((a, b) => docOrd(b, a)).slice(0, 40);
     h += `<div class="card side-card"><h4>${ic('indic')} Indicaciones dobles</h4><p class="muted sm-t">Esta indicación y otra en la misma hoja carta, una en cada mitad. La actual se guarda antes.</p>
       ${otras.length ? `<select id="dblOtra" class="dbl-sel">${otras.map(x => `<option value="${x.id}">${dmy(x.fecha)} · ${esc(x.hora || '')}</option>`).join('')}</select>
       <div class="dbl-a">${RB('view', 'Ver', 'data-a="dblver"')}${RB('print', 'Imprimir', 'data-a="dblprint"')}${RB('dl', 'Descargar', 'data-a="dblpdf"')}</div>` : '<p class="muted" style="font-size:12.5px;margin:0">Necesitas otra indicación guardada de este paciente.</p>'}</div>`;
@@ -2829,7 +2835,7 @@ function svHTML(d, titulo) {
 document.addEventListener('toggle', e => { const d = e.target; if (!d.matches || !d.matches('#dcForm details')) return; if (d.dataset.dk) { D.mas = D.mas || {}; D.mas[d.dataset.dk] = d.open ? 1 : 0; } if (d.open) autoAltoTodos($$('textarea.grow', d)); }, true);
 const copiarBtn = (txt) => D.ro ? '' : `<button class="btn sm" data-a="last">${ic('copy')}${txt}</button>`;
 /* Últimas indicaciones guardadas, para verlas sin salir de la nota de alta ni del resumen */
-const ultIndic = p => (p.docs || []).filter(x => x.tipo === 'indic' && vigente(x)).sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora))[0];
+const ultIndic = p => (p.docs || []).filter(x => x.tipo === 'indic' && vigente(x)).sort((a, b) => docOrd(b, a))[0];
 document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('#dcForm [data-uind]')) return; e.preventDefault(); const u = ultIndic(D.pac); if (u) verDoc(D.pac, u); });
 function formDoc(d) {
   const c = d.c || {}; let h = cabeceraDoc(d);
@@ -2895,13 +2901,13 @@ function leerForm() {
 }
 async function onEditorClick(ev) {
   const t = ev.target, d = D.doc;
-  const tt = t.closest('[data-tt]'); if (tt) { if (tt.dataset.tt === d.tipo && d.est === 'nuevo' && !esAse(d)) return; if (!await salirSinGuardar()) return; D.doc = docNuevo(tt.dataset.tt, { pre: { sede: d.sede } }, D.pac); D.ro = false; D.dirty = false; D.opt = {}; D.firma = false; pintaEditor(); return; }
+  const tt = t.closest('[data-tt]'); if (tt) { if (tt.dataset.tt === d.tipo && d.est === 'nuevo' && !esAse(d)) return; if (!await salirSinGuardar()) return; D.doc = docNuevo(tt.dataset.tt, { pre: { sede: d.sede } }, D.pac); D.ro = false; D.dirty = false; D.opt = {}; D.firma = false; D.mas = {}; pintaEditor(); return; }
   if (await accionRegistro(t, D.pac, true)) return;
   if (t.closest('[data-a="hoja"]')) { await edVolverHoja(); return; }
   const hy = t.closest('[data-hoy]'); if (hy) { $('#' + hy.dataset.hoy).value = dmy(hoyISO()); leerForm(); marcar(); return; }
   const mn = t.closest('[data-man]'); if (mn) { const x = new Date(); x.setDate(x.getDate() + 1); $('#' + mn.dataset.man).value = dmy(x.toISOString().slice(0, 10)); leerForm(); marcar(); return; }
   const hc = t.closest('[data-hoyc]'); if (hc) { $(`[data-c="${hc.dataset.hoyc}"]`).value = dmy(hoyISO()); leerForm(); marcar(); return; }
-  if (t.closest('[data-ahora]')) { $('#dcHora').value = ahoraHM(); leerForm(); marcar(); return; }
+  if (t.closest('[data-ahora]')) { $('#dcHora').value = horaDoc((D.doc.c || {}).ctipo); leerForm(); marcar(); return; }
   const hr = t.closest('[data-hr]'); if (hr) { $('#dcHora').value = hr.dataset.hr; leerForm(); marcar(); return; }
   if (t.closest('[data-a="nuevo"]')) { await docNuevoBoton(); return; }
   if (D.ro) { const a = t.closest('[data-a]'); if (a) await accionCabecera(a.dataset.a); return; }
@@ -2928,7 +2934,7 @@ async function docNuevoBoton() {
   const d = D.doc; if (!D.ro) leerForm();
   if (D.dirty && !D.ro && !await ask({ title: 'Empezar uno nuevo', text: 'Hay cambios sin guardar en este documento. ¿Borrarlos y empezar uno nuevo?', ok: 'Borrar y empezar nuevo', cancel: 'Seguir editando', danger: true })) return;
   D.doc = docNuevo(d.tipo, { pre: { sede: d.sede }, sub: d.tipo === 'nota' || d.sub === 'pat' ? d.sub : '', ctipo: d.tipo === 'consent' && d.c ? d.c.ctipo : '' }, D.pac);
-  D.ro = false; D.dirty = false; D.opt = {}; D.firma = false; pintaEditor();
+  D.ro = false; D.dirty = false; D.opt = {}; D.firma = false; D.mas = {}; pintaEditor();
   const b = $('#docRoot .dlg-b'); if (b) b.scrollTop = 0;
   const f = $('#dcTxt') || $('#dcForm textarea:not([disabled])'); if (f && !matchMedia('(pointer:coarse)').matches) f.focus();
 }
@@ -2944,11 +2950,11 @@ async function accionCabecera(act) {
     const otra = (D.pac.docs || []).find(x => x.id === ($('#dblOtra') || {}).value);
     if (!otra) { toast('Elige otra indicación guardada para imprimir en doble.', 'warn'); return; }
     if (!D.ro) { leerForm(); if (!guardarDoc('imprimir')) return; }
-    const par = [D.doc, otra].sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora));
+    const par = [D.doc, otra].sort((a, b) => docOrd(a, b));
     emitir(D.pac, par, { dblver: 'ver', dblprint: 'imprimir', dblpdf: 'pdf', dbldrive: 'drive' }[act], D.firma); return;
   }
   if (act === 'restaurar') { restaurarDoc(D.pac.id, d.id); return; }
-  if (act === 'copy') { const n = clone(d); Object.assign(n, { id: uid('d'), est: 'nuevo', fecha: hoyISO(), hora: ahoraHM(), firmadoTs: 0, autor: '', anul: null, ver: [], cita: null }); ['ef', 'mod', 'edTs', 'edPor', 'por', 'restaurado', 'adendas'].forEach(k => delete n[k]); if (n.c) { delete n.c.ref; delete n.c.gen; if (n.tipo === 'consent' && ['CX', 'HOSP'].includes(n.c.ctipo || 'CX')) consPriv(n.c); } D.doc = n; D.ro = false; D.dirty = true; pintaEditor(); return; }
+  if (act === 'copy') { const n = clone(d); Object.assign(n, { id: uid('d'), est: 'nuevo', fecha: hoyISO(), hora: horaDoc((d.c || {}).ctipo), firmadoTs: 0, autor: '', anul: null, ver: [], cita: null }); ['ef', 'mod', 'edTs', 'edPor', 'por', 'restaurado', 'adendas'].forEach(k => delete n[k]); if (n.c) { delete n.c.ref; delete n.c.gen; if (n.tipo === 'consent' && ['CX', 'HOSP'].includes(n.c.ctipo || 'CX')) consPriv(n.c); } D.doc = n; D.ro = false; D.dirty = true; D.mas = {}; pintaEditor(); return; }
 }
 /* Botones Ver · Editar · Imprimir · Cancelar · Restaurar (lista lateral y archivo clínico) */
 async function accionRegistro(t, pac, enEditor) {
@@ -3084,7 +3090,7 @@ async function pintaExp(primera) {
     ${dd.fnac ? `<span class="chip">Nac. <b>${dmy(dd.fnac)}</b></span><span class="chip"><b>${edad(dd.fnac)}</b></span>` : ''}${dd.sexo ? `<span class="chip"><b>${SEXO[dd.sexo]}</b></span>` : ''}${dd.tel1 ? `<span class="chip">${ic('phone')} <b>${esc(dd.tel1)}</b></span>` : ''}
     ${h.activo ? `<span class="chip blue">Hospitalizado · <b>${esc(sedeNom(h.sede))} cama ${esc(h.cama || '—')}</b> desde ${dmy(h.fIngreso)}</span>` : '<span class="chip">Consulta externa</span>'}
     ${dd.alergias ? `<span class="chip bad">Alergias: <b>${esc(dd.alergias)}</b></span>` : ''}</div>
-    ${(() => { const u = docs.filter(x => x.est !== 'anulado' && x.tipo !== 'hc').sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora))[0]; return `<div class="x-res xchips"><span class="chip">Última atención · <b>${u ? dmy(u.fecha) + ' · ' + esc(tituloDoc(u)) : 'Sin registros'}</b></span>${dd.alergias ? '' : '<span class="chip">Alergias · <b>Sin registro</b></span>'}</div>`; })()}</div></div>
+    ${(() => { const u = docs.filter(x => x.est !== 'anulado' && x.tipo !== 'hc').sort((a, b) => docOrd(b, a))[0]; return `<div class="x-res xchips"><span class="chip">Última atención · <b>${u ? dmy(u.fecha) + ' · ' + esc(tituloDoc(u)) : 'Sin registros'}</b></span>${dd.alergias ? '' : '<span class="chip">Alergias · <b>Sin registro</b></span>'}</div>`; })()}</div></div>
     <div class="tools"><label class="search">${ic('search')}<input type="search" id="xQ" placeholder="Buscar fecha, tipo o contenido…" value="${esc(X.q)}"></label>
       <label class="sel"><select id="xOrd"><option value="desc">Más recientes primero</option><option value="asc">Más antiguos primero</option></select></label>
       <div class="seg"><button data-vista="fecha" class="${X.vista === 'fecha' ? 'on' : ''}">Por fecha</button><button data-vista="tipo" class="${X.vista === 'tipo' ? 'on' : ''}">Por tipo</button></div></div>
@@ -3102,7 +3108,7 @@ async function pintaExp(primera) {
     const nd = t.closest('[data-nd]'); if (nd) { abrirDoc(p.id, nd.dataset.nd); return; }
     if (t.id === 'xDbl') { X.dbl = t.checked; X.sel = []; pintaXList(); return; }
     if (t.dataset && t.dataset.xsel) { const id = t.dataset.xsel; X.sel = t.checked ? X.sel.filter(x => x !== id).concat(id).slice(-2) : X.sel.filter(x => x !== id); pintaXList(); return; }
-    const xd = t.closest('[data-xdbl]'); if (xd) { const par = X.sel.map(id => (X.pac.docs || []).find(x => x.id === id)).filter(Boolean).sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)); if (par.length === 2) emitir(X.pac, par, xd.dataset.xdbl); return; }
+    const xd = t.closest('[data-xdbl]'); if (xd) { const par = X.sel.map(id => (X.pac.docs || []).find(x => x.id === id)).filter(Boolean).sort((a, b) => docOrd(a, b)); if (par.length === 2) emitir(X.pac, par, xd.dataset.xdbl); return; }
     if (await accionRegistro(t, X.pac, false)) return;
   };
   $('#dlgExp').oncancel = null;
@@ -3112,7 +3118,7 @@ function pintaXList() {
   if (X.f === 'arch') { $('#xList').innerHTML = '<div id="xArch"></div>'; pintaArchivos($('#xArch'), p, pac => { X.pac = clone(pac); }); return; }
   let l = (p.docs || []).filter(d => (X.f === 'todo' || d.tipo === X.f) && d.est !== 'nuevo');
   if (w.length) l = l.filter(d => { const t = norm(tituloDoc(d) + ' ' + dmy(d.fecha) + ' ' + camposDoc(d).map(x => x[1]).join(' ')); return w.every(x => t.includes(x)); });
-  l.sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora) * (X.orden === 'asc' ? 1 : -1));
+  l.sort((a, b) => docOrd(a, b) * (X.orden === 'asc' ? 1 : -1));
   const dblOk = d => X.dbl && d.tipo === 'indic' && vigente(d);
   const item = d => `<div class="xdoc${d.est === 'anulado' ? ' anul' : ''}${dblOk(d) && X.sel.includes(d.id) ? ' dbl-on' : ''}">${dblOk(d) ? `<label class="dbl-chk" title="Marcar para indicaciones dobles"><input type="checkbox" data-xsel="${d.id}"${X.sel.includes(d.id) ? ' checked' : ''}></label>` : ''}<span class="ti">${ic(TIPOS[d.tipo].ic)}</span>
       <div class="xd-t"><b>${esc(tituloDoc(d))}</b><small>${dmy(d.fecha)} · ${esc(d.hora || '')} · ${esc(sedeNom(d.sede) || (d.amb === 'hosp' ? 'Hospitalización' : 'Consulta externa'))}${d.cama ? ' · cama ' + esc(d.cama) : ''}${d.est === 'anulado' ? ' · <b class="bad-t">CANCELADO</b>: ' + esc(d.anul.motivo) : ''}</small></div>
@@ -4499,6 +4505,19 @@ function resInserta(txt, prot, labs) {
     if (otra) mete(RES_T[1], e.f, `- ${dmy(e.f)} ${otra}`, false, () => false); });
   const out = sec.map(s => (s.t ? '**' + s.t + '**\n' : '') + s.l.join('\n').trim()).filter(x => x.trim()).join('\n\n'); return { txt: out, n };
 }
+/* v1.96 · el protocolo del Resumen no lleva recetas: se quitan las viñetas tituladas como receta o prescripción. Las recetas siguen en el Archivo clínico */
+const esRx = t => /^(RECETAS?|PRESCRIPCION(ES)?)\b|\bRECETA( MEDICA)?$/.test(norm(t).trim());
+function sinRecetas(txt) {
+  let prot = false, fuera = false, n = 0;
+  const out = String(txt || '').split('\n').filter(l => {
+    const h = /^\s*\*\*([A-ZÁÉÍÓÚÑ /]+)\*\*\s*$/.exec(l); if (h) { prot = norm(h[1]) === norm(RES_T[0]); fuera = false; return true; }
+    if (!prot) return true;
+    if (/^\s*[-•*]\s+/.test(l)) { fuera = esRx(l.replace(/==\w\w:|==|\*\*/g, '').replace(/^\s*[-•*]\s*(?:\d{2}\.\d{2}\.\d{2})?\s*/, '').split(':')[0]); if (fuera) n++; }
+    else if (!l.trim()) fuera = false;
+    return !fuera;
+  });
+  return n ? out.join('\n') : txt;
+}
 const RES_VIVO = { pid: '', aplica: null };
 async function resAgregar(pid, docs) {
   const p0 = pacVig(pid) || await leerPac(pid), nm = nombreDe(p0.datos), fin = SUB.tarea('Integrando al resumen', nm);
@@ -4510,13 +4529,13 @@ async function resAgregar(pid, docs) {
     const r = await iaGemini({ pac: p0, ocr, sistema: RES_REGLAS.replace('{HOY}', dmy(hoyISO())) + 'TAREA: lee los DOCUMENTOS y extrae solo las entradas nuevas para las secciones PROTOCOLO y LABORATORIOS con esas reglas. Si un documento trae varias fechas de laboratorio, una entrada por fecha. No escribas nombre del paciente, expediente, CURP ni teléfonos. No repitas lo que ya está en el resumen:\n' + (tit || '(nada)') + '\n\nDevuelve SOLO JSON: {"protocolo":[{"fecha":"DD.MM.AA","tipo":"cirugia|quimioterapia|radioterapia|patologia|endoscopia|imagen|marcador|valoracion","titulo":"NOMBRE DEL ESTUDIO EN MAYÚSCULAS","texto":"conclusión y hallazgos relevantes"}],"laboratorios":[{"fecha":"DD.MM.AA","valores":"Hb **9.1** Hto 35 Plt 180"}]}', temp: 0.1, json: true, parts });
     let o; try { o = JSON.parse(r.texto.replace(/^\s*```\w*\s*|\s*```\s*$/g, '')); } catch (_) { throw new Error(iaNom() + ' no devolvió datos legibles. Inténtalo de nuevo.'); }
     const un = v => String(v == null ? '' : v).replace(/\s*\n\s*/g, ' ').trim(), sinF = [], F = e => { const f = parseDMY(e.fecha); if (!f) sinF.push(e); return f; };
-    const prot = [].concat(o.protocolo || []).map(e => ({ f: F(e), tipo: un(e.tipo), titulo: un(e.titulo).replace(/[*=:]+/g, '').toUpperCase(), texto: un(e.texto).replace(/==/g, '') })).filter(e => e.f && e.titulo && e.texto), labs = [].concat(o.laboratorios || []).map(e => ({ f: F(e), valores: un(e.valores).replace(/==/g, '') })).filter(e => e.f && e.valores);
+    const prot = [].concat(o.protocolo || []).map(e => ({ f: F(e), tipo: un(e.tipo), titulo: un(e.titulo).replace(/[*=:]+/g, '').toUpperCase(), texto: un(e.texto).replace(/==/g, '') })).filter(e => e.f && e.titulo && e.texto && !esRx(e.titulo)), labs = [].concat(o.laboratorios || []).map(e => ({ f: F(e), valores: un(e.valores).replace(/==/g, '') })).filter(e => e.f && e.valores);
     if (!prot.length && !labs.length) { toast(sinF.length ? 'Los documentos no traen fecha legible: no se agregó nada al resumen.' : 'No se encontraron datos clínicos en los documentos.', 'warn'); return; }
     if (RES_VIVO.pid === pid && RES_VIVO.edita && RES_VIVO.edita(t => resInserta(t, prot, labs).txt)) { toast('Se agregó al resumen que estás editando: revísalo y guarda.', 'ok'); return; }
     const c = PAC.get(pid).pac, antes = c.resIA ? clone(c.resIA) : null, z = resInserta(antes && antes.txt, prot, labs), ts = Date.now();
     if (!z.n) { toast('Esas entradas ya estaban en el resumen de ' + nm + '.', 'ok'); return; }
     /* se conserva la huella anterior: no obliga a regenerar el resumen completo; si aún no había resumen, se completa al abrirlo */
-    const v = { txt: z.txt, ts, modelo: r.modelo, h: antes && antes.h || 'agregado' }, pon = x => { mutarPac(pid, p => { if (x) p.resIA = clone(x); else delete p.resIA; }, { accion: 'resumen IA' }, PAC.get(pid).pac); if (RES_VIVO.pid === pid && RES_VIVO.aplica) RES_VIVO.aplica(); };
+    const v = { txt: z.txt, ts, modelo: r.modelo, h: antes && antes.h || 'agregado', sr: antes && antes.txt ? antes.sr : 1 }, pon = x => { mutarPac(pid, p => { if (x) p.resIA = clone(x); else delete p.resIA; }, { accion: 'resumen IA' }, PAC.get(pid).pac); if (RES_VIVO.pid === pid && RES_VIVO.aplica) RES_VIVO.aplica(); };
     pon(v); toast((z.n === 1 ? 'Se agregó 1 entrada' : 'Se agregaron ' + z.n + ' entradas') + ' al resumen de ' + nm + (sinF.length ? '. ' + sinF.length + ' sin fecha no se agregó' : '') + (docs.some(x => x.mano) ? '. Trae letra a mano: revisa dosis y cifras' : ''), 'ok', { ms: 9000, actions: [{ label: 'Ver', fn: () => { if (RES_VIVO.pid !== pid) resumenIA(pid); } }, { label: 'Deshacer', fn: () => { const a = PAC.get(pid) && PAC.get(pid).pac.resIA; if (!a || a.ts !== ts) { toast('El resumen ya cambió: edítalo a mano.', 'warn'); return; } pon(antes); toast('Resumen como estaba', 'ok'); } }] });
   } catch (e) { toast('Resumen: ' + e.message, 'bad'); } finally { fin(); }
 }
@@ -4888,7 +4907,7 @@ function pnCfg() {
     const leer = () => { const o = Object.assign({}, s.perfil || {}); $$('[data-pf]', C).forEach(e => o[e.dataset.pf] = e.value.trim()); o.nombreCorto = o.nombre; return o; };
     $('#pfSave').onclick = () => cfgGuardar({ perfil: leer() });
     $('#pfPrev').onclick = () => { const bk = S.ses.perfil; S.ses.perfil = leer(); const pac = { datos: { apPaterno: 'PACIENTE', nombres: 'DE PRUEBA', fnac: '1980-01-01', sexo: 'F' } };
-      verDoc(pac, { tipo: 'receta', fecha: hoyISO(), hora: ahoraHM(), sede: sedeDef(), est: 'firmado', sv: { peso: '70', talla: '1.65', ta: '120/80' }, c: { modo: 'otro', r1: 'PARACETAMOL 500 MG TABLETAS\nTOMAR 1 TABLETA CADA 8 HORAS POR 5 DÍAS', r2: 'Vista previa de la mitad inferior', sede2: (sedes()[0] || {}).id || '' } }); S.ses.perfil = bk; };
+      verDoc(pac, { tipo: 'receta', fecha: hoyISO(), hora: horaDoc(), sede: sedeDef(), est: 'firmado', sv: { peso: '70', talla: '1.65', ta: '120/80' }, c: { modo: 'otro', r1: 'PARACETAMOL 500 MG TABLETAS\nTOMAR 1 TABLETA CADA 8 HORAS POR 5 DÍAS', r2: 'Vista previa de la mitad inferior', sede2: (sedes()[0] || {}).id || '' } }); S.ses.perfil = bk; };
   }
   if (PN.cfg === 'sedes') {
     C.innerHTML = `<div class="panel-sec"><div style="display:flex;align-items:center;margin-bottom:10px"><h5 style="margin:0;flex:1">Hospitales, clínicas y consultorios</h5><button class="btn sm pri" id="sdAdd">${ic('plus')}Agregar lugar</button></div>
@@ -5515,7 +5534,7 @@ function iaContexto(pac, opt = {}) {
   const hc = Object.assign({}, pac.hc || {}); delete hc.informante;
   const PERS = ['Representante legal', 'Firmantes', 'Personas autorizadas para recibir informes', 'Lugar de hospitalización'];
   const docs = (pac.docs || []).filter(x => x.est !== 'nuevo' && x.est !== 'anulado' && x.id !== opt.sin && !esCons(x) && !(x.tipo === 'consent' && x.c && (x.c.ctipo === 'EXP' || HOJAS[x.c.ctipo])))
-    .sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)).slice(-(opt.maxDocs || 40))
+    .sort((a, b) => docOrd(a, b)).slice(-(opt.maxDocs || 40))
     .map(x => ({ tipo: tituloDoc(x), fecha: dmy(x.fecha), hora: x.hora || '', ambito: x.amb === 'hosp' ? 'hospitalización' : 'consulta externa', signos: x.sv && Object.keys(x.sv).length ? svTxt(x.sv) : '', contenido: Object.fromEntries(camposDoc(x).filter(y => !PERS.includes(y[0]))) }));
   const arch = (pac.archivos || []).filter(a => !a.borrado).map(a => ({ tipo: catDe(a.cat)[1], fecha: dmy(a.fecha), descripcion: a.desc || '', enlace: a.url ? 'sí' : undefined, transcripcion: a.trans ? (a.transMano ? '(letra a mano transcrita con IA, sin revisar: dosis y cifras pueden traer errores) ' : '') + a.trans : (a.ocr ? '(lectura automática, puede traer errores) ' + a.ocr.slice(0, 8000) : '') }));
   const o = { paciente: { sexo: SEXO[d.sexo] || '', edad: d.fnac ? edad(d.fnac) : '', diagnostico: d.dx || '', alergias: d.alergias || '', grupoRh: d.sangre || '', peso: d.peso || '', talla: d.talla || '' },
@@ -5527,7 +5546,7 @@ function iaContexto(pac, opt = {}) {
 }
 
 /* ---------- Resumen IA del paciente (formato del resumen de HJM) ---------- */
-const RES_REGLAS = 'Eres un asistente médico de cirugía (cirugía general, laparoscopia avanzada y oncología quirúrgica) que trabaja dentro del expediente clínico personal de un cirujano. Genera un RESUMEN CLÍNICO del paciente para pase de visita o entrega de guardia: conciso, clínico, directo, sin redacción ni contexto innecesario. No hay chat y no puedes preguntar nada; si un dato falta y no es deducible con certeza, omítelo sin marcador de relleno. Nunca inventes datos. Fechas DD.MM.AA. Hoy es {HOY}.\n\nGESTIÓN DE VACÍOS: (1) dato deducible del texto: dedúcelo y redáctalo de forma natural; (2) dato faltante sin sustento: omítelo, nunca escribas placeholders, guiones ni «pendiente»; (3) dato no aplicable (QT, RT o cirugía que nunca ocurrió): no lo menciones.\n\nCONTENIDO DE CADA SECCIÓN:\n1. ANTECEDENTES: «Sin antecedentes de importancia.» o solo los relevantes: [Patología] [tiempo] en tx con [tratamiento]. Nunca vacío.\n2. PADECIMIENTO ACTUAL: máximo 2-3 líneas: síntoma de debut → estudio que lo detectó → biopsia que confirmó el dx → envío o referencia. Nada más.\n3. MOMENTO ACTUAL: máximo 4-5 líneas: si está hospitalizado, por qué ingresó, qué ocurrió en este internamiento, cómo está y qué está pendiente; si es de consulta externa, en qué punto del tratamiento va y qué sigue.\n4. PROTOCOLO DIAGNÓSTICO Y TRATAMIENTO: una viñeta por evento, mezclando patología, procedimientos, tratamientos, estudios y valoraciones: «- **DD.MM.AA BIOPSIA [folio]:** resultado + IHQ clave», «- **DD.MM.AA TAC [REGIÓN]:** hallazgo», «- **DD.MM.AA [CIRUGÍA]:** procedimiento. H: hallazgos. S: sangrado», «- **DD.MM.AA QUIMIOTERAPIA TÉRMINO:** fármacos completos, n ciclos», «- **DD.MM.AA RADIOTERAPIA TÉRMINO:** dosis, sesiones, sitio», «- **DD.MM.AA [MARCADOR]:** valor», «- **DD.MM.AA VALORACIÓN POR [SERVICIO]:** conclusión en una línea». Solo imagen, endoscopia, PET, patología, marcadores y valoraciones; sin laboratorios generales. Solo conclusión y hallazgos relevantes. Fecha de cada viñeta = fecha del evento, nunca la de impresión. Una cirugía solo se escribe como realizada si hay nota postoperatoria o reporte que la respalde; lo programado, diferido o cancelado no se escribe.\n5. LABORATORIOS: una viñeta por fecha, una sola línea continua: «- DD.MM.AA valores», fecha sin negritas; **negritas** solo en abreviatura + valor fuera de rango. Si hay biometría va primero en este orden: Hb Hto Plt Leu Neu Linf. Luego: BT, BD, Alb, PT, CT, TRIG, Ca, Cl, K, Na, P, Mg, Cr, Glu, BUN, AU, TGO, TGP, FA, GGT, DHL, TP, INR, TTPa, Fib, Amilasa, Lipasa, AFP, ACE, CA 19-9, CA 15-3, CA 125 y otros con su abreviatura estándar. Incluye TODOS los estudios del reporte aunque no estén en esta lista: si uno no tiene abreviatura conocida escribe su nombre corto (Dímero D 450, Procalcitonina 0.5, VIH negativo); nunca omitas uno por no saber abreviarlo. Nombre + número, o nombre + negativo/positivo, sin unidades, sin rangos ni etiquetas de panel.\n\nTítulos y nombres de estudios, esquemas y procedimientos en MAYÚSCULAS. Nunca abrevies esquemas de QT. Sin redundancia entre secciones.\n\n';
+const RES_REGLAS = 'Eres un asistente médico de cirugía (cirugía general, laparoscopia avanzada y oncología quirúrgica) que trabaja dentro del expediente clínico personal de un cirujano. Genera un RESUMEN CLÍNICO del paciente para pase de visita o entrega de guardia: conciso, clínico, directo, sin redacción ni contexto innecesario. No hay chat y no puedes preguntar nada; si un dato falta y no es deducible con certeza, omítelo sin marcador de relleno. Nunca inventes datos. Fechas DD.MM.AA. Hoy es {HOY}.\n\nGESTIÓN DE VACÍOS: (1) dato deducible del texto: dedúcelo y redáctalo de forma natural; (2) dato faltante sin sustento: omítelo, nunca escribas placeholders, guiones ni «pendiente»; (3) dato no aplicable (QT, RT o cirugía que nunca ocurrió): no lo menciones.\n\nCONTENIDO DE CADA SECCIÓN:\n1. ANTECEDENTES: «Sin antecedentes de importancia.» o solo los relevantes: [Patología] [tiempo] en tx con [tratamiento]. Nunca vacío.\n2. PADECIMIENTO ACTUAL: máximo 2-3 líneas: síntoma de debut → estudio que lo detectó → biopsia que confirmó el dx → envío o referencia. Nada más.\n3. MOMENTO ACTUAL: máximo 4-5 líneas: si está hospitalizado, por qué ingresó, qué ocurrió en este internamiento, cómo está y qué está pendiente; si es de consulta externa, en qué punto del tratamiento va y qué sigue.\n4. PROTOCOLO DIAGNÓSTICO Y TRATAMIENTO: una viñeta por evento, mezclando patología, procedimientos, tratamientos, estudios y valoraciones: «- **DD.MM.AA BIOPSIA [folio]:** resultado + IHQ clave», «- **DD.MM.AA TAC [REGIÓN]:** hallazgo», «- **DD.MM.AA [CIRUGÍA]:** procedimiento. H: hallazgos. S: sangrado», «- **DD.MM.AA QUIMIOTERAPIA TÉRMINO:** fármacos completos, n ciclos», «- **DD.MM.AA RADIOTERAPIA TÉRMINO:** dosis, sesiones, sitio», «- **DD.MM.AA [MARCADOR]:** valor», «- **DD.MM.AA VALORACIÓN POR [SERVICIO]:** conclusión en una línea». Solo imagen, endoscopia, PET, patología, marcadores y valoraciones; sin laboratorios generales. Solo conclusión y hallazgos relevantes. Fecha de cada viñeta = fecha del evento, nunca la de impresión. Una cirugía solo se escribe como realizada si hay nota postoperatoria o reporte que la respalde; lo programado, diferido o cancelado no se escribe. NUNCA incluyas recetas ni listas de medicamentos recetados: no son eventos del protocolo (si el RESUMEN ACTUAL trae viñetas de recetas, quítalas).\n5. LABORATORIOS: una viñeta por fecha, una sola línea continua: «- DD.MM.AA valores», fecha sin negritas; **negritas** solo en abreviatura + valor fuera de rango. Si hay biometría va primero en este orden: Hb Hto Plt Leu Neu Linf. Luego: BT, BD, Alb, PT, CT, TRIG, Ca, Cl, K, Na, P, Mg, Cr, Glu, BUN, AU, TGO, TGP, FA, GGT, DHL, TP, INR, TTPa, Fib, Amilasa, Lipasa, AFP, ACE, CA 19-9, CA 15-3, CA 125 y otros con su abreviatura estándar. Incluye TODOS los estudios del reporte aunque no estén en esta lista: si uno no tiene abreviatura conocida escribe su nombre corto (Dímero D 450, Procalcitonina 0.5, VIH negativo); nunca omitas uno por no saber abreviarlo. Nombre + número, o nombre + negativo/positivo, sin unidades, sin rangos ni etiquetas de panel.\n\nTítulos y nombres de estudios, esquemas y procedimientos en MAYÚSCULAS. Nunca abrevies esquemas de QT. Sin redundancia entre secciones.\n\n';
 const RES_FORMATO = 'FORMATO DE SALIDA (obligatorio, texto plano con **negritas** solo donde se indica):\n**ANTECEDENTES**\n[texto]\n\n**PADECIMIENTO ACTUAL**\n[texto]\n\n**MOMENTO ACTUAL**\n[texto]\n\n**PROTOCOLO DIAGNÓSTICO Y TRATAMIENTO**\n- **DD.MM.AA NOMBRE DEL ESTUDIO O EVENTO:** resto del texto sin negritas\n\n**LABORATORIOS**\n- DD.MM.AA Hb **9.1** Hto 35 Plt 180 ...\n\nORDEN: PROTOCOLO de la más antigua a la más reciente; LABORATORIOS de la más reciente a la más antigua. Una viñeta por línea, iniciando con «- ». Sin bloques de código, sin comentarios, sin encabezado con nombre ni edad.\n\nSUBRAYADO DE COLOR (marcado ==cc:texto==, cc: am amarillo, az azul, mo morado, na naranja, ve verde, gr gris, ro rojo, ca café): en PADECIMIENTO ACTUAL y MOMENTO ACTUAL subraya en amarillo (==am:...==) solo datos oncológicos o quirúrgicos clave en frases cortas (2 a 8 palabras). En PROTOCOLO subraya SOLO el título de cada viñeta: «- ==cc:**DD.MM.AA NOMBRE:**== texto». Color: cirugía az, quimioterapia mo, radioterapia na, biopsia o patología ve, endoscopia ro, imagen ca, marcador am, valoración gr. Nunca subrayes ANTECEDENTES ni LABORATORIOS. Conserva el subrayado que ya traiga el RESUMEN ACTUAL.\n\n';
 function iaMd(t) {
   const inl = s => esc(s).replace(/==(am|az|mo|na|ve|gr|ro|ca):([\s\S]+?)==/g, '<mark class="hl-$1">$2</mark>').replace(/\*\*([^*]+?)\*\*/g, '<b>$1</b>');
@@ -5555,6 +5574,8 @@ async function resumenIA(pid) {
   if (!esMedico()) return;
   let pac; try { cargando(true, 'Abriendo…'); pac = clone(await leerPac(pid)); } catch (e) { toast(e.message, 'bad'); return; } finally { cargando(false); }
   let d = $('#dlgRes'); if (!d) { d = document.createElement('dialog'); d.id = 'dlgRes'; d.innerHTML = '<div class="dlg" id="resRoot"></div>'; document.body.appendChild(d); }
+  /* Resúmenes de antes: se limpian una sola vez, sin llamar a la IA */
+  { const r = pac.resIA || {}, l = r.sr ? r.txt : sinRecetas(r.txt); if (r.txt && l !== r.txt) { const v = Object.assign({}, r, { txt: l, sr: 1 }); pac.resIA = v; const nv = mutarPac(pac.id, x => { x.resIA = clone(v); }, { accion: 'resumen IA', silencio: true }, pac); if (nv) pac = clone(nv); } }
   const R = $('#resRoot'); let edit = false;
   const pinta = () => {
     const r = pac.resIA || {};
@@ -5567,7 +5588,7 @@ async function resumenIA(pid) {
         : `<button class="btn" data-r="add" style="margin-right:auto">${ic('plus')}Agregar</button>${r.txt ? `<button class="btn" data-r="copy">${ic('copy')}Copiar</button><button class="btn" data-r="edit">${ic('edit')}Editar</button>` : ''}<button class="btn ia" data-r="gen">${gmIco()}${r.txt ? 'Actualizar con IA' : 'Generar con IA'}</button>`}</div>`;
   };
   const huella = () => { const t = iaContexto(pac); let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + t.length.toString(36); };
-  const guardar = (txt, modelo) => { pac.resIA = { txt, ts: Date.now(), modelo: modelo || '', h: huella() }; const v = clone(pac.resIA); const nv = mutarPac(pac.id, x => { x.resIA = v; }, { accion: 'resumen IA' }, pac); if (nv) pac = clone(nv); };
+  const guardar = (txt, modelo) => { pac.resIA = { txt, ts: Date.now(), modelo: modelo || '', h: huella(), sr: 1 }; const v = clone(pac.resIA); const nv = mutarPac(pac.id, x => { x.resIA = v; }, { accion: 'resumen IA' }, pac); if (nv) pac = clone(nv); };
   R.onclick = async e => {
     const b = e.target.closest('[data-r]'); if (!b) return; const a = b.dataset.r;
     if (a === 'x') { d.close(); return; }
@@ -5585,9 +5606,9 @@ async function resumenIA(pid) {
       b.disabled = true; b.classList.add('busy'); b.innerHTML = gmIco() + 'Generando…';
       try {
         const actual = pac.resIA && pac.resIA.txt ? iaLimpia(pac.resIA.txt, iaQuitar(pac)) : '';
-        const sistema = RES_REGLAS.replace('{HOY}', dmy(hoyISO())) + RES_FORMATO + 'TAREA: ' + (actual ? 'regenera el resumen completo integrando (1) RESUMEN ACTUAL, que manda sobre todo lo demás: conserva todas sus viñetas de PROTOCOLO y LABORATORIOS (corrige su formato, nunca las borres), une duplicados y reordénalas; y (2) EXPEDIENTE: agrega en su lugar cronológico lo nuevo, sin duplicar eventos de la misma fecha.' : 'genera el resumen a partir del EXPEDIENTE (JSON del paciente: hoja de datos, historia clínica, notas, indicaciones, nota postoperatoria, altas y transcripciones de archivos subidos).') + ' Responde solo con el resumen.';
+        const sistema = RES_REGLAS.replace('{HOY}', dmy(hoyISO())) + RES_FORMATO + 'TAREA: ' + (actual ? 'regenera el resumen completo integrando (1) RESUMEN ACTUAL, que manda sobre todo lo demás: conserva todas sus viñetas de PROTOCOLO y LABORATORIOS (corrige su formato, nunca las borres, salvo las de recetas), une duplicados y reordénalas; y (2) EXPEDIENTE: agrega en su lugar cronológico lo nuevo, sin duplicar eventos de la misma fecha.' : 'genera el resumen a partir del EXPEDIENTE (JSON del paciente: hoja de datos, historia clínica, notas, indicaciones, nota postoperatoria, altas y transcripciones de archivos subidos).') + ' Responde solo con el resumen.';
         const r = await iaGemini({ pac, sistema, temp: 0.2, parts: [{ text: (actual ? 'RESUMEN ACTUAL:\n' + actual + '\n\n' : '') + 'EXPEDIENTE:\n' + iaContexto(pac) }] });
-        guardar(labConserva(r.texto.replace(/^```\w*\s*|\s*```$/g, '').trim(), (pac.resIA || {}).txt), r.modelo); pinta(); toast('Resumen actualizado', 'ok');
+        guardar(sinRecetas(labConserva(r.texto.replace(/^```\w*\s*|\s*```$/g, '').trim(), (pac.resIA || {}).txt)), r.modelo); pinta(); toast('Resumen actualizado', 'ok');
       } catch (er) { toast(er.message, 'bad'); pinta(); }
     }
   };
@@ -7894,7 +7915,7 @@ dialog.uns-dlg .uns-b button:focus-visible{outline:3px solid #3075AF;outline-off
     const d = D.doc; if (!D.ro) leerForm();
     if (D.dirty && !D.ro) { const ch = await unsAsk(d.tipo, 'nueva'); if (ch === 'stay') return; if (ch === 'save' && !guardarDoc()) return; }
     D.doc = docNuevo(d.tipo, { pre: { sede: d.sede }, sub: d.tipo === 'nota' || d.sub === 'pat' ? d.sub : '', ctipo: d.tipo === 'consent' && d.c ? d.c.ctipo : '' }, D.pac);
-    D.ro = false; D.dirty = false; D.opt = {}; D.firma = false; pintaEditor();
+    D.ro = false; D.dirty = false; D.opt = {}; D.firma = false; D.mas = {}; pintaEditor();
     const b = $('#docRoot .dlg-b'); if (b) b.scrollTop = 0;
     const f = $('#dcTxt') || $('#dcForm textarea:not([disabled])'); if (f && !matchMedia('(pointer:coarse)').matches) f.focus();
     toast('Listo: ' + (NUEVO[d.tipo] || 'una nota nueva') + ' en blanco', 'ok');
@@ -8088,7 +8109,7 @@ pintaExp = async function (primera) {
     const nd = t.closest('[data-nd]'); if (nd) { abrirDoc(p.id, nd.dataset.nd); return; }
     if (t.id === 'xDbl') { X.dbl = t.checked; X.sel = []; pintaXList(); return; }
     if (t.dataset && t.dataset.xsel) { const id = t.dataset.xsel; X.sel = t.checked ? X.sel.filter(x => x !== id).concat(id).slice(-2) : X.sel.filter(x => x !== id); pintaXList(); return; }
-    const xd = t.closest('[data-xdbl]'); if (xd) { const par = X.sel.map(id => (X.pac.docs || []).find(x => x.id === id)).filter(Boolean).sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)); if (par.length === 2) emitir(X.pac, par, xd.dataset.xdbl); return; }
+    const xd = t.closest('[data-xdbl]'); if (xd) { const par = X.sel.map(id => (X.pac.docs || []).find(x => x.id === id)).filter(Boolean).sort((a, b) => docOrd(a, b)); if (par.length === 2) emitir(X.pac, par, xd.dataset.xdbl); return; }
     if (await accionRegistro(t, X.pac, false)) return;
   };
   $('#dlgExp').oncancel = null;
@@ -8929,7 +8950,7 @@ IA_GUIA.resumen = 'GUÍA · RESUMEN CLÍNICO FORMAL (NOM-004-SSA3-2012, numerale
 const PX_SEC = [['hc', 'Historia clínica', x => x.tipo === 'hc'], ['notas', 'Notas médicas', x => ['nota', 'postqx', 'alta'].includes(x.tipo) && x.sub !== 'resumen'], ['indic', 'Indicaciones', x => x.tipo === 'indic'], ['rx', 'Recetas y solicitudes', x => ['receta', 'lab', 'gab'].includes(x.tipo)], ['cons', 'Consentimientos y formatos', x => x.tipo === 'consent'], ['arch', 'Estudios y archivos', null]];
 async function dlgExpPdf(pid) {
   let pac = pacVig(pid); try { if (!pac) pac = await conCarga('Abriendo…', () => leerPac(pid)); } catch (e) { toast(e.message, 'bad'); return; } if (!pac) return;
-  const docs = (pac.docs || []).filter(x => vigente(x)), can = (pac.docs || []).filter(x => x.est === 'anulado').length, res = docs.filter(x => x.sub === 'resumen').sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora))[0];
+  const docs = (pac.docs || []).filter(x => vigente(x)), can = (pac.docs || []).filter(x => x.est === 'anulado').length, res = docs.filter(x => x.sub === 'resumen').sort((a, b) => docOrd(b, a))[0];
   const arch = (pac.archivos || []).filter(a => !a.borrado && !(a.docId && docs.some(d => d.id === a.docId))), hayHC = docs.some(x => x.tipo === 'hc') || Object.keys(pac.hc || {}).some(k => k !== 'fecha' && pac.hc[k]);
   const n = k => k === 'arch' ? arch.length : k === 'hc' ? (hayHC ? docs.filter(x => x.tipo === 'hc').length || 1 : 0) : docs.filter(PX_SEC.find(s => s[0] === k)[2]).length;
   const w = document.createElement('dialog'); w.className = 'ef-w px-w'; w.setAttribute('aria-label', 'Expediente completo en PDF');
@@ -9234,7 +9255,7 @@ document.addEventListener('input', e => { if (e.target.closest && e.target.close
 /* Lo que ya está en el expediente */
 function asDatos(t, pac, d) {
   if (t === 'NOT') return notDatos(pac, d);
-  const dd = pac.datos || {}, hc = pac.hc || {}, h = pac.hosp || {}, cx = cxDe(pac), cv = pac.cx || {}, vig = (pac.docs || []).filter(x => vigente(x)).sort((a, b) => ((b.fecha || '') + (b.hora || '')).localeCompare((a.fecha || '') + (a.hora || '')));
+  const dd = pac.datos || {}, hc = pac.hc || {}, h = pac.hosp || {}, cx = cxDe(pac), cv = pac.cx || {}, vig = (pac.docs || []).filter(x => vigente(x)).sort((a, b) => docOrd(b, a));
   const sd = sedeDe(cx.sede || (h.activo && h.sede) || d.sede), junta = l => l.filter(x => String(x[1] || '').trim()).map(x => x[0] + ': ' + String(x[1]).trim()).join('\n'), hon = vig.find(x => x.c && x.c.ctipo === 'PRE');
   if (t === 'PRE') return { cxp: String(cx.planeada || '').toUpperCase(), dx: String(dd.dx || '').toUpperCase(), hosp: sd ? sd.nombre : '', fCx: cx.fecha || '', anes: cx.anest || '', hcp: AS_HCP[0], noi: asCfg().noi || (asSoloH(d.c || {}) ? AS_NOI_H : AS_NOI), con: asCfg().con || (asSoloH(d.c || {}) ? AS_CON_H : AS_CON), incl: asCfg().inc || '', vig: asCfg().vig || AS_VIG };
   if (t === 'REC') return { de: nombreDe(dd) };
